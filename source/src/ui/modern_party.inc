@@ -177,6 +177,18 @@ static void party_control_portrait(int64_t obj)
     if(changed && actor)location_origin_set(obj_field_int64_get(actor,OBJ_F_LOCATION));
 }
 
+/* A portrait stands for its figure: same choice, same refusals. */
+static void party_target_portrait(int64_t obj)
+{
+    if(tactical_active() && !combat_input_ready(combat_input_actor()))return;
+    TargetDescriptor td;target_descriptor_set_obj(&td,obj);sub_54EA80(&td);
+}
+static bool party_targeting(void)
+{
+    int mode=intgame_mode_get();
+    return mode==INTGAME_MODE_SPELL || mode==INTGAME_MODE_SKILL || mode==INTGAME_MODE_ITEM;
+}
+
 static bool party_action(int action)
 {
     if(action>=2800 && action<2928) {
@@ -187,6 +199,8 @@ static bool party_action(int action)
         int64_t pc=player_get_local_pc_obj();
         if(tactical_active() && intgame_mode_get()==INTGAME_MODE_MAIN && pc){
             if(!combat_shared_turn_select(pc))tactical_camera_focus(pc,false);
+        } else if(pc && obj_handle_is_valid(pc) && party_targeting()){
+            party_target_portrait(pc);
         } else {
             party_control_portrait(0);
         }
@@ -224,8 +238,7 @@ static bool party_action(int action)
         party_control_portrait(obj);
         return true;
     }
-    if(tactical_active() && !combat_input_ready(combat_input_actor()))return true;
-    TargetDescriptor td;target_descriptor_set_obj(&td,obj);sub_54EA80(&td);
+    party_target_portrait(obj);
     return true;
 }
 static int64_t party_button_object(int action)
