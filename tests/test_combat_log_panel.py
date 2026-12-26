@@ -58,7 +58,6 @@ static bool native_panel(void){return panel_open;}
 static int intgame_mode_get(void){return game_mode;}
 static bool combat_turn_based_is_active(void){return turn_based;}
 static bool combat_realtime_active(void){return realtime;}
-static bool tactical_active(void){return turn_based;}
 static Uint64 SDL_GetTicks(void){return now;}
 static void save_settings(void){saves++;}
 static const char* tactical_text(int id){assert(id==TC_LOG);return "Combat log";}
@@ -73,6 +72,7 @@ static struct {SDL_FRect rect;int action;bool enabled;} buttons[16];static int b
 static void button(SDL_FRect r,int action,const char* label,int icon,bool active,bool available)
 {(void)label;(void)icon;(void)active;buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
 static bool button_label(int f,const char* s,SDL_FRect r,bool c,SDL_Color k){(void)f;(void)s;(void)c;(void)k;assert(r.w>60);return true;}
+static void top_bar_control(SDL_FRect r,int action,bool available){button(r,action,"",-1,false,available);}
 static void hud_panel(SDL_FRect r){assert(r.w>0);}
 static struct {char text[256];float x,y;} drawn[256];static int drawn_count;
 static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_scale/100.f;}
@@ -123,8 +123,8 @@ static void contents(void){
 static void states(void){
     fresh();canvas_w=1600;scale_text(100);
     realtime=true;draw();
-    /* Real time has its button and an open panel from the first moment. */
-    assert(tactical_log_view()==LOG_OPEN && find(1106).x==310 && tactical_log_rect().h>0);
+    /* The panel is open from the first moment, before anything is logged. */
+    assert(tactical_log_view()==LOG_OPEN && button_count==3 && tactical_log_rect().h>0);
     SDL_FRect empty=tactical_log_rect();
     for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
     draw();SDL_FRect compact=tactical_log_rect();
@@ -139,17 +139,21 @@ static void states(void){
     assert(available(1114) && !available(1113));
     /* Closing keeps the height, which survives a smaller screen or larger text. */
     int lines=tactical_log_lines;saves=0;
-    tactical_log_toggle();assert(saves==1 && tactical_log_state==LOG_MINIMIZED && !tactical_log_rect().w);
-    draw();assert(button_count==1 && !drawn_count);
+    tactical_log_toggle();assert(saves==1 && tactical_log_state==LOG_MINIMIZED);
+    /* Closed, its title strip is the only button, in the same corner. */
+    draw();SDL_FRect strip=find(1106);
+    assert(button_count==1 && !drawn_count && strip.x==tall.x && strip.w==tall.w);
+    assert(strip.y+strip.h==tall.y+tall.h && strip.h==36 && strip.y+strip.h==890);
     tactical_log_toggle();assert(tactical_log_state==LOG_OPEN && tactical_log_rect().h==tall.h);
     scale_text(150);assert(tactical_log_rect().y>=240 && tactical_log_lines==lines);scale_text(100);
     tactical_log_lines=LOG_LINES_MAX;assert(tactical_log_rect().h==tall.h);
     tactical_log_resize(-TACTICAL_LOG_STEP);assert(tactical_log_lines==lines-3);
     for(int i=0;i<20;i++)tactical_log_resize(-TACTICAL_LOG_STEP);
     assert(!tactical_log_lines && tactical_log_rect().h==compact.h);
-    /* Turn-based combat keeps the button inside its own panel. */
-    realtime=false;turn_based=true;draw();
-    assert(find(1106).x>1000 && find(1106).w>0 && find(1113).w>0);
+    /* Turn-based combat has the same button in the same place. */
+    realtime=false;turn_based=true;tactical_log_state=LOG_MINIMIZED;draw();
+    assert(button_count==1 && find(1106).x==strip.x && find(1106).y==strip.y);
+    tactical_log_state=LOG_OPEN;draw();assert(find(1106).w<40 && find(1113).w>0);
     /* After the fight it folds, and reopening does not change the preference. */
     turn_based=false;now+=5000;assert(tactical_log_view()==LOG_OPEN);
     now+=5000;assert(tactical_log_view()==LOG_MINIMIZED);
@@ -191,9 +195,23 @@ static void input(void){
     assert(first);
     assert(!available(1107) && available(1108));
     wheel.wheel.y=-1;tactical_log_move(-100000);assert(tactical_log_event(&wheel) && !tactical_log_scroll);
-    /* The world keeps its wheel and clicks elsewhere, and everywhere once minimized. */
+    /* The world keeps its wheel and clicks elsewhere, and above the strip once closed. */
     mouse_x=r.x-5;assert(!tactical_log_event(&wheel) && !tactical_log_region(mouse_x,mouse_y));
     mouse_x=r.x+20;tactical_log_toggle();assert(!tactical_log_event(&wheel) && !tactical_log_region(mouse_x,mouse_y));
+}
+
+static void corner(void){
+    /* Outside combat the strip remains while there is something to read. */
+    const int screens[][2]={{800,600},{1280,1024},{1280,800},{1280,720},{3440,1440}};
+    for(int s=0;s<5;s++)for(int scale=75;scale<=150;scale+=25) {
+        fresh();now+=20000;canvas_w=screens[s][0]*900.f/screens[s][1];scale_text(scale);
+        draw();assert(!button_count);
+        turn_based=true;modern_combat_log(1,"Dodge!");turn_based=false;now+=20000;draw();
+        SDL_FRect strip=find(1106),bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
+        assert(button_count==1 && strip.w>=240 && !overlap(strip,bar) && strip.x+strip.w==canvas_w-8);
+        assert(strip.x>=bar.x+bar.w?strip.y+strip.h==bar.y+bar.h:strip.y+strip.h==bar.y-10);
+        tactical_log_toggle();draw();assert(find(1106).w<strip.w/3 && tactical_log_rect().y<strip.y);
+    }
 }
 
 static void placement(void){
@@ -210,11 +228,11 @@ static void placement(void){
             SDL_FRect portraits={12,88,94,bar.y-152},initiative={(canvas_w-930)/2,10,930,66},maintained={(canvas_w-482)/2,82,482,64};
             SDL_FRect quest={canvas_w-335,85,320,116},fighters={canvas_w/2-150,300,300,300};
             assert(!overlap(log,bar) && !overlap(log,portraits) && !overlap(log,initiative) && !overlap(log,maintained));
-            assert(!overlap(log,quest) && !overlap(log,fighters) && !overlap(log,tactical_log_button_rect()));
-            /* Messages above the bar end beside the log and above its button. */
-            float width=tactical_log_clear_width(fminf(940,canvas_w-80)),bottom=hud_notice_bottom();
+            assert(!overlap(log,quest) && !overlap(log,fighters));
+            /* Messages above the bar end beside the log. */
+            float width=tactical_log_clear_width(fminf(940,canvas_w-80)),bottom=bar.y-28;
             SDL_FRect message={(canvas_w-width)/2,bottom-120,width,120};
-            assert(width>300 && !overlap(message,tactical_log_button_rect()));
+            assert(width>300);
             if(log.y+log.h<=bar.y)assert(!overlap(message,log));
             /* Hints of the bar and its controls move aside; those of the log stay on it. */
             SDL_FRect tip={canvas_w/2-300,bar.y-60,600,54};tip.x=tactical_log_hint_x(tip,canvas_w/2,bar.y);
@@ -225,7 +243,7 @@ static void placement(void){
 
 int main(void){
     scale_text(100);canvas_w=1600;
-    contents();states();input();placement();
+    contents();states();input();corner();placement();
     puts("PASS: combat log sizes, folding, placement, wrapping, scrolling, input, entries and reset");
 }
 '''
@@ -245,7 +263,7 @@ for action, call in ((1106, 'tactical_log_toggle();'), (1113, 'tactical_log_resi
     assert f'if(action=={action}){{{call}return true;}}' in combat
 assert 'case 1106:return KB_LOG;' in (ui / 'modern_keys.inc').read_text()
 hover = cut(bar, 'static bool draw_bottom_hover(SDL_FRect content)\n{', '\n}')
-assert 'tactical_log_rect()' in hover and 'hud_notice_bottom()' in hover
+assert 'tactical_log_rect()' in hover
 
 # A new game and a loaded save both clear the history.
 gamelib = (game / 'gamelib.c').read_text()

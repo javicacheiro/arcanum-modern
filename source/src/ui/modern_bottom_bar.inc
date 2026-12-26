@@ -117,7 +117,7 @@ static bool draw_bottom_hover(SDL_FRect content)
             content.w=fminf(content.w,log.x-146);content.x=log.x-20-content.w;
         }
         content.h=fmaxf(60,needed);
-        content.y=hud_notice_bottom()-content.h-10;
+        content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
         hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
     }
     bool picture=detail->portrait>=0 || detail->icon>=0;

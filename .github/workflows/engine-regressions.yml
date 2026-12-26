@@ -142,9 +142,9 @@ jobs:
         run: |
           python3 tests/test_background_names.py
           python3 tests/test_sheet_labels.py
-      - name: Check compact tactical log caption
+      - name: Check the combat log button in its corner
         if: ${{ !cancelled() }}
-        run: python3 tests/test_tactical_log_label.py
+        run: python3 tests/test_combat_log_button.py
       - name: Check the combat log panel and its entries
         if: ${{ !cancelled() }}
         run: |

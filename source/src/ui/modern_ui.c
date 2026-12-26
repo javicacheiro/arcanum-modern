@@ -248,7 +248,6 @@ static bool tactical_active(void);
 static SDL_FRect tactical_log_rect(void);
 static float tactical_log_clear_width(float width);
 static float tactical_log_hint_x(SDL_FRect tip,float x,float y);
-static float hud_notice_bottom(void);
 static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
@@ -1624,7 +1623,7 @@ static void draw_hud_message(void)
     SDL_FRect content={(canvas_w-width)/2+16,0,width-32,0};
     int rows=menu_paragraph(message_text,content,0,GOLD);
     content.h=rows*text_line_height();
-    content.y=hud_notice_bottom()-12-content.h;
+    content.y=bottom_bar_rect(0,0,0,0).y-28-content.h;
     SDL_FRect box={content.x-16,content.y-12,width,content.h+24};
     hud_panel(box);
     menu_paragraph(message_text,content,0,GOLD);

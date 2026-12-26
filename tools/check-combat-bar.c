@@ -16,8 +16,8 @@ int main(int argc,char** argv)
     assert(tactical_active() && combat_input_ready(pc));
     message_text[0]=0;capture_footer(argv[3],"combat-ready");
     SDL_FRect frame=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
-    const int commands[]={1103,5,6,1104,1105,1109,1106,1100};
-    for(int i=0;i<8;i++) {
+    const int commands[]={1103,5,6,1104,1105,1109,1100};
+    for(int i=0;i<7;i++) {
         SDL_FRect r=action_rect(commands[i]);assert(inside(frame,r.x+r.w/2,r.y+r.h/2));
         assert(tactical_region(r.x+r.w/2,r.y+r.h/2));
     }

@@ -252,15 +252,15 @@ or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
 allies with consecutive turns and action points left. **End turn** affects only the
-selected character. Choose **Auto allies** or **Manual allies** beside the combat
-log. In real time, the other companions act on their own. Press **Space** to
+selected character. Choose **Auto allies** or **Manual allies** in the combat
+panel. In real time, the other companions act on their own. Press **Space** to
 switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
 
-The **combat log** lists attacks and damage during fights. Use its buttons to make it
-taller, shorter or close it; the game remembers its height and whether it was open.
-Scroll it with the mouse wheel.
+The **combat log**, in the bottom right corner, lists attacks and damage during fights.
+Click its title to open it. Use its buttons to make it taller, shorter or close it; the
+game remembers its height and whether it was open. Scroll it with the mouse wheel.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
