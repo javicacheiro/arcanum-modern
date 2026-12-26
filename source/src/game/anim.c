@@ -2,6 +2,7 @@
 #include "game/modern_weapons.h"
 #include "ui/follower_ui.h"
 #include "ui/modern_ui.h"
+#include "ui/wmap_ui.h"
 
 #include <stdio.h>
 #include <errno.h>
@@ -250,6 +251,11 @@ static bool sub_42FFE0(AnimRunInfo* run_info);
 static int sub_4302D0(LocRect* loc_rect, ObjectList* objects);
 static bool sub_4303D0(int64_t obj);
 static bool sub_4305D0(AnimRunInfo* run_info);
+static int anim_travel_boost(AnimRunInfo* run_info);
+static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due);
+
+/* Bounds fast travel work per tick; each step takes several state-machine loops. */
+enum { ANIM_TRAVEL_MAX_STEPS = 16 };
 static bool sub_430F20(AnimRunInfo* run_info);
 static int sub_430FC0(AnimRunInfo* run_info);
 static bool sub_431130(AnimRunInfo* run_info);
@@ -3595,6 +3601,8 @@ bool anim_timeevent_process(TimeEvent* timeevent)
     int delay;
     bool err = false;
     int num_loops = 0;
+    DateTime travel_due = timeevent->datetime;
+    int travel_steps = 0;
 
     if (dword_5E34F4) {
         anim_goal_interrupt_all_goals_of_priority(3);
@@ -3685,6 +3693,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
 
         sub_423540(run_info);
 
+        bool moved = goal_subnode->func == sub_4305D0;
         bool rc = goal_subnode->func(run_info);
 
         sub_423550(run_info, rc);
@@ -3790,6 +3799,26 @@ bool anim_timeevent_process(TimeEvent* timeevent)
             run_info->current_state = state_change - 1;
         }
 
+        /* New events wait for the next tick, so a shorter delay alone would tie
+         * fast travel to the frame rate. Run every step that is already due. */
+        if (moved && rc && delay == -2 && (run_info->flags & 0x10003) == 0x01) {
+            int boost = anim_travel_boost(run_info);
+            if (boost > 1) {
+                DateTime now = timeevent_anim_time_get();
+                datetime_add_milliseconds(&travel_due, 8 * run_info->pause_time.milliseconds / boost);
+                if (datetime_compare(&now, &travel_due) >= 0) {
+                    if (++travel_steps < ANIM_TRAVEL_MAX_STEPS) {
+                        err = false;
+                        continue;
+                    }
+                    /* Drop the backlog after a long stall. */
+                    travel_due = now;
+                }
+                dword_5A5978 = -1;
+                return anim_schedule_at(run_info, &travel_due);
+            }
+        }
+
         if (delay != 0) {
             err = true;
             if (delay == -2) {
@@ -3848,6 +3877,27 @@ bool anim_timeevent_process(TimeEvent* timeevent)
     }
 
     return true;
+}
+
+/* Fast map travel: how many movement steps fit in the time of one. */
+static int anim_travel_boost(AnimRunInfo* run_info)
+{
+    AnimGoalData* goal = &(run_info->goals[0]);
+    int64_t followed = goal->type == AG_FOLLOW ? goal->params[AGDATA_TARGET_OBJ].obj : OBJ_HANDLE_NULL;
+    return modern_map_travel_boost(run_info->anim_obj, followed);
+}
+
+/* Schedule at an exact animation time instead of a delay from the current tick. */
+static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due)
+{
+    TimeEvent timeevent;
+
+    timeevent.type = TIMEEVENT_TYPE_ANIM;
+    timeevent.params[0].integer_value = run_info->id.slot_num;
+    timeevent.params[1].integer_value = run_info->id.unique_id;
+    timeevent.params[2].integer_value = 1111;
+    run_info->next_ping_time = *due;
+    return timeevent_add_base(&timeevent, due);
 }
 
 // 0x423C80

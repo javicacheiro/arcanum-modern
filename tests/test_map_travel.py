@@ -45,12 +45,22 @@ static void intgame_message_window_display_msg(UiMessage* m){(void)m;feedback++;
 static bool anim_preview_route_segment(int64_t obj,int64_t from,int64_t to){
     assert(obj==player);(void)from;(void)to;return ++previews!=failed_preview;
 }
-static bool anim_goal_move_to_tile(int64_t obj,int64_t loc){assert(obj==player);(void)loc;moves++;camera_follow=false;return can_start;}
+enum {ENCUMBRANCE_LEVEL_SIGNIFICANT=4};
+static int speed,encumbrance,native,walks,runs;
+static bool network;
+static bool tig_net_is_active(void){return network;}
+static int modern_ui_travel_speed(void){return speed;}
+static int critter_encumbrance_level_get(int64_t obj){(void)obj;return encumbrance;}
+static bool begin_move(int64_t obj,int* kind){assert(obj==player);(*kind)++;moves++;camera_follow=false;return can_start;}
+static bool anim_goal_move_to_tile(int64_t obj,int64_t loc){(void)loc;return begin_move(obj,&native);}
+static bool anim_goal_walk_to_tile(int64_t obj,int64_t loc){(void)loc;return begin_move(obj,&walks);}
+static bool anim_goal_run_to_tile(int64_t obj,int64_t loc){(void)loc;return begin_move(obj,&runs);}
 static int map_current_map(void){return map_id;}
 static void sub_436D20(int flags,int zero){assert(can_start && flags==0x80000 && zero==0);camera_follow=true;}
 static void wmap_ui_close(void){closed++;}
 static bool obj_handle_is_valid(int64_t obj){(void)obj;return valid;}
-static bool combat_critter_is_combat_mode_active(int64_t obj){(void)obj;return combat;}
+static int64_t fighter;
+static bool combat_critter_is_combat_mode_active(int64_t obj){return combat || (fighter && obj==fighter);}
 static bool sub_423300(int64_t obj,void* id){(void)obj;(void)id;return true;}
 static bool anim_is_idle(int64_t obj){(void)obj;return idle;}
 ''' + source + r'''
@@ -60,7 +70,31 @@ static void reset(void){
     feedback=closed=moves=previews=failed_preview=0;
     can_start=valid=true;idle=combat=camera_follow=false;map_id=1;player=1;location=0;ticks=100;
 }
+static void check_speed(void){
+    /* Classic and multiplayer keep the native gait. */
+    reset();speed=0;native=0;modern_town_route_start();assert(native==1 && modern_map_travel_boost(1,0)==1);
+    reset();speed=8;network=true;native=0;modern_town_route_start();assert(native==1 && modern_map_travel_boost(1,0)==1);network=false;
+    const int speeds[]={1,2,4,8},boosts[]={1,1,2,4};
+    for(int i=0;i<4;i++){
+        speed=speeds[i];
+        reset();walks=runs=0;assert(modern_map_travel_boost(1,0)==1); /* No journey yet. */
+        modern_town_route_start();assert(walks==(i==0) && runs==(i>0));
+        assert(modern_map_travel_boost(1,0)==boosts[i]);
+        assert(modern_map_travel_boost(7,1)==boosts[i]); /* A follower of the traveller. */
+        assert(modern_map_travel_boost(7,0)==1 && modern_map_travel_boost(7,5)==1);
+        /* Later legs keep the pace. */
+        location=10;idle=true;modern_map_route_tick();assert(moves==2 && walks==(i==0?2:0) && runs==(i>0?2:0));
+        fighter=7;assert(modern_map_travel_boost(7,1)==1 && modern_map_travel_boost(1,0)==boosts[i]);
+        fighter=1;assert(modern_map_travel_boost(7,1)==1 && modern_map_travel_boost(1,0)==1);fighter=0;
+        turns=true;assert(modern_map_travel_boost(1,0)==1);turns=false;
+        modern_map_route_cancel_tracking();assert(modern_map_travel_boost(1,0)==1);
+    }
+    /* An overloaded character still cannot run. */
+    speed=4;encumbrance=4;reset();walks=runs=0;modern_town_route_start();assert(walks==1 && !runs);
+    speed=encumbrance=starts=0;reset();
+}
 int main(void){
+    check_speed();
     reset();player=0;modern_town_route_start();assert(!moves && !previews && feedback && !starts);
     reset();turns=true;modern_town_route_start();assert(!moves && !previews && feedback && !starts);turns=false;
     reset();player=2;modern_town_route_start();assert(town_travel_actor==2 && starts==1);
@@ -104,4 +138,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-map-travel-') as directory:
     path=Path(directory);(path/'test.c').write_text(code)
     subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
-print('PASS: route preflight, 1000 streamed waypoints, animation completion, movement rejection, blocked feedback and interruption tracking')
+print('PASS: route preflight, 1000 streamed waypoints, animation completion, travel speeds, followers, movement rejection, blocked feedback and interruption tracking')

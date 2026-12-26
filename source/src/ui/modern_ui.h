@@ -48,6 +48,8 @@ bool modern_ui_prepare_maps(const char* executable);
 SDL_Texture* modern_ui_loading_label(SDL_Renderer* target,const char* text,float size);
 void modern_ui_exit(void);
 bool modern_ui_enabled(void);
+/* Local-map route speed relative to walking: 1, 2, 4 or 8. 0 keeps the native pace. */
+int modern_ui_travel_speed(void);
 bool modern_ui_take_pause_request(void);
 void modern_ui_gamepad_barrier(void);
 void modern_mainmenu_pause_start(void);
