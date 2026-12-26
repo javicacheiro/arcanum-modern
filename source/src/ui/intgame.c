@@ -189,6 +189,7 @@ static void sub_553A70(TigMessage* msg);
 static void intgame_examine_critter(int64_t pc_obj, int64_t critter_obj, char* str);
 static void intgame_message_window_draw_image(tig_window_handle_t window_handle, int num);
 static void sub_554640(int a1, int a2, TigRect* rect, int value);
+static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillInvocation* skill_invocation, int* interference);
 static void sub_554830(int64_t a1, int64_t a2);
 static void sub_554B00(tig_window_handle_t window_handle, int art_num, int x, int y);
 static int intgame_item_icon_get(int64_t item_obj);
@@ -6617,7 +6618,17 @@ void intgame_examine_critter(int64_t pc_obj, int64_t critter_obj, char* str)
         && pc_obj != critter_obj
         && combat_critter_is_combat_mode_active(pc_obj)
         && !critter_is_dead(critter_obj)) {
+        /* The modern panel draws its own bullseye from live values: keep these
+         * out of the snapshot, which outlives the fight, and store the portrait. */
+        ModernDetails* capture = modern_details_capture;
+        modern_details_capture = NULL;
         sub_554830(pc_obj, critter_obj);
+        modern_details_capture = capture;
+        if (capture != NULL) {
+            int portrait;
+            if (intgame_examine_portrait(pc_obj, critter_obj, &portrait)) capture->portrait = portrait;
+            else capture->icon = portrait;
+        }
     } else {
         if (is_detecting_alignment) {
             int step = (stat_level_max(critter_obj, STAT_ALIGNMENT) - stat_level_min(critter_obj, STAT_ALIGNMENT)) / 6;
@@ -6907,15 +6918,62 @@ void sub_554640(int a1, int a2, TigRect* rect, int value)
     }
 }
 
+SDL_COMPILE_TIME_ASSERT(modern_hit_kinds, MODERN_HIT_COUNT == (int)INTGAME_PENALTY_COUNT);
+
+/* The figure and conditions of the native bullseye. Read-only: no roll, no order.
+ * `interference` receives the points lost to opposed magick and technology. */
+static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillInvocation* skill_invocation, int* interference)
+{
+    int skill;
+    int effectiveness;
+    int v3;
+
+    *interference = 0;
+
+    skill = item_weapon_skill(weapon_obj);
+    if (IS_TECH_SKILL(skill)) {
+        effectiveness = tech_skill_effectiveness(a1, GET_TECH_SKILL(skill), a2);
+    } else {
+        effectiveness = basic_skill_effectiveness(a1, GET_BASIC_SKILL(skill), a2);
+    }
+
+    skill_invocation_init(skill_invocation);
+    sub_4440E0(a1, &(skill_invocation->source));
+    sub_4440E0(a2, &(skill_invocation->target));
+    sub_4440E0(weapon_obj, &(skill_invocation->item));
+    skill_invocation->skill = skill;
+    skill_invocation->hit_loc = intgame_called_shot();
+    if (skill_invocation->hit_loc != HIT_LOC_TORSO) skill_invocation->flags |= SKILL_INVOCATION_AIM;
+
+    effectiveness -= skill_invocation_difficulty(skill_invocation);
+
+    if (weapon_obj != OBJ_HANDLE_NULL
+        && skill != SKILL_THROWING) {
+        v3 = sub_461620(weapon_obj, a1, a2);
+        if (v3 > 0) {
+            if (v3 > 20) {
+                skill_invocation->flags |= SKILL_INVOCATION_MAGIC_TECH_PENALTY;
+            }
+            *interference = effectiveness * v3 / 100;
+            effectiveness -= *interference;
+        }
+    }
+
+    if (effectiveness < 0 || (skill_invocation->flags & (SKILL_INVOCATION_BLOCKED_SHOT | SKILL_INVOCATION_PENALTY_RANGE)) != 0) {
+        effectiveness = 0;
+    }
+
+    return effectiveness;
+}
+
 // 0x554830
 void sub_554830(int64_t a1, int64_t a2)
 {
     tig_window_handle_t window_handle;
     int64_t weapon_obj;
-    int skill;
     int effectiveness;
     SkillInvocation skill_invocation;
-    int v3;
+    int interference;
     TigRect rect;
     char str[20];
     int penalty;
@@ -6938,37 +6996,7 @@ void sub_554830(int64_t a1, int64_t a2)
         }
         return;
     }
-    skill = item_weapon_skill(weapon_obj);
-    if (IS_TECH_SKILL(skill)) {
-        effectiveness = tech_skill_effectiveness(a1, GET_TECH_SKILL(skill), a2);
-    } else {
-        effectiveness = basic_skill_effectiveness(a1, GET_BASIC_SKILL(skill), a2);
-    }
-
-    skill_invocation_init(&skill_invocation);
-    sub_4440E0(a1, &(skill_invocation.source));
-    sub_4440E0(a2, &(skill_invocation.target));
-    sub_4440E0(weapon_obj, &(skill_invocation.item));
-    skill_invocation.skill = skill;
-    skill_invocation.hit_loc = intgame_called_shot();
-    if (skill_invocation.hit_loc != HIT_LOC_TORSO) skill_invocation.flags |= SKILL_INVOCATION_AIM;
-
-    effectiveness -= skill_invocation_difficulty(&skill_invocation);
-
-    if (weapon_obj != OBJ_HANDLE_NULL
-        && skill != SKILL_THROWING) {
-        v3 = sub_461620(weapon_obj, a1, a2);
-        if (v3 > 0) {
-            if (v3 > 20) {
-                skill_invocation.flags |= SKILL_INVOCATION_MAGIC_TECH_PENALTY;
-            }
-            effectiveness -= effectiveness * v3 / 100;
-        }
-    }
-
-    if (effectiveness < 0 || (skill_invocation.flags & (SKILL_INVOCATION_BLOCKED_SHOT | SKILL_INVOCATION_PENALTY_RANGE)) != 0) {
-        effectiveness = 0;
-    }
+    effectiveness = intgame_hit_chance(a1, a2, weapon_obj, &skill_invocation, &interference);
 
     if ((skill_invocation.flags & SKILL_INVOCATION_PENALTY_MASK) != 0) {
         rect.x = 215;
@@ -7025,11 +7053,6 @@ void sub_554830(int64_t a1, int64_t a2)
 // 0x554B00
 void sub_554B00(tig_window_handle_t window_handle, int art_num, int x, int y)
 {
-    if(modern_details_capture) {
-        if(art_num!=582 && modern_details_capture->extra_count<4)
-            modern_details_capture->extra_icons[modern_details_capture->extra_count++]=art_num;
-        if(!modern_details_passthrough)return;
-    }
     tig_art_id_t art_id;
     TigArtFrameData art_frame_data;
     TigArtBlitInfo blit_info;
@@ -9209,6 +9232,7 @@ void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* 
     }
 }
 
+#include "modern_hit_details.inc"
 #include "modern_combat_hover.inc"
 
 const ModernDetails* modern_hover_details(void)

@@ -490,6 +490,8 @@ static void draw_tactical_preview(void)
             if(i)SDL_RenderLine(renderer,last.x,last.y,pt.x,pt.y);last=pt;
         }
     }
+    /* The explanation of a symbol takes the place of the action quote. */
+    if(hit_hint_visible)return;
     char line[512];
     const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):game_text(spell_name(modern_spell_selected()));
     /* Movement is a quote: the original animation stack can charge a partial
@@ -545,6 +547,9 @@ static void draw_tactical_preview(void)
             y=(target.y+target.height)*sy+8;
     }
     /* Keep action cost/chance feedback clear of the character inspection card. */
+    SDL_FRect card=hover_panel_rect();
+    if(card.h>0 && x<card.x+card.w && x+width>card.x && y<card.y+card.h && y+height>card.y)
+        y=fmaxf(8,card.y-height-8);
     if(world_hover_rect.h>0 && x<world_hover_rect.x+world_hover_rect.w && x+width>world_hover_rect.x
         && y<world_hover_rect.y+world_hover_rect.h && y+height>world_hover_rect.y)
         y=fmaxf(8,world_hover_rect.y-height-8);
