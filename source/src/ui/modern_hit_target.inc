@@ -3,9 +3,10 @@
 
 /* The panel follows the pointer, so pointing at a symbol would lose its target.
  * Keep the target briefly, longer while the pointer heads for the panel, and
- * for as long as it rests there. Only the description is held: clicks and the
- * attack target still follow the world. */
-enum { HOVER_GRACE=600, HOVER_APPROACH=2500, HOVER_APPROACH_PAUSE=150 };
+ * for as long as it rests there. The panel then takes the clicks, except those
+ * on a character that was already behind it. */
+enum { HOVER_GRACE=600, HOVER_APPROACH=2500, HOVER_APPROACH_PAUSE=150,
+    HOVER_SHOWN=1000 }; /* Longer than any slow frame: the panel must not vanish under a click. */
 static struct {
     int64_t object;
     ObjectID id;
@@ -16,17 +17,18 @@ static struct {
 } hover_hold;
 static bool hit_hint_visible;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
+static bool portrait_target_selected(void);
 
 int64_t modern_hover_hold(int64_t picked)
 {
     Uint64 now=SDL_GetTicks();
     TigRect rect;
-    if(hud_region(mouse_x,mouse_y) && !modern_portrait_target())picked=OBJ_HANDLE_NULL;
+    if(hud_fixed_region(mouse_x,mouse_y) && !modern_portrait_target())picked=OBJ_HANDLE_NULL;
     if(hover_hold.object && (gamepad.active || native_panel() || !obj_handle_is_valid(hover_hold.object)
         || !objid_is_equal(hover_hold.id,obj_get_id(hover_hold.object))
         || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect)))))
         hover_hold.object=OBJ_HANDLE_NULL;
-    bool open=hover_hold.object && now-hover_hold.drawn<250;
+    bool open=hover_hold.object && now-hover_hold.drawn<HOVER_SHOWN;
     SDL_FRect p=hover_hold.panel;
     float dx=fmaxf(0,fmaxf(p.x-mouse_x,mouse_x-p.x-p.w)),dy=fmaxf(0,fmaxf(p.y-mouse_y,mouse_y-p.y-p.h));
     float distance=sqrtf(dx*dx+dy*dy);
@@ -55,6 +57,18 @@ static void hover_panel_drawn(SDL_FRect rect)
 {
     if(hover_hold.fresh)hover_hold.behind=inside(rect,mouse_x,mouse_y);
     hover_hold.fresh=false;hover_hold.panel=rect;hover_hold.drawn=SDL_GetTicks();
+}
+
+/* Whether the panel, not the world, owns this point. Asked again for each
+ * click: the pointer can have moved since the last frame. */
+static bool hover_panel_covers(float x,float y)
+{
+    if(gamepad.active || !hover_hold.object || SDL_GetTicks()-hover_hold.drawn>=HOVER_SHOWN
+        || intgame_mode_get()==INTGAME_MODE_DIALOG || !inside(hover_hold.panel,x,y))return false;
+    int64_t character=modern_click_character((int)(x*hrp_iso_window_width_get()/canvas_w),(int)(y*hrp_iso_window_height_get()/canvas_h));
+    if(!character)return true;
+    /* The panel of a portrait target stays open, so whoever is behind it must remain in reach. */
+    return character!=hover_hold.object && !hover_hold.behind && !portrait_target_selected();
 }
 
 /* Empty once the panel is no longer on screen. */

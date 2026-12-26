@@ -167,6 +167,7 @@ void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* 
 const ModernDetails* modern_hover_details(void);
 int64_t modern_portrait_target(void);
 int64_t modern_hover_hold(int64_t picked);
+int64_t modern_click_character(int x,int y);
 void modern_map_pan(int dx,int dy);
 int modern_fate_count(void);
 const char* modern_fate_text(int index);

@@ -79,6 +79,7 @@ static int direction;
 #define combat_input_actor() 1
 #define combat_critter_is_combat_mode_active(obj) false
 #define hud_region(x,y) false
+#define world_button_press(event,consumed) ((void)(event),(void)(consumed))
 #define modern_combat_input_blocked() false
 #define modern_follow_camera_active() follow
 #define tig_get_active() true

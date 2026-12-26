@@ -218,7 +218,12 @@ static float mouse_x,mouse_y,canvas_w=1600,canvas_h=900,scale=1; static void* re
 static Uint64 now=5000; static int buttons; static bool on_hud,panel_open,french,hidden,gone[9],dead[9]; static int64_t chosen; static int ids[9],art[600];
 static Uint64 SDL_GetTicks(void){return now;}
 static unsigned SDL_GetMouseState(float* x,float* y){assert(!x && !y);return (unsigned)buttons;}
-static bool hud_region(float x,float y){(void)x;(void)y;return on_hud;}
+static bool hud_fixed_region(float x,float y){(void)x;(void)y;return on_hud;}
+static int64_t reached; /* The character a click would act on. */
+static int64_t modern_click_character(int x,int y){assert(x==(int)(mouse_x/2) && y==(int)(mouse_y/2));return reached;}
+static int hrp_iso_window_width_get(void){return 800;}
+static int hrp_iso_window_height_get(void){return 450;}
+enum { INTGAME_MODE_MAIN, INTGAME_MODE_DIALOG=9 };static int mode;static int intgame_mode_get(void){return mode;}
 static int64_t modern_portrait_target(void){return chosen;}
 static bool native_panel(void){return panel_open;}
 static bool obj_handle_is_valid(int64_t o){return o && !gone[o];}
@@ -254,7 +259,8 @@ static void text_draw(int f,const char* t,float x,float y,SDL_Color c){(void)f;(
 static SDL_FRect box;
 static void hud_panel(SDL_FRect r){box=r;}
 """ + panel.replace("static bool health_actor_visible(int64_t actor,TigRect* rect);",
-                    "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}") + r"""
+                    "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}").replace("static bool portrait_target_selected(void);", "static bool portrait_target_selected(void){return chosen!=0;}") + r"""
+static bool covers(int64_t under){reached=under;return hover_panel_covers(mouse_x,mouse_y);}
 static const SDL_FRect card={440,560,744,170};
 static void drawn(void){hover_panel_drawn(card);}
 static int64_t at(float x,float y,int64_t picked,int wait)
@@ -301,6 +307,25 @@ int main(void)
     aim();on_hud=true;assert(at(800,320,4,16)==3);assert(!at(100,20,4,700));
     chosen=6;assert(at(100,20,6,16)==6 && at(700,600,6,5000)==6);
 
+    /* Held open, the panel owns every point of it, whatever is behind. */
+    aim();for(int y=310;y<560;y+=10){at(800,y,0,16);assert(!covers(0));}
+    for(int i=0;i<20;i++){assert(at(500+30*i,600+5*i,i%2?4:0,16)==3 && covers(0) && covers(4));}
+    /* The character it describes is no obstacle to its own attack. */
+    assert(!covers(3));
+    /* A click between two frames is judged where it lands. */
+    aim();at(800,555,0,16);mouse_y=600;assert(covers(0));mouse_y=555;assert(!covers(0));
+    /* Opened under the pointer: characters behind stay in reach, the ground never. */
+    aim();now+=5000;at(10,10,0,0);assert(at(800,620,5,16)==5 && !covers(5) && !covers(4) && covers(0));
+    assert(at(780,620,0,16)==5 && covers(0) && !covers(4));
+    /* A portrait target keeps its panel open, so nobody behind it is locked out. */
+    aim();chosen=6;assert(at(100,20,6,700)==6 && at(700,600,6,16)==6 && !covers(6) && !covers(4) && covers(0));
+    /* Nothing is left once the panel closes, nor for the controller. */
+    aim();assert(at(800,600,0,16)==3 && covers(0));mode=INTGAME_MODE_DIALOG;assert(!covers(0));mode=INTGAME_MODE_MAIN;
+    now+=600;assert(covers(0) && modern_hover_hold(0)==3); /* One slow frame does not open the way to the ground. */
+    now+=1000;assert(!covers(0));
+    aim();at(800,555,0,16);at(800,600,0,16);assert(covers(0));gamepad.active=true;assert(!covers(0));
+    aim();at(800,555,0,16);at(800,600,0,16);dead[3]=true;assert(!at(800,600,0,16) && !covers(0));
+
     /* Every condition: a name, an amount when there is one, and an explanation in two languages. */
     struct ModernHit hit={.shown=true,.chance=0,.aim=50,.armor=6,.actor=1,.count=8,.strength=9,.minimum_strength=13,
         .distance=12,.range=10,.clear_distance=4,.interference=40,.injuries=OCF_BLINDED|OCF_CRIPPLED_ARMS_BOTH};
@@ -335,5 +360,94 @@ int main(void)
     }
     draw_hit_bullseye(&hit,(SDL_FRect){0,0,80,89});assert(art[582]==1 && !strcmp(bullseye,"0%"));
     hit.count=0;assert(!draw_hit_penalties(&hit,label_area,false,NULL));
+}
+""")
+
+# --- Clicks and the preview around the panel, with the production event code. ---
+modern, combat = read("ui/modern_ui.c"), read("ui/modern_combat.inc")
+region = function(modern, "static bool hud_region(float x,float y)")
+assert "hover_panel_covers" not in function(modern, "static bool hud_fixed_region(float x,float y)")
+handler = function(modern, "static bool handle_ui_event(SDL_Event* event)")
+buttons = handler[handler.index("    if(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP) {\n        mouse_x="):]
+buttons = buttons[:buttons.index("\n    }\n") + 7]
+gate = function(modern, "static bool handle_event(SDL_Event* event)")
+assert gate.index("handle_ui_event(event)") < gate.index("world_button_press(event, consumed);")
+assert "if(hud_region(x*canvas_w,y*canvas_h))return true;" in function(modern, "static bool world_zoom_event(SDL_Event* event)")
+assert "|| tactical_preview_over_hud())return;" in quote
+# Above the bar, the panel leaves name and action points in the bar.
+content = function(combat, "static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)")
+condition = content[content.index("if(!draw_bottom_hover(info)"):]
+condition = condition[condition.index("(") + 1:condition.index(") {")]
+assert content.index(condition) < content.index("combat_action_points_get()") < content.index("tr(\"Après :\",\"After:\")")
+above = [line for line in hover.splitlines() if "hover_panel_above" in line]
+assert len(above) == 2 and hover.index(above[0]) < hover.index("return false;")
+assert hover.index("if(needed>content.h) {") < hover.index(above[1]) < hover.index("hover_panel_drawn(frame);")
+
+compile_and_run("clicks on and around the panel", prelude + r"""
+typedef unsigned Uint32;
+enum { SDL_EVENT_MOUSE_BUTTON_DOWN=1, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT=1, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT,
+    TIG_BUTTON_STATE_PRESSED=0, TIG_BUTTON_STATE_RELEASED };
+#define SDL_BUTTON_MASK(b) (1u<<((b)-1))
+typedef struct { int type; struct { float x,y; bool down; int button; } button; } SDL_Event;
+static float mouse_x,mouse_y,canvas_w=1600,canvas_h=900; static int ww=1600,wh=900;
+static bool menu,journal,hud=true,hud_hidden,bar,panel,click_captured,locked,portrait;
+static Uint32 world_buttons,hud_buttons;
+static int pressed_action=-1,pending_action=-1,button=-1,cleared; static int64_t tactical_pressed_actor;
+static int maintained_pressed_id,maintained_page,maintained_count,maintained_ids[5]; static int64_t maintained_pressed_actor,maintained_actor;
+static bool hud_fixed_region(float x,float y){(void)x;(void)y;return bar;}
+static bool hover_panel_covers(float x,float y){(void)x;(void)y;return panel;}
+static bool pad_target_locked(void){return locked;}
+static bool portrait_target_selected(void){return portrait;}
+static void portrait_target_clear(void){cleared++;}
+static int64_t combat_input_actor(void){return 1;}
+static bool tactical_active(void){return true;}
+static int hit(float x,float y){(void)x;(void)y;return button;}
+static int hotbar_offset(void){return 0;}
+static void menu_button_sound(int a,int s){(void)a;(void)s;}
+static bool described; static bool hover_panel_above;
+static bool draw_bottom_hover(int info){(void)info;return described;}
+""" + region + function(combat, "static bool tactical_preview_over_hud(void)")
+    + function(modern, "static void world_button_press(const SDL_Event* event,bool consumed)") + r"""
+static bool handle(SDL_Event* event)
+{
+""" + buttons + r"""
+    return false;
+}
+/* True when the game world receives the event. */
+static bool world(int button,bool down)
+{
+    SDL_Event event={down?SDL_EVENT_MOUSE_BUTTON_DOWN:SDL_EVENT_MOUSE_BUTTON_UP,{800,600,down,button}};
+    bool consumed=handle(&event);world_button_press(&event,consumed);return !consumed;
+}
+static bool identity(void){int info=0;return """ + condition + r""";}
+int main(void)
+{
+    for(int b=SDL_BUTTON_LEFT;b<=SDL_BUTTON_RIGHT;b++) {
+        /* The whole click is swallowed, wherever it is released, and gives no order. */
+        panel=true;assert(!world(b,true) && !world(b,false));
+        assert(!world(b,true));panel=false;assert(!world(b,false));
+        /* A press in the world gets its release, over the panel too. */
+        assert(world(b,true) && world(b,false));
+        assert(world(b,true));panel=true;assert(world(b,false));panel=false;
+        assert(pending_action==-1 && !click_captured && !world_buttons && !hud_buttons);
+    }
+    /* Two buttons at once keep their own owners, in either order. */
+    for(int first=0;first<2;first++) {
+        assert(world(SDL_BUTTON_LEFT,true));panel=true;assert(!world(SDL_BUTTON_RIGHT,true));panel=false;
+        for(int i=0;i<2;i++){int b=(i==first)?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT;assert(world(b,false)==(b==SDL_BUTTON_LEFT));}
+        panel=true;assert(!world(SDL_BUTTON_LEFT,true) && !world(SDL_BUTTON_RIGHT,true));panel=false;
+        assert(!world(first?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT,false) && !world(first?SDL_BUTTON_RIGHT:SDL_BUTTON_LEFT,false));
+    }
+    /* Only a click that reaches the world drops the portrait target. */
+    cleared=0;panel=true;world(SDL_BUTTON_LEFT,true);world(SDL_BUTTON_LEFT,false);assert(!cleared);
+    panel=false;world(SDL_BUTTON_LEFT,true);world(SDL_BUTTON_LEFT,false);assert(cleared==1);
+    /* Buttons of the bar still act. */
+    bar=true;button=1100;assert(!world(SDL_BUTTON_LEFT,true) && !world(SDL_BUTTON_LEFT,false) && pending_action==1100);bar=false;button=-1;
+    /* No movement or attack is quoted under the panel; explicit targets are. */
+    assert(!tactical_preview_over_hud());panel=true;assert(tactical_preview_over_hud());
+    locked=true;assert(!tactical_preview_over_hud());locked=false;portrait=true;assert(!tactical_preview_over_hud());
+    hud_hidden=true;assert(!hud_region(1,1));
+    /* The bar keeps the active character unless the description is drawn there. */
+    assert(identity());described=true;assert(!identity());hover_panel_above=true;assert(identity());
 }
 """)

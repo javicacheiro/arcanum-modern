@@ -46,6 +46,8 @@ typedef struct { int x,y,width,height; } TigRect;
 typedef struct { float x,y; } SDL_FPoint;
 typedef struct { unsigned char r,g,b,a; } SDL_Color;
 typedef struct { int value; } ObjectID;
+typedef unsigned Uint32;
+#define SDL_BUTTON_MASK(b) (1u<<((b)-1))
 typedef struct { int64_t obj,loc; bool is_loc; } TargetDescriptor;
 typedef struct { int64_t target; } ModernCombatPreview;
 typedef struct { struct { bool down; int button; } button; } SDL_Event;
@@ -81,8 +83,9 @@ static int native_panel(void){return panel_open;}
 static int64_t combat_input_actor(void){return input;}
 static bool combat_input_ready(int64_t o){return ready && !tactical_camera.moving && o==input;}
 static int intgame_mode_get(void){return mode;}
-static bool tactical_region(float x,float y){(void)x;return y<100;}
-static bool hud_region(float x,float y){return tactical_region(x,y);}
+static bool panel_covers;
+static bool hud_region(float x,float y){(void)x;return y<100 || panel_covers;}
+static Uint32 world_buttons,hud_buttons;
 static void combat_log_engagement(int64_t o,int64_t t,const char* s){assert(o==input && t && !strncmp(s,"portrait_",9));logs++;}
 static void sub_54EA80(TargetDescriptor* t){assert(!t->is_loc);ordered=t->obj;orders++;}
 static int64_t tactical_order_actor(int i){return i+1;}
@@ -110,7 +113,7 @@ static void world(int button,float y)
 {
     bool menu=false,journal=false;SDL_Event value={{true,button}},*event=&value;mouse_y=y;
 """ + over + r"""
-    (void)over;
+    (void)over;(void)world;(void)swallowed;
 }
 static int64_t preview(void){ModernCombatPreview tactical_preview={-9};bool ok=""" + preview + r""";assert(ok);return tactical_preview.target;}
 static void reset(void)
@@ -161,6 +164,10 @@ int main(void)
     world(SDL_BUTTON_LEFT,50);assert(portrait_target==WOLF);
     world(SDL_BUTTON_RIGHT,300);assert(portrait_target==WOLF);
     world(SDL_BUTTON_LEFT,300);assert(!portrait_target && !orders);
+    /* Over the information panel, as over the bars: no movement, and the target stays. */
+    select(WOLF);mouse_y=300;under=0;panel_covers=true;assert(preview()==WOLF && modern_portrait_target()==WOLF);
+    world(SDL_BUTTON_LEFT,300);assert(portrait_target==WOLF);
+    panel_covers=false;assert(preview()==0);world(SDL_BUTTON_LEFT,300);assert(!portrait_target);
     /* Everything that ends the selection. */
     select(WOLF);a[WOLF].dead=true;dropped();
     select(WOLF);a[WOLF].invalid=true;dropped();

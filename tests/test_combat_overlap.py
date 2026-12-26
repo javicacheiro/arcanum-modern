@@ -22,6 +22,7 @@ attack = re.search(r"^#define INTGAME_ATTACK_TGT (?:.*\\\n)*.*\n", source, re.M)
 pick = "static bool intgame_combat_pick(int x, int y, TargetDescriptor* td, uint64_t inspect_tgt)"
 rules = (attack[0] if attack else "") + function("void sub_551F80(void)") \
     + (function(pick) if pick in source else "")
+rules += function("int64_t modern_click_character(int x, int y)")
 start = source.index("    TargetDescriptor td;", source.index("bool modern_combat_preview_at("))
 end = source.index("    p->location =", start)
 preview = ("static bool preview_target(ModernCombatPreview* p,int x,int y,int64_t target)\n{\n"
@@ -119,6 +120,17 @@ int main(void)
     mode = INTGAME_MODE_SPELL; assert(ring() == ALLY && panel() == ALLY && quote() == ALLY); mode = INTGAME_MODE_MAIN;
     /* Outside combat nothing changes. */
     combat = false; assert(click() == ALLY && panel() == ALLY); combat = true;
+    /* Behind an open panel, a character counts only when the click would stop at it. */
+    const int64_t behind[] = { HERO, ALLY, WOLF, DOOR, 0 };
+    for (int i = 0; i < 100; i++) {
+        alt = i & 1; combat = i < 50; under(behind[i / 2 % 5], behind[i / 10 % 5], 0);
+        int64_t reached = click();
+        assert(modern_click_character(400, 300) == (reached == DOOR ? 0 : reached));
+    }
+    alt = false; combat = true;
+    under(ALLY, 0, 0); assert(!modern_click_character(400, 300));
+    under(ALLY, WOLF, 0); assert(modern_click_character(400, 300) == WOLF && !modern_click_character(1, 1));
+    mode = INTGAME_MODE_SPELL; assert(modern_click_character(400, 300) == ALLY); mode = INTGAME_MODE_MAIN;
     puts("PASS: click, ring, information panel and preview agree when characters overlap");
 }
 '''

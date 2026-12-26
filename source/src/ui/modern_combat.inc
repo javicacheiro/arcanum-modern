@@ -278,7 +278,7 @@ static bool tactical_region(float x,float y)
 static bool tactical_preview_over_hud(void)
 {
     /* A stick click locks the target independently of the last cursor position. */
-    return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected();
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected();
 }
 static void tactical_tick(void)
 {
@@ -439,11 +439,12 @@ static const char* tactical_log_button_text(void)
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
 {
-    /* Inspection occupies only the upper part: turn controls never disappear. */
+    /* Inspection occupies only the upper part: turn controls never disappear.
+     * Above the bar, it leaves the active character here too. */
     float control_height=30,step=text_line_height();
     SDL_FRect info=content;info.h-=control_height+6;
     step=fminf(step,(info.h-12)/2);
-    if(!draw_bottom_hover(info)) {
+    if(!draw_bottom_hover(info) || hover_panel_above) {
         tactical_portrait(actor,(SDL_FRect){info.x,info.y+2,42,55});
         float x=info.x+52,width=info.w-52;
         char name[1024];object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));

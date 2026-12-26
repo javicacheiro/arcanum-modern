@@ -92,9 +92,10 @@ static void bottom_bar_resource(int value,int maximum,bool fatigue)
     }
 }
 
+static bool hover_panel_above; /* The last description did not fit in the bar. */
 static bool draw_bottom_hover(SDL_FRect content)
 {
-    hit_hint_visible=false;
+    hit_hint_visible=hover_panel_above=false;
     if(journal || native_panel())return false;
     const ModernDetails* detail=modern_hover_details();
     if(!detail || (hud_region(mouse_x,mouse_y) && !modern_portrait_target() && !hover_hold.object))return false;
@@ -117,7 +118,7 @@ static bool draw_bottom_hover(SDL_FRect content)
         content.h=fmaxf(60,needed);
         content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
         frame=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
-        hud_panel(frame);
+        hud_panel(frame);hover_panel_above=true;
     }
     hover_panel_drawn(frame);
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});

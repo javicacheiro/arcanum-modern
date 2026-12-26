@@ -5284,6 +5284,20 @@ bool sub_552050(int x, int y, TargetDescriptor* td)
     return target_pick_at_screen_xy(x, y, td, intgame_fullscreen);
 }
 
+/* The character a click here would reach, by the rules of that click: during a
+ * fight neither the party nor the dead stop it on its way to the ground. */
+int64_t modern_click_character(int x, int y)
+{
+    TargetDescriptor td;
+
+    if (map_is_clearing_objects() || !sub_5518C0(x, y)) return OBJ_HANDLE_NULL;
+    sub_551F80();
+    if (!target_pick_at_screen_xy_ex(x, y, &td, qword_5C7280, intgame_fullscreen)
+        || td.is_loc
+        || !obj_type_is_critter(obj_field_int32_get(td.obj, OBJ_F_TYPE))) return OBJ_HANDLE_NULL;
+    return td.obj;
+}
+
 // 0x552070
 RotatingWindowType iso_interface_window_get(void)
 {

@@ -163,6 +163,8 @@ static bool enabled, in_game, hud, journal, searching, dirty;
 /* Keep the modern input layer active and classic bars suppressed while hidden. */
 static bool hud_hidden;
 static bool click_captured;
+/* Whoever took a press is owed its release, whatever other buttons do meanwhile. */
+static Uint32 world_buttons,hud_buttons;
 static bool menu_suspended;
 static const int options_actions[]={407,406,408,409,418};
 static int options_tab=-1;
@@ -1543,6 +1545,7 @@ static int menu_paragraph(const char* text,SDL_FRect rect,int offset,SDL_Color c
 static int menu_paragraph_aligned(const char* text,SDL_FRect rect,int offset,SDL_Color color,bool align_center);
 static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,bool align_center);
 static bool draw_portrait(int number,SDL_FRect rect);
+static bool hud_fixed_region(float x,float y);
 static bool hud_region(float x,float y);
 static SDL_FRect bottom_bar_rect(float x,float y,float w,float h);
 static SDL_FRect bottom_bar_message_rect(void);
@@ -3219,7 +3222,8 @@ static void draw_quest_tracker(void)
 }
 
 
-static bool hud_region(float x,float y)
+/* Bars, portraits and the log, without the information panel. */
+static bool hud_fixed_region(float x,float y)
 {
     if(hud_hidden)return false;
     if(tactical_log_region(x,y))return true;
@@ -3228,6 +3232,10 @@ static bool hud_region(float x,float y)
     if(tactical_active())return tactical_region(x,y);
     return inside(top_bar_rect(0,0,TOP_BAR_SOURCE_WIDTH,TOP_BAR_SOURCE_HEIGHT),x,y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y);
+}
+static bool hud_region(float x,float y)
+{
+    return hud_fixed_region(x,y) || (!hud_hidden && hover_panel_covers(x,y));
 }
 
 #include "modern_tutorial_lessons.inc"
@@ -3533,6 +3541,13 @@ static void toggle_hud(void)
     tig_window_invalidate_rect(NULL);
 }
 
+static void world_button_press(const SDL_Event* event,bool consumed)
+{
+    if(event->type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return;
+    Uint32 button=SDL_BUTTON_MASK(event->button.button);
+    world_buttons=consumed?world_buttons&~button:world_buttons|button;
+}
+
 static bool handle_event(SDL_Event* event)
 {
     if(modern_pad_event(&gamepad,event))return true;
@@ -3558,6 +3573,7 @@ static bool handle_event(SDL_Event* event)
     }
     bool consumed = camera_consumed || handle_ui_event(event);
     if (consumed && event->type == SDL_EVENT_KEY_DOWN && valid_key) captured_keys[key] = true;
+    world_button_press(event, consumed);
     if (!consumed && event->type == SDL_EVENT_MOUSE_MOTION) pad_owns_pointer = false;
     return consumed;
 }
@@ -3673,6 +3689,10 @@ static bool handle_ui_event(SDL_Event* event)
         mouse_x=event->button.x*canvas_w/ww;mouse_y=event->button.y*canvas_h/wh;
         bool over=menu || journal || (hud && hud_region(mouse_x,mouse_y));
         if(event->button.down && !over && event->button.button==SDL_BUTTON_LEFT)portrait_target_clear();
+        Uint32 mask=SDL_BUTTON_MASK(event->button.button);
+        bool world=!event->button.down && (world_buttons&mask),swallowed=!event->button.down && (hud_buttons&mask);
+        if(event->button.down && over)hud_buttons|=mask;else hud_buttons&=~mask;
+        if(!event->button.down)world_buttons&=~mask;
         if(event->button.down && over) {
             tactical_pressed_actor=combat_input_actor();
             click_captured=true;pressed_action=event->button.button==SDL_BUTTON_LEFT?hit(mouse_x,mouse_y):-1;
@@ -3685,7 +3705,7 @@ static bool handle_ui_event(SDL_Event* event)
             }
             return true;
         }
-        if(!event->button.down && click_captured) {
+        if(!event->button.down && click_captured && !world) {
             int released_action=hit(mouse_x,mouse_y);
             if(released_action>=300 && released_action<320)released_action=300+(released_action-300)%10+hotbar_offset();
             if(event->button.button==SDL_BUTTON_LEFT && pressed_action==released_action) {
@@ -3694,7 +3714,7 @@ static bool handle_ui_event(SDL_Event* event)
             }
             pressed_action=-1;click_captured=false;return true;
         }
-        return menu || journal;
+        return menu || journal || (swallowed && !world);
     }
     if(menu) {
         MainMenuWindowType type=mainmenu_ui_window_type_get();
