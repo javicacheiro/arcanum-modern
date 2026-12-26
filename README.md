@@ -45,6 +45,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
   transitions
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
 - Zoomable local maps with exploration fog, localized labels, and route planning without a waypoint limit.
+- Local-map travel at 1×, 2×, 4× or 8× walking speed, with companions keeping pace.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
   using the installed game's text, plus playback of its original cinematics.

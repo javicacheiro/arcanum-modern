@@ -1195,6 +1195,27 @@ static void draw_travel_labels(const ModernMap* map,SDL_FRect dest,float scale)
         text_compact(name,rect.x,rect.y,width,false,ink);
     }
 }
+/* Local-map route speed, between the return and route buttons. */
+enum { MAP_SPEED_ACTION=751 };
+static SDL_FRect map_speed_control;
+static void draw_map_speed(float x,float y,float width)
+{
+    const char* const labels[]={"1×","2×","4×","8×"};
+    const float gap=6;
+    map_speed_control=(SDL_FRect){0};
+    if(width<140)return;
+    if(width>=390) {
+        button_label(0,tr("Vitesse","Speed"),(SDL_FRect){x,y,width-256,50},true,GOLD);
+        x+=width-250;width=250;
+    } else {
+        float used=fminf(width,250);
+        x+=(width-used)/2;width=used;
+    }
+    map_speed_control=(SDL_FRect){x,y,width,50};
+    float size=(width-3*gap)/4;
+    for(int i=0;i<4;i++)
+        button((SDL_FRect){x+i*(size+gap),y,size,50},MAP_SPEED_ACTION+i,labels[i],-1,travel_speed==1<<i,true);
+}
 static void draw_map(void)
 {
     ModernMap map;if(!modern_map_state(&map))return;
@@ -1324,7 +1345,8 @@ static void draw_map(void)
     }
     if(local) {
         menu_button((SDL_FRect){x+w-585,y+741,220,50},748,menu_text(54),map_local.count>0);
-    }
+        draw_map_speed(x+270,y+741,w-865);
+    } else map_speed_control=(SDL_FRect){0};
     menu_button((SDL_FRect){x+30,y+741,230,50},740,menu_text(4003),true);
     SDL_FRect navigation={x+w-350,y+741,320,50};
     text_in_button(navigation,743,tr(game_text(modern_map_text(512)),"Follow the plotted route"),false,map.mode!=1);
@@ -1341,9 +1363,13 @@ static void draw_map(void)
     rule(x+30,y+704,w-60,(SDL_Color){121,86,44,180});
     button_label(0,position,(SDL_FRect){x+35,y+706,(w-80)/2,30},false,GOLD);
     button_label(0,hover,(SDL_FRect){x+45+(w-80)/2,y+706,(w-80)/2,30},false,GOLD);
-    if(memo_edit<0 && inside(navigation,mouse_x,mouse_y)) {
+    bool speed_help=inside(map_speed_control,mouse_x,mouse_y);
+    if(memo_edit<0 && (speed_help || inside(navigation,mouse_x,mouse_y))) {
         char help[1024];
-        if(map.mode==1)snprintf(help,sizeof(help),tr(
+        if(speed_help)SDL_strlcpy(help,tr(
+            "Vitesse du trajet sur la carte locale : 1× marche, 2× course, 4× et 8× voyage rapide. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
+            "Travel speed along a local map route: 1× walks, 2× runs, 4× and 8× travel faster. Companions keep pace. Combat restores normal speed."),sizeof(help));
+        else if(map.mode==1)snprintf(help,sizeof(help),tr(
             "Passez en « %s » pour choisir votre destination et lancer le déplacement automatique.",
             "Switch to “%s” to choose your destination and start automatic travel."),game_text(modern_map_text(501)));
         else SDL_strlcpy(help,map.moving
@@ -1721,6 +1747,7 @@ static bool panels_action(int action)
         else modern_inventory_action(action-730);
         return true;
     }
+    if(p==3 && action>=MAP_SPEED_ACTION && action<MAP_SPEED_ACTION+4){travel_speed=1<<(action-MAP_SPEED_ACTION);save_settings();return true;}
     if(p==3 && action==748){modern_map_route_clear();map_texture_time=0;return true;}
     if(p==3 && (action==749 || action==750)){map_zoom(action==749?0.8f:1.25f,map_destination.x+map_destination.w/2,map_destination.y+map_destination.h/2);return true;}
     if(action>=740 && action<=747 && p==3){

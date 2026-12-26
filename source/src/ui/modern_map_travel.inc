@@ -17,6 +17,26 @@ static void town_route_feedback(void)
     intgame_message_window_display_msg(&message);
 }
 
+/* Walking is 1x and running 2x. Faster speeds run with extra movement steps. */
+static bool town_route_move(int64_t actor,int64_t to)
+{
+    int speed=tig_net_is_active()?0:modern_ui_travel_speed();
+    if(!speed)return anim_goal_move_to_tile(actor,to);
+    if(speed>1 && critter_encumbrance_level_get(actor)<ENCUMBRANCE_LEVEL_SIGNIFICANT)
+        return anim_goal_run_to_tile(actor,to);
+    return anim_goal_walk_to_tile(actor,to);
+}
+
+int modern_map_travel_boost(int64_t obj,int64_t followed)
+{
+    if(!town_travel_actor || (obj!=town_travel_actor && followed!=town_travel_actor)
+        || tig_net_is_active() || combat_turn_based_is_active()
+        || combat_critter_is_combat_mode_active(town_travel_actor)
+        || combat_critter_is_combat_mode_active(obj))return 1;
+    int speed=modern_ui_travel_speed();
+    return speed>2?speed/2:1;
+}
+
 static bool modern_town_route_start(void)
 {
     WmapRoute* route=&wmap_ui_routes[WMAP_ROUTE_TYPE_TOWN];
@@ -36,7 +56,7 @@ static bool modern_town_route_start(void)
     int64_t* points=malloc((size_t)route->length*sizeof(*points));
     if(!points){town_route_feedback();return true;}
     for(int i=0;i<route->length;i++)points[i]=route->waypoints[i].loc;
-    if(!anim_goal_move_to_tile(actor,points[0])) {
+    if(!town_route_move(actor,points[0])) {
         free(points);town_route_feedback();return true;
     }
     modern_map_route_cancel_tracking();
@@ -68,7 +88,7 @@ void modern_map_route_tick(void)
         if(town_travel_next==town_travel_count){modern_map_route_cancel_tracking();return;}
         int64_t next=town_travel_points[town_travel_next];
         if(!anim_preview_route_segment(actor,town_travel_destination,next)
-            || !anim_goal_move_to_tile(actor,next)) {
+            || !town_route_move(actor,next)) {
             modern_map_route_cancel_tracking();town_route_feedback();return;
         }
         /* A new movement animation does not inherit the previous camera flag. */

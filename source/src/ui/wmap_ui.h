@@ -39,6 +39,9 @@ void modern_map_local_tile_release(int index);
 void modern_map_route_clear(void);
 void modern_map_route_tick(void);
 void modern_map_route_cancel_tracking(void);
+/* Movement steps to run in the time of one. Applies to the actor travelling a
+ * local-map route and to the critters following it; 1 for everyone else. */
+int modern_map_travel_boost(int64_t obj, int64_t followed);
 
 typedef struct ModernTravelMap {
     int width,height,x,y;
