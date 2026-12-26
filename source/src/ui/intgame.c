@@ -2676,6 +2676,16 @@ bool handle_button_unhover(TigMessage* msg)
     return false;
 }
 
+/* While its key is held, an aggressive spell can target the party. */
+static void intgame_spell_alt_sync(void)
+{
+    static bool held;
+    if (modern_alt_key(false) == held) return;
+    held = !held;
+    if (held) spell_ui_aggressive_mode_off();
+    else spell_ui_aggressive_mode_on();
+}
+
 // 0x54DE50
 void intgame_process_event(TigMessage* msg)
 {
@@ -2899,12 +2909,6 @@ void intgame_process_event(TigMessage* msg)
             if (!textedit_ui_is_focused()) {
                 if (!msg->data.keyboard.pressed) {
                     switch (msg->data.keyboard.scancode) {
-                    case SDL_SCANCODE_LALT:
-                    case SDL_SCANCODE_RALT:
-                        if (!tig_kb_get_modifier(SDL_KMOD_ALT)) {
-                            spell_ui_aggressive_mode_on();
-                        }
-                        break;
                     case SDL_SCANCODE_F1:
                     case SDL_SCANCODE_F2:
                     case SDL_SCANCODE_F3:
@@ -2920,19 +2924,11 @@ void intgame_process_event(TigMessage* msg)
                     default:
                         break;
                     }
-                } else {
-                    switch (msg->data.keyboard.scancode) {
-                    case SDL_SCANCODE_LALT:
-                    case SDL_SCANCODE_RALT:
-                        spell_ui_aggressive_mode_off();
-                        break;
-                    default:
-                        break;
-                    }
                 }
             }
             break;
         case TIG_MESSAGE_PING:
+            intgame_spell_alt_sync();
             if (tig_mouse_get_state(&mouse_state) == TIG_OK) {
                 fake_mouse_move.timestamp = msg->timestamp;
                 fake_mouse_move.type = TIG_MESSAGE_MOUSE;
@@ -3422,7 +3418,7 @@ void sub_54ED30(TargetDescriptor* td)
         // Scenery remains usable while weapons are drawn; Alt explicitly attacks it.
         bool scenery = target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
             || target_type == OBJ_TYPE_CONTAINER || target_type == OBJ_TYPE_SCENERY;
-        bool attack = scenery ? tig_kb_get_modifier(SDL_KMOD_ALT) : intgame_attack_mode(pc_obj);
+        bool attack = scenery ? modern_alt_key(false) : intgame_attack_mode(pc_obj);
         if (engage) {
             // The camera can block new input while it focuses the first turn.
             // Finish this click only if the same actor still has the turn.
@@ -3463,7 +3459,7 @@ void sub_54ED30(TargetDescriptor* td)
             case OBJ_TYPE_PC:
             case OBJ_TYPE_NPC:
                 if (critter_is_dead(td->obj)) {
-                    if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                    if (modern_alt_key(false)) {
                         anim = AG_USE_CONTAINER;
                         v26 = true;
                     }
@@ -3476,7 +3472,7 @@ void sub_54ED30(TargetDescriptor* td)
 
                     if (!td->is_loc
                         && (player_is_local_pc_obj(td->obj) || player_is_local_pc_obj(critter_pc_leader_get(td->obj)))
-                        && !tig_kb_is_key_pressed(SDL_SCANCODE_LALT)) {
+                        && !modern_alt_key(true)) {
                         return;
                     }
                 }
@@ -3538,7 +3534,7 @@ void sub_54ED30(TargetDescriptor* td)
                     return;
                 }
 
-                if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                if (modern_alt_key(false)) {
                     sub_4445A0(pc_obj, td->obj);
                     return;
                 }
@@ -3562,7 +3558,7 @@ void sub_54ED30(TargetDescriptor* td)
                         return;
                     }
 
-                    if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                    if (modern_alt_key(false)) {
                         sub_4445A0(pc_obj, td->obj);
                         return;
                     }
@@ -5276,7 +5272,7 @@ void sub_551F80(void)
         }
 
         if (combat_critter_is_combat_mode_active(pc_obj)) {
-            if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+            if (modern_alt_key(false)) {
                 target_flags_set(TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_T_WALL | TGT_TILE);
                 qword_5C7280 = TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_T_WALL;
             } else {
@@ -8531,7 +8527,7 @@ void sub_557370(int64_t source_obj, int64_t target_obj)
             case OBJ_TYPE_PORTAL:
             case OBJ_TYPE_CONTAINER:
             case OBJ_TYPE_SCENERY:
-                if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                if (modern_alt_key(false)) {
                     combat_check_attack(source_obj, target_obj);
                 } else if ((spell_flags & OSF_POLYMORPHED) == 0) {
                     combat_check_use_obj(source_obj, target_obj);
@@ -8554,11 +8550,11 @@ void sub_557370(int64_t source_obj, int64_t target_obj)
             case OBJ_TYPE_PC:
             case OBJ_TYPE_NPC:
                 if (critter_is_dead(target_obj)) {
-                    if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                    if (modern_alt_key(false)) {
                         combat_check_use_obj(source_obj, target_obj);
                     }
                 } else {
-                    if (!player_is_local_pc_obj(critter_pc_leader_get(target_obj)) || tig_kb_get_modifier(SDL_KMOD_LALT)) {
+                    if (!player_is_local_pc_obj(critter_pc_leader_get(target_obj)) || modern_alt_key(true)) {
                         combat_check_attack(source_obj, target_obj);
                     }
                 }
@@ -9235,7 +9231,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
     }
     p->target = td.is_loc ? OBJ_HANDLE_NULL : td.obj;
     if (p->target == p->actor && intgame_mode_get() == INTGAME_MODE_MAIN) return false;
-    if (p->target && intgame_mode_get() == INTGAME_MODE_MAIN && !tig_kb_get_modifier(SDL_KMOD_ALT)
+    if (p->target && intgame_mode_get() == INTGAME_MODE_MAIN && !modern_alt_key(false)
         && (player_is_local_pc_obj(p->target) || player_is_local_pc_obj(critter_pc_leader_get(p->target)))) return false;
     p->location = td.is_loc ? td.loc : obj_field_int64_get(td.obj, OBJ_F_LOCATION);
     int target_type = p->target ? obj_field_int32_get(p->target, OBJ_F_TYPE) : -1;
@@ -9269,7 +9265,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
         /* Skills and items have specific validation/costs: don't invent a quote. */
         return false;
     } else if (p->target && ((obj_type_is_critter(target_type) && !critter_is_dead(p->target))
-        || (tig_kb_get_modifier(SDL_KMOD_ALT) && (target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
+        || (modern_alt_key(false) && (target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
             || target_type == OBJ_TYPE_CONTAINER || target_type == OBJ_TYPE_SCENERY)))) {
         p->kind = 1; p->cost = combat_attack_cost(p->actor);
         int64_t weapon = item_wield_get(p->actor, ITEM_INV_LOC_WEAPON);

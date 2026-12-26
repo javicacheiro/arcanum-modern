@@ -75,6 +75,7 @@ const char* modern_written_book_paragraph(int index,bool* centered,int* font);
 bool modern_camera_key(int scancode);
 bool modern_aim_key(int location);
 bool modern_force_attack_key(void);
+bool modern_alt_key(bool companion);
 bool modern_ui_covers_pointer(void);
 bool modern_follow_camera_active(void);
 bool modern_gamepad_pointer_parked(void);

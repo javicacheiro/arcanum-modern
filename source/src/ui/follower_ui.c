@@ -24,6 +24,7 @@
 #include "ui/charedit_ui.h"
 #include "ui/dialog_ui.h"
 #include "ui/intgame.h"
+#include "ui/modern_ui.h"
 #include "ui/inven_ui.h"
 #include "ui/tb_ui.h"
 
@@ -897,7 +898,7 @@ void follower_ui_begin_order_mode(int cmd)
         // The target must be a walkable tile.
         tgt = TGT_TILE;
     } else {
-        if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+        if (modern_alt_key(false)) {
             // Unsafe targeting mode - any object (except self and walls).
             tgt = TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_T_WALL;
         } else {

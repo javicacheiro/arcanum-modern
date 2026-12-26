@@ -107,6 +107,8 @@ jobs:
         run: |
           python3 tests/test_combat_binding.py
           python3 tests/test_qol_preferences.py
+          python3 tests/test_camera_keys.py
+          python3 tests/test_inventory_search_input.py
       - name: Check bounded diagnostic logs
         if: ${{ !cancelled() }}
         run: python3 tests/test_diagnostic_log_rotation.py
