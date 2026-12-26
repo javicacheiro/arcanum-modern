@@ -275,8 +275,8 @@ switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
 A fight that starts on its own ends on its own, about a second after its last
-opponent falls, surrenders or gets away. If you entered combat mode yourself,
-it stays on until you leave it.
+opponent dies, surrenders or gets away. One who is knocked out still counts. If you
+entered combat mode yourself, it stays on until you leave it.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
