@@ -291,7 +291,7 @@ static bool key_command_event(SDL_Event* event)
     if(key_types_text(key) && SDL_TextInputActive(window))return false;
     bool menu=mainmenu_ui_is_active();
     int command=key_command_find(key,event->key.mod);
-    if(menu && command!=KB_SCREENSHOT && command!=KB_OPTIONS)command=-1;
+    if(menu && command!=KB_OPTIONS)command=-1;
     if(command==KB_RUN) {
         if(!event->key.repeat)key_toggle_run();
         key_command_held[key]=-1;
@@ -304,11 +304,21 @@ static bool key_command_event(SDL_Event* event)
     }
     /* An original key without its command must not trigger the engine shortcut. */
     for(int i=KB_QUICK_SAVE;i<KB_INTERFACE;i++)
-        if(key==key_defaults[i] && (!menu || i==KB_SCREENSHOT || i==KB_OPTIONS)) {
+        if(key==key_defaults[i] && (!menu || i==KB_OPTIONS)) {
             key_command_held[key]=-1;
             return true;
         }
     return false;
+}
+/* Screenshots work over every screen, including menus and dialogs, so this
+ * runs before anything else can use the key. */
+static bool key_screenshot_event(const SDL_Event* event)
+{
+    if(event->type!=SDL_EVENT_KEY_DOWN || event->key.repeat || key_edit>=0
+        || key_command_find(event->key.scancode,event->key.mod)!=KB_SCREENSHOT
+        || (key_types_text(event->key.scancode) && SDL_TextInputActive(window)))return false;
+    tig_video_screenshot_make();
+    return true;
 }
 /* Held aiming key: 0 head, 1 arms, 2 legs. */
 bool modern_aim_key(int location)

@@ -108,7 +108,6 @@ int main(int argc, char** argv)
     }
 
     TigInitInfo init_info;
-    TigVideoScreenshotSettings screenshotter;
     GameInitInfo game_init_info;
     const HighResConfig* highres_config;
     char* pch;
@@ -263,10 +262,6 @@ int main(int argc, char** argv)
         modern_graphics_init(startup_window);
         SDL_PumpEvents();
     }
-
-    screenshotter.key = SDL_SCANCODE_F12;
-    screenshotter.field_4 = 0;
-    tig_video_screenshot_set_settings(&screenshotter);
 
     intgame_set_iso_window_width(init_info.width);
     intgame_set_iso_window_height(init_info.height);
