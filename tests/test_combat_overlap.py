@@ -46,7 +46,8 @@ typedef struct { int64_t actor, target; } ModernCombatPreview;
 static ModernDetails* modern_details_capture;
 static ModernDetails modern_hover_snapshot;
 static bool modern_details_passthrough, intgame_fullscreen = true, combat = true, alt;
-static int64_t modern_hover_object, stack[4];
+static int64_t modern_hover_object, portrait, stack[4];
+static int64_t modern_portrait_target(void) { return portrait; }
 static uint64_t qword_5C7280, target_flags;
 static int mode;
 static Uint64 ticks;
