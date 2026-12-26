@@ -575,19 +575,15 @@ static void tactical_button(SDL_FRect r,int action,const char* label,bool select
         button_label(BUTTON_FONT,label,(SDL_FRect){r.x+5,r.y+3,r.w-10,r.h-6},
             true,menu_control_color(r,selected,available));
 }
-static void draw_combat_mode_button(SDL_FRect content,bool turn_based)
-{
-    const char* label=combat_mode_text(turn_based?0:1);
-    SDL_FRect mode={content.x+content.w*.445f,content.y+content.h-30,content.w*.265f,30};
-    tactical_button(mode,1112,label,false,!tig_net_is_active() && intgame_mode_get()!=INTGAME_MODE_DIALOG);
-}
+
+#include "modern_combat_controls.inc"
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
 {
     /* Inspection occupies only the upper part: turn controls never disappear. */
-    float control_height=30,step=text_line_height();
-    SDL_FRect info=content;info.h-=control_height+6;
-    step=fminf(step,(info.h-12)/2);
+    float step=text_line_height();
+    SDL_FRect info=content;info.h-=COMBAT_CONTROLS_HEIGHT;
+    step=fminf(step,(info.h-10)/2);
     if(!draw_bottom_hover(info)) {
         tactical_portrait(actor,(SDL_FRect){info.x,info.y+2,42,55});
         float x=info.x+52,width=info.w-52;
@@ -605,28 +601,14 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
         button_label(0,status,(SDL_FRect){x+width*.47f,info.y+step,width*.53f,step},true,
             preview && !tactical_preview.affordable?(SDL_Color){236,128,95,255}:MUTED);
         int cells=SDL_min(maximum,30);
-        for(int i=0;i<cells;i++)fill((SDL_FRect){x+i*width/cells,info.y+info.h-10,width/cells-3,8},
+        for(int i=0;i<cells;i++)fill((SDL_FRect){x+i*width/cells,info.y+info.h-9,width/cells-3,7},
             i*maximum<pa*cells?(preview && i*maximum>=after*cells?(SDL_Color){215,157,70,255}:(SDL_Color){126,173,108,255}):(SDL_Color){57,49,35,255});
     }
-    float y=content.y+content.h-control_height,gap=6;
-    SDL_FRect ai={content.x,y,content.w*.445f-gap,control_height};
-    SDL_FRect end={content.x+content.w*.71f+gap,y,content.w*.29f-gap,control_height};
-    draw_combat_mode_button(content,true);
-    bool automatic=combat_companion_ai_get();char label[128];
-    snprintf(label,sizeof(label),"%s%s",automatic?tr("Alliés auto","Auto allies"):tr("Alliés manuels","Manual allies"),combat_companion_ai_pending()?" *":"");
-    tactical_button(ai,1109,label,automatic,!tig_net_is_active());
+    draw_combat_toggles(content,true);
+    SDL_FRect end={content.x+content.w*.71f+6,content.y+content.h-34,content.w*.29f-6,30};char label[128];
     snprintf(label,sizeof(label),"%s [%s]",tactical_text(TC_END),key_name(KB_END));
     tactical_button(end,1100,label,false,ready);
     if(ready)outline((SDL_FRect){end.x+2,end.y+2,end.w-4,end.h-4},GOLD);
-    if(inside(ai,mouse_x,mouse_y)) {
-        /* The explanatory hint already covers the shortened button label. */
-        button_overflow_hint[0]=0;
-        const char* hint=combat_companion_ai_pending()
-            ?tr("Compagnons : changement après l’action en cours","Companions: change after the current action")
-            :automatic?tr("Reprendre le contrôle manuel des compagnons","Take manual control of companions")
-            :tr("Confier les compagnons à leur IA de combat","Let the combat AI control companions");
-        hud_control_hint(hint,bottom_bar_rect(0,0,0,0),ai.x+ai.w/2,700);
-    }
 }
 
 static void draw_tactical_hud(void)
