@@ -73,6 +73,7 @@ static struct { bool active; } portrait_editor;
 #define handle_ui_event(event) ((void)(event),ui_consumes)
 static int key_command_held[SDL_SCANCODE_COUNT];
 static bool key_command_event(SDL_Event* event) { (void)event; return false; }
+static bool key_screenshot_event(const SDL_Event* event) { (void)event; return false; }
 static int64_t pad_target;
 static float mouse_x=800, mouse_y=450;
 static int direction;
