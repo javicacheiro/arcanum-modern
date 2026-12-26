@@ -5,6 +5,7 @@
 #include "ui/modern_ui.h"
 #include "ui/follower_ui.h"
 #include "game/modern_autosave.h"
+#include "game/modern_combat_end.h"
 #include "game/modern_progression.h"
 
 #define _USE_MATH_DEFINES
@@ -226,6 +227,7 @@ bool combat_tactical_enabled(void) { return tactical_enabled; }
 
 void combat_party_engage(int64_t source_obj, int64_t target_obj)
 {
+    modern_combat_end_engaged(source_obj, target_obj);
     if (!tactical_enabled || combat_turn_based_active || combat_realtime_active()) return;
     int64_t pc = player_get_local_pc_obj();
     if (pc == OBJ_HANDLE_NULL) return;

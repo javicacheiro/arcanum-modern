@@ -1,4 +1,5 @@
 #include "game/modern_autosave.h"
+#include "game/modern_combat_end.h"
 #include <stdio.h>
 
 #include <SDL3/SDL_main.h>
@@ -481,6 +482,7 @@ void main_loop(void)
         }
         tig_ping();
         gamelib_ping();
+        modern_combat_end_tick();
         modern_autosave_tick();
         modern_follow_camera_tick();
         iso_redraw();

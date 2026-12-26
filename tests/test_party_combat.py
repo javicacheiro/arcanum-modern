@@ -18,7 +18,8 @@ code = r'''
 #define OBJ_F_TYPE 1
 #define OBJ_TYPE_NPC 2
 static bool tactical_enabled=true,combat_turn_based_active,turn_based=true,can_start=true;
-static int starts,added;
+static int starts,added,engaged;
+static void modern_combat_end_engaged(int64_t source,int64_t target){(void)source;(void)target;engaged++;}
 static int64_t pc=1;
 static int64_t selected=2,opening;
 static int64_t modern_party_selected(void){return selected;}
@@ -34,7 +35,7 @@ static void combat_critter_toggle_combat_mode(int64_t obj,int64_t opener){assert
 static void combat_turn_based_add_critter(int64_t obj){assert(obj>=1&&obj<=4);added++;}
 ''' + body + r'''
 int main(void){
- combat_party_engage(4,0);assert(!starts);
+ combat_party_engage(4,0);assert(!starts && engaged==1);
  combat_party_engage(4,2);assert(starts==1&&added==2&&combat_turn_based_active);
  assert(opening==4);
  combat_party_engage(3,4);assert(starts==1&&added==2);

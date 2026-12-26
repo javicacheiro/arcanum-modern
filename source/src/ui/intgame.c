@@ -1,3 +1,4 @@
+#include "game/modern_combat_end.h"
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
 #include "ui/intgame.h"
@@ -3245,6 +3246,7 @@ void intgame_combat_mode_toggle(void)
         }
     } else {
         combat_critter_activate_combat_mode(pc_obj);
+        modern_combat_end_manual(combat_critter_is_combat_mode_active(pc_obj));
     }
 
     sub_5517F0();
