@@ -4,7 +4,7 @@ enum {KB_INVENTORY,KB_JOURNAL,KB_CHARACTER,KB_MAP,KB_SPELLS,KB_SKILLS,
     KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_COMBAT,KB_SORT,KB_LAST,KB_MODE,KB_HUD,
     /* Engine commands: the assigned key is delivered as its original key. */
     KB_QUICK_SAVE,KB_QUICK_LOAD,KB_BARS,KB_SCREENSHOT,KB_OPTIONS,KB_CENTER,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
-    KB_INTERFACE,KB_RUN,KB_COUNT};
+    KB_INTERFACE,KB_RUN,KB_FORCE_ATTACK,KB_COUNT};
 enum {KEY_SHIFT=1<<16,KEY_MOUSE=1<<17};
 static int key_binding[KB_COUNT];
 /* Original shortcuts, with A/S/W moved to leave physical WASD available. */
@@ -13,7 +13,7 @@ static const int key_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_L,SDL_SCANCODE_C,SD
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_R,KEY_MOUSE|SDL_BUTTON_MIDDLE,SDL_SCANCODE_A|KEY_SHIFT,SDL_SCANCODE_SPACE,
     SDL_SCANCODE_U,
     SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,SDL_SCANCODE_HOME,
-    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X};
+    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X,SDL_SCANCODE_LSHIFT};
 static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCODE_C,SDL_SCANCODE_G,
     SDL_SCANCODE_M,SDL_SCANCODE_K,SDL_SCANCODE_T,SDL_SCANCODE_R,SDL_SCANCODE_H,SDL_SCANCODE_P,
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_SPACE|KEY_SHIFT,KEY_MOUSE|SDL_BUTTON_MIDDLE};
@@ -21,7 +21,7 @@ static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCO
 enum {KEY_ROWS_PER_PAGE=10};
 static const int key_display_order[KB_COUNT]={KB_INVENTORY,KB_SORT,KB_JOURNAL,KB_CHARACTER,
     KB_MAP,KB_SPELLS,KB_SKILLS,KB_SCHEMATICS,KB_REST,KB_STEALTH,KB_STEAL,KB_END,
-    KB_COMBAT,KB_MODE,KB_LAST,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
+    KB_COMBAT,KB_MODE,KB_LAST,KB_FORCE_ATTACK,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
     KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_RUN,KB_CENTER,
     KB_QUICK_SAVE,KB_QUICK_LOAD,KB_OPTIONS,KB_SCREENSHOT,KB_HUD,KB_BARS,KB_INTERFACE};
 static int key_edit=-1,key_page,key_mouse_capture;
@@ -49,10 +49,12 @@ static const char* key_label(int i)
     if(i>=KB_QUICK_SAVE) {
         const char* commands_fr[]={"Sauvegarde rapide","Chargement rapide","Barres compactes (interface classique)",
             "Capture d’écran","Options","Centrer sur le personnage","Viser la tête (maintenir)","Viser les bras (maintenir)",
-            "Viser les jambes (maintenir)","Interface moderne / classique","Courir / marcher par défaut"};
+            "Viser les jambes (maintenir)","Interface moderne / classique","Courir / marcher par défaut",
+            "Forcer l’attaque (maintenir)"};
         const char* commands_en[]={"Quick save","Quick load","Compact bars (classic interface)",
             "Screenshot","Options","Center on character","Aim at head (hold)","Aim at arms (hold)",
-            "Aim at legs (hold)","Modern / classic interface","Run / walk by default"};
+            "Aim at legs (hold)","Modern / classic interface","Run / walk by default",
+            "Force attack (hold)"};
         return tr(commands_fr[i-KB_QUICK_SAVE],commands_en[i-KB_QUICK_SAVE]);
     }
     if(i<8)return game_text(modern_intgame_text(labels[i]));
@@ -65,9 +67,14 @@ static int key_chord(int key,int mods)
 {
     return key|((mods&SDL_KMOD_SHIFT)?KEY_SHIFT:0);
 }
+/* A bare Shift can only be held for KB_FORCE_ATTACK. KEY_SHIFT marks chords. */
+static bool key_is_shift(int key)
+{
+    return key==SDL_SCANCODE_LSHIFT || key==SDL_SCANCODE_RSHIFT;
+}
 static bool key_is(int i,int key,int mods)
 {
-    return key_binding[i]!=0 && key_binding[i]==key_chord(key,mods);
+    return !key_is_shift(key) && key_binding[i]!=0 && key_binding[i]==key_chord(key,mods);
 }
 static const char* key_name(int i)
 {
@@ -78,7 +85,9 @@ static const char* key_name(int i)
         int button=key_binding[i]&~(KEY_SHIFT|KEY_MOUSE);
         name=button==SDL_BUTTON_MIDDLE?tr("Clic molette","Middle click"):
             button==SDL_BUTTON_X1?tr("Souris 4","Mouse 4"):tr("Souris 5","Mouse 5");
-    } else if((key_binding[i]&~KEY_SHIFT)==SDL_SCANCODE_SPACE)name=tr("Espace","Space");
+    } else if(key_binding[i]==SDL_SCANCODE_LSHIFT)name=tr("Maj gauche","Left Shift");
+    else if(key_binding[i]==SDL_SCANCODE_RSHIFT)name=tr("Maj droite","Right Shift");
+    else if((key_binding[i]&~KEY_SHIFT)==SDL_SCANCODE_SPACE)name=tr("Espace","Space");
     else name=SDL_GetKeyName(SDL_GetKeyFromScancode(key_binding[i]&~KEY_SHIFT,SDL_KMOD_NONE,false));
     snprintf(names[i],sizeof(names[i]),"%s%s",(key_binding[i]&KEY_SHIFT)?tr("Maj + ","Shift + "):"",name);
     return names[i];
@@ -118,6 +127,11 @@ static bool key_allowed(int key)
     return (letter>=SDLK_A && letter<=SDLK_Z) || (key>=SDL_SCANCODE_A && key<=SDL_SCANCODE_Z) || key==SDL_SCANCODE_SPACE
         || key==SDL_SCANCODE_UP || key==SDL_SCANCODE_LEFT || key==SDL_SCANCODE_DOWN || key==SDL_SCANCODE_RIGHT;
 }
+static bool key_allowed_for(int i,int key)
+{
+    if(key_is_shift(key))return i==KB_FORCE_ATTACK;
+    return key_allowed(key) && (!(key&KEY_MOUSE) || i==KB_SORT);
+}
 static void key_load(void)
 {
     key_reset_defaults(key_binding);
@@ -129,8 +143,7 @@ static void key_load(void)
         if(sscanf(line,"version=%d",&k)==1)version=k;
         else if(sscanf(line,"inventory_middle_sort=%d",&k)==1) {
             if(k==0 || k==1)legacy_sort=k;
-        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<KB_COUNT && (!k || key_allowed(k))
-            && (!(k&KEY_MOUSE) || i==KB_SORT)) {next[i]=k;loaded[i]=true;if(i==KB_SORT)sort_loaded=true;}
+        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<KB_COUNT && (!k || key_allowed_for(i,k))) {next[i]=k;loaded[i]=true;if(i==KB_SORT)sort_loaded=true;}
     }
     fclose(f);
     if(!sort_loaded && !legacy_sort)next[KB_SORT]=0;
@@ -148,7 +161,7 @@ static void key_load(void)
 }
 static bool key_assign(int i,int key)
 {
-    if(i<0 || i>=KB_COUNT || (key && !key_allowed(key)) || ((key&KEY_MOUSE) && i!=KB_SORT)) {
+    if(i<0 || i>=KB_COUNT || (key && !key_allowed_for(i,key))) {
         SDL_strlcpy(key_status,tr("Touche réservée : utilisez une lettre, une flèche, Espace, Tab, F7-F10 ou F12.",
             "Reserved key: use a letter, arrow, Space, Tab, F7-F10 or F12."),sizeof(key_status));return false;
     }
@@ -175,8 +188,11 @@ static bool key_options_event(SDL_Event* event)
     if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
         if(event->key.scancode==SDL_SCANCODE_ESCAPE){key_edit=-1;key_status[0]=0;}
         else if(event->key.scancode==SDL_SCANCODE_BACKSPACE || event->key.scancode==SDL_SCANCODE_DELETE)key_assign(key_edit,0);
-        else if(event->key.scancode!=SDL_SCANCODE_LSHIFT && event->key.scancode!=SDL_SCANCODE_RSHIFT
-            && !(event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)))
+        else if(key_is_shift(event->key.scancode)) {
+            /* Other commands wait for the key that completes a Shift chord. */
+            if(key_edit==KB_FORCE_ATTACK && !(event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)))
+                key_assign(key_edit,event->key.scancode);
+        } else if(!(event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)))
             key_assign(key_edit,key_chord(event->key.scancode,event->key.mod));
     }
     return event->type==SDL_EVENT_KEY_DOWN || event->type==SDL_EVENT_KEY_UP || event->type==SDL_EVENT_TEXT_INPUT;
@@ -244,6 +260,7 @@ static int key_for_action(int action)
  * the original keys. Returns -1 when no command uses this key. */
 static int key_command_find(int key,int mods)
 {
+    if(key_is_shift(key))return -1;
     for(int i=KB_QUICK_SAVE;i<KB_COUNT;i++)if(key_is(i,key,mods))return i;
     if(!(mods&SDL_KMOD_SHIFT))return -1;
     for(int i=0;i<KB_QUICK_SAVE;i++)if(key_is(i,key,mods))return -1;
@@ -297,6 +314,10 @@ static bool key_command_event(SDL_Event* event)
         key_command_held[key]=-1;
         return true;
     }
+    if(command==KB_FORCE_ATTACK) { /* Read from the keyboard state while held. */
+        key_command_held[key]=-1;
+        return true;
+    }
     if(command>=0 && command!=KB_INTERFACE) {
         key_command_held[key]=key_defaults[command];
         key_command_deliver(event,key_defaults[command]);
@@ -317,4 +338,11 @@ bool modern_aim_key(int location)
     if(!binding || SDL_TextInputActive(window))return false;
     int key=binding&~KEY_SHIFT;
     return key_command_find(key,mods)==KB_AIM_HEAD+location && SDL_GetKeyboardState(NULL)[key];
+}
+/* Held key that attacks instead of talking. A bare Shift is not a command key. */
+bool modern_force_attack_key(void)
+{
+    int binding=key_binding[KB_FORCE_ATTACK],key=binding&~KEY_SHIFT;
+    if(!binding || SDL_TextInputActive(window))return false;
+    return (key_is_shift(key) || key_command_find(key,SDL_GetModState())==KB_FORCE_ATTACK) && SDL_GetKeyboardState(NULL)[key];
 }

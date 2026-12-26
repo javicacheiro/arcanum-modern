@@ -35,6 +35,9 @@ loads can replace objects. `tb` indicates turn-based combat.
 | `body_of_fire` | The melee branch explicitly requests 5 fire damage in retaliation. Attacker and target are reversed compared with the incoming hit. The following damage result determines actual HP loss after resistance. |
 | `damage` | A call to the damage processor has returned, including its early-return paths. `before_a` and `before_t` are snapshots at entry; `a` and `t` are snapshots after it returned. Compare HP, not merely the requested damage array. |
 
+On `engagement`, `forced_attack` and `forced_cancelled` replace `attack` and
+`cancelled` when the player held the force-attack key outside combat mode.
+
 `flags` and `damage_flags` are hexadecimal engine bitfields. In `flags`, hit is
 `0x2`, critical is `0x4`, critical-miss processing adds `0x8`, forced damage is
 `0x100`, and ranged is `0x200`. Consult `game/combat.h` for the full damage-flag

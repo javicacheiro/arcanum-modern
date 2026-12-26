@@ -72,6 +72,7 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define combat_realtime_active() (armed && realtime)
 #define combat_player_controls(obj) ((obj)==1)
 #define combat_input_ready(obj) (!blocked)
+#define intgame_force_attack_target(actor,obj) false /* See test_force_attack.py. */
 #define anim_is_attacking(obj,id,actor) (incoming)
 #define obj_type_is_critter(t) ((t)==OBJ_TYPE_NPC || (t)==OBJ_TYPE_PC)
 #define critter_is_active(obj) true
