@@ -2166,6 +2166,14 @@ int64_t ai_find_target(int64_t critter_obj)
     return danger_source_obj;
 }
 
+/* Once the player leaves combat, companions leave the knocked out alone. They
+ * defend the party again if one gets up. */
+static bool ai_companion_spares(int64_t source_obj)
+{
+    int64_t pc_obj = critter_pc_leader_get(source_obj);
+    return pc_obj != OBJ_HANDLE_NULL && !combat_critter_is_combat_mode_active(pc_obj);
+}
+
 // 0x4AB990
 bool sub_4AB990(int64_t source_obj, int64_t target_obj)
 {
@@ -2195,7 +2203,8 @@ bool sub_4AB990(int64_t source_obj, int64_t target_obj)
         }
 
         if (critter_is_unconscious(target_obj)) {
-            if ((obj_field_int32_get(source_obj, OBJ_F_CRITTER_FLAGS) & OCF_NON_LETHAL_COMBAT) != 0) {
+            if ((obj_field_int32_get(source_obj, OBJ_F_CRITTER_FLAGS) & OCF_NON_LETHAL_COMBAT) != 0
+                || ai_companion_spares(source_obj)) {
                 return false;
             }
 
