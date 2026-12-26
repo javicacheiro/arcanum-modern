@@ -494,6 +494,21 @@ Rerunning the workflow can replace draft assets but will not alter a published
 release. No release files are stored in Git; the optional full ZIP is for local
 packaging only and is never uploaded by this workflow.
 
+The tag workflow signs a [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations)
+for every file in `SHA256SUMS.txt` before creating the draft. It records the
+repository, workflow, tag and commit. The attestation must succeed before any
+file is uploaded. Check a downloaded file against a release tag with:
+
+```bash
+gh attestation verify ArcanumModern-windows-x64-setup.exe \
+  --repo adraenor/arcanum-modern \
+  --signer-workflow adraenor/arcanum-modern/.github/workflows/release.yml \
+  --source-ref refs/tags/vX.Y.Z
+```
+
+An attestation shows where a file was built. It does not review the source code
+and does not replace Windows or macOS code signing.
+
 To rename a public runtime ZIP, edit [release-packages.json](../tools/launcher/release-packages.json).
 The workflow verifies each built ZIP, stages its public name and writes
 `renaissance-update.json` using the manifest target. Keep the target identifiers
