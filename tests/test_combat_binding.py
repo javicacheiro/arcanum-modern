@@ -58,6 +58,8 @@ typedef struct {int type;const char* str;} UiMessage;
 static bool journal,menu,online,running,state[SDL_SCANCODE_COUNT];
 static int settings,mods,notices;
 static char notice[256];
+static int screenshots;
+static int tig_video_screenshot_make(void){return ++screenshots;}
 static int SDL_GetKeyFromScancode(int key,int m,bool e){(void)m;(void)e;return 1000+key;}
 static int SDL_GetModState(void){return mods;}
 static bool* SDL_GetKeyboardState(void* n){(void)n;return state;}
@@ -107,6 +109,7 @@ static void commands(void){
         SDL_SCANCODE_HOME,SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH};
     memcpy(key_binding,key_defaults,sizeof(key_binding));
     for(int i=0;i<9;i++){
+        if(original[i]==SDL_SCANCODE_F12)continue;
         assert(deliver(original[i],0)==original[i]);
         assert(deliver(original[i],SDL_KMOD_SHIFT)==original[i] && deliver(original[i],SDL_KMOD_CTRL)==original[i]);
     }
@@ -129,13 +132,26 @@ static void commands(void){
     memcpy(key_binding,key_defaults,sizeof(key_binding));
     key_binding[KB_QUICK_SAVE]=SDL_SCANCODE_Z;typing=true;
     assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z && deliver(SDL_SCANCODE_O,0)==SDL_SCANCODE_O);
-    assert(deliver(SDL_SCANCODE_F12,0)==SDL_SCANCODE_F12 && deliver(SDL_SCANCODE_X,0)==SDL_SCANCODE_X && !running);
+    screenshots=0;assert(!deliver(SDL_SCANCODE_F12,0) && screenshots==1);
+    key_binding[KB_SCREENSHOT]=SDL_SCANCODE_B;
+    assert(deliver(SDL_SCANCODE_B,0)==SDL_SCANCODE_B && screenshots==1);
+    assert(deliver(SDL_SCANCODE_X,0)==SDL_SCANCODE_X && !running);
     typing=false;
-    /* Menus keep their own keys; screenshots and closing Options follow the bindings. */
-    menu=true;key_binding[KB_SCREENSHOT]=SDL_SCANCODE_B;key_binding[KB_OPTIONS]=SDL_SCANCODE_F10;key_binding[KB_BARS]=0;
+    /* The assigned key takes one screenshot per press over any screen; the old key takes none. */
+    screenshots=0;panel=true;assert(!deliver(SDL_SCANCODE_B,0) && screenshots==1);panel=false;
+    menu=true;assert(!deliver(SDL_SCANCODE_B,0) && screenshots==2);menu=false;
+    active=true;assert(!deliver(SDL_SCANCODE_B,SDL_KMOD_SHIFT) && screenshots==3);active=false;
+    deliver(SDL_SCANCODE_F12,0);assert(screenshots==3);
+    SDL_Event held={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_B,0,false,0}};
+    assert(handle_event(&held));held.key.repeat=true;assert(handle_event(&held) && screenshots==4);
+    held.type=SDL_EVENT_KEY_UP;assert(handle_event(&held) && screenshots==4);
+    /* Choosing a key for a command does not run it. */
+    key_edit=KB_BARS;deliver(SDL_SCANCODE_B,0);assert(screenshots==4);key_edit=-1;
+    key_binding[KB_SCREENSHOT]=0;deliver(SDL_SCANCODE_F12,0);deliver(SDL_SCANCODE_B,0);assert(screenshots==4);
+    /* Menus keep their own keys; closing Options follow the bindings. */
+    menu=true;key_binding[KB_OPTIONS]=SDL_SCANCODE_F10;key_binding[KB_BARS]=0;
     SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_F10,0,false,0}};
     assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_O);key_command_held[SDL_SCANCODE_F10]=0;
-    e.key.scancode=SDL_SCANCODE_B;assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_F12);key_command_held[SDL_SCANCODE_B]=0;
     e.key.scancode=SDL_SCANCODE_Z;assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_Z);
     e.key.scancode=SDL_SCANCODE_O;assert(key_command_event(&e));key_command_held[SDL_SCANCODE_O]=0;
     menu=false;
@@ -227,6 +243,9 @@ int main(void){
     commands();
 }
 '''
+# The engine's own screenshot poll reads the physical key and ignores the bindings.
+assert 'tig_video_screenshot_set_settings' not in (root / 'source/src/main.c').read_text()
+
 with tempfile.TemporaryDirectory(prefix='arcanum-combat-binding-') as directory:
     path = Path(directory)
     (path / 'test.c').write_text(code)
