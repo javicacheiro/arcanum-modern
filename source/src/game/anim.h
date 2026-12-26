@@ -100,6 +100,8 @@ bool anim_fidget_timeevent_process(TimeEvent* timeevent);
 void sub_430460(void);
 void sub_430490(int64_t obj, int offset_x, int offset_y);
 bool get_always_run(int64_t obj);
+/* How many movement steps the party's running fits in the time of one. */
+int anim_running_boost(int64_t obj, int64_t followed);
 void set_always_run(bool value);
 bool anim_goal_animate(int64_t obj, int anim);
 void sub_432D90(int64_t obj);

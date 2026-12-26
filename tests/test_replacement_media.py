@@ -185,6 +185,11 @@ int main(void)
     check(447,1,0,OPTIONS_SAVES_TAB,true,true,447,0);
     check(447,1,0,0,true,true,-1,1);
 
+    check(RUNNING_SPEED_LESS_ACTION,1,0,0,true,true,RUNNING_SPEED_MORE_ACTION,0);
+    check(RUNNING_SPEED_MORE_ACTION,-1,0,0,true,true,RUNNING_SPEED_LESS_ACTION,0);
+    check(RUNNING_SPEED_MORE_ACTION,1,0,0,true,false,-1,0);
+    check(RUNNING_SPEED_MORE_ACTION,1,0,-1,true,true,-1,1);
+
     check(424,1,0,-1,true,true,-1,1);
 }
 '''

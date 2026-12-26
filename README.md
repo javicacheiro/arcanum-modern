@@ -244,7 +244,7 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press its key, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
-| Next / previous character in the inventory | Tab / Shift + Tab, or click the portrait |
+| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click the portrait |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it in combat | Left-click / Alt + left-click |
 | Attack a companion in combat | Alt + left-click |
@@ -270,6 +270,9 @@ Items marked **!** cost more gold than the merchant has.
 Outside combat, press Tab or click the portrait to go through your party's
 inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
+The character sheet works the same way and stays on the open tab. Points already
+spent are kept, as when you close it. To change your hero's portrait while you
+have companions, click **...** on it.
 
 A triangle on an item means a penalty for the character shown, such as too little
 strength for a weapon. A barred red circle means that character cannot use it, for
@@ -291,9 +294,11 @@ them or use the selected spell, skill or item. **End turn** (the green arrow)
 affects only the selected character. Two buttons in the combat panel are lit when on:
 **manual companions** (off lets the combat AI play them) and **turn-based combat**
 (off is real time, also **Space**). In real time, the other companions act on their
-own. Returning to turn-based combat resumes the round with the same initiative order
-and remaining action points. You control the selected companion when their turn comes,
-even with manual companions off. Your save remembers both settings.
+own. Switching to real time returns control to your hero, or to the companion you had
+chosen to control outside turns. Returning to turn-based combat resumes the round with
+the same initiative order and remaining action points. You control the selected
+companion when their turn comes, even with manual companions off. Your save
+remembers both settings.
 A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
@@ -346,7 +351,7 @@ In combat, a red outline marks your selected target.
 | Y / Triangle | Ready weapons, equip or remove gear, use or transfer an item, or open orders from a companion’s portrait |
 | Hold LB / L1 | Open quick slots. Hold LT / L2 for the second bar. |
 | Hold RB / R1 | Open the menu wheel |
-| Left stick click (L3) | Switch party members during exploration, take all loot from a container or corpse, or end your turn in combat |
+| Left stick click (L3) | Switch party members during exploration or on the character sheet, take all loot from a container or corpse, or end your turn in combat |
 | Right stick click (R3) | Cycle visible targets |
 | LT / RT (L2 / R2) | Zoom the world or map. In inventory, cycle item categories. |
 | LB / RB (L1 / R1) in inventory | Switch party members outside combat. Scroll when looting or trading. |
@@ -390,6 +395,11 @@ replacement is abandoned without waiting for it at game shutdown.
 (default 100%). The journal’s **A− / A+** controls adjust reading size only.
 Long labels wrap or show their full text on hover. The original interface (F9)
 keeps its native fonts.
+
+In **Options → Game**, **Running speed** makes the party run at the normal pace
+(default) or 2×, 4× or 8× as fast. It applies whenever you run outside combat;
+walking, sneaking, fights and multiplayer keep their pace. Local-map routes have
+their own speed. At high speeds you can pass enemies before they react.
 
 In **Options → Game**, choose the progression rules for single-player games.
 Changes from the main menu set defaults for new games. Changes during play

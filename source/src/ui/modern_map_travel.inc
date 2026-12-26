@@ -27,6 +27,8 @@ static bool town_route_move(int64_t actor,int64_t to)
     return anim_goal_walk_to_tile(actor,to);
 }
 
+int64_t modern_map_travel_actor(void) {return town_travel_actor;}
+
 int modern_map_travel_boost(int64_t obj,int64_t followed)
 {
     if(!town_travel_actor || (obj!=town_travel_actor && followed!=town_travel_actor)

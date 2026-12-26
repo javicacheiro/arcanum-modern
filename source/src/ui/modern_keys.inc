@@ -96,8 +96,8 @@ static const char* key_label(int i)
         snprintf(slot,sizeof(slot),tr("Raccourci rapide %d","Quick slot %d"),i-KB_SLOT_1+1);
         return slot;
     }
-    if(i==KB_NEXT)return tr("Personnage suivant (inventaire)","Next character (inventory)");
-    if(i==KB_PREVIOUS)return tr("Personnage précédent (inventaire)","Previous character (inventory)");
+    if(i==KB_NEXT)return tr("Personnage suivant (inventaire, fiche)","Next character (inventory, sheet)");
+    if(i==KB_PREVIOUS)return tr("Personnage précédent (inventaire, fiche)","Previous character (inventory, sheet)");
     if(i==KB_ALT)return tr("Attaquer un décor ou un compagnon (maintenir)","Attack scenery or a companion (hold)");
     if(i==KB_FATE)return game_text(modern_intgame_text(1008));
     if(i>=KB_QUICK_SAVE) {
@@ -156,6 +156,13 @@ static const char* key_name(int i)
     else name=SDL_GetKeyName(SDL_GetKeyFromScancode(key_binding[i]&~KEY_SHIFT,SDL_KMOD_NONE,false));
     snprintf(names[i],sizeof(names[i]),"%s%s",(key_binding[i]&KEY_SHIFT)?tr("Maj + ","Shift + "):"",name);
     return names[i];
+}
+static const char* key_member_hint(void)
+{
+    static char hint[256];
+    if(!key_binding[KB_NEXT])return tr("Personnage suivant","Next character");
+    snprintf(hint,sizeof(hint),tr("Personnage suivant (%s)","Next character (%s)"),key_name(KB_NEXT));
+    return hint;
 }
 /* Key shown on a quick slot. Slots 10 to 19 are the second bar. */
 static void key_slot_name(int slot,const char* shift,char* name,size_t capacity)
@@ -429,7 +436,7 @@ static int key_slot(int key,int mods)
     if(command<KB_SLOT_1 || command>KB_SLOT_10)return -1;
     return command-KB_SLOT_1+((mods&SDL_KMOD_SHIFT)?10:0);
 }
-/* 1 for the next character in the inventory, -1 for the previous one, 0 for other keys. */
+/* 1 for the next character in the inventory or on the sheet, -1 for the previous one, 0 for other keys. */
 static int key_member_step(const SDL_Event* event)
 {
     int command=event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)?-1:key_command_find(event->key.scancode,event->key.mod);
@@ -489,7 +496,7 @@ static bool key_command_event(SDL_Event* event)
         key_command_held[key]=-1;
         return true;
     }
-    /* Held keys are read from the keyboard state. The inventory handles its own two keys. */
+    /* Held keys are read from the keyboard state. The inventory and the sheet handle their own two keys. */
     if(command==KB_FORCE_ATTACK || command==KB_ALT || command==KB_NEXT || command==KB_PREVIOUS) {
         key_command_held[key]=-1;
         return true;

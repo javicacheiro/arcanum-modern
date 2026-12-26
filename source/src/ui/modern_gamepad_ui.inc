@@ -207,6 +207,8 @@ static int pad_value_pair(int action)
                 return EDGE_SCROLL_LESS_ACTION;
             }
         } else if(options_tab==0 && action>=684 && action<=687)return action&~1;
+        else if(options_tab==0 && (action==RUNNING_SPEED_LESS_ACTION || action==RUNNING_SPEED_MORE_ACTION))
+            return RUNNING_SPEED_LESS_ACTION;
         else if(options_tab==0 && action>=476 && action<=479) {
             return action<=477?476:478;
         } else if(options_tab==OPTIONS_SAVES_TAB && action>=QUICK_SAVES_ACTION && action<=PERIODIC_SAVES_ACTION+1) {
@@ -346,7 +348,7 @@ static void pad_move_focus(int dx,int dy)
             for(int i=0;i<pad_focus_count;i++) {
                 int candidate=pad_focus_nodes[i].action;
                 if(pad_sheet() && action>=600 && action<690) {
-                    if((candidate>=690 && candidate<700) || candidate==3000)continue;
+                    if((candidate>=690 && candidate<700) || candidate==3000 || candidate==2410)continue;
                     /* Small differences in bezel height do not create new rows. */
                     if(action>=651 && action<=654 && candidate>=651 && candidate<=654)continue;
                     if(action>=684 && action<=687 && candidate>=684 && candidate<=687)continue;
@@ -364,7 +366,7 @@ static void pad_move_focus(int dx,int dy)
         const int stats[]={692,693,694,695,696,697,698,699,690,691};
         for(int i=0;i<10;i++)if(stats[i]==action) {
             int row=i+dy;
-            desired=row<0?3000:row>=10?651:stats[row];break;
+            desired=row<0?(pad_action_available(2410)?2410:3000):row>=10?651:stats[row];break;
         }
     }
     int next=-1;
@@ -738,6 +740,12 @@ static void pad_ui_tick(void)
             modern_pad_log("loot-all",screen,pending_action);
             return;
         }
+    }
+    /* On the sheet the shoulder buttons change section, so L3 changes member. */
+    if(modal && native_panel()==1 && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_LEFT_STICK))
+        && pad_draw_context==screen && pad_action_available(2410)) {
+        pending_action=2410;
+        return;
     }
     if(modal && (native_panel()==2 || native_panel()==5) && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST))) {
         if(!pad_cursor_mode && pad_focus_index>=0) {
@@ -1164,7 +1172,9 @@ static void pad_draw(void)
         button_label(0,tr("Cible suivante","Next target"),(SDL_FRect){first+686,y+2,286,36},true,GOLD);
     }
     if(pad_sheet()) {
-        button_label(0,tr("LT + gauche (-) / droite (+) · LB/RB (zone)","LT + left (-) / right (+) · LB/RB (section)"),
+        button_label(0,pad_action_available(2410)
+            ?tr("LT + gauche (-) / droite (+) · LB/RB (zone) · L3 (perso)","LT + left (-) / right (+) · LB/RB (section) · L3 (member)")
+            :tr("LT + gauche (-) / droite (+) · LB/RB (zone)","LT + left (-) / right (+) · LB/RB (section)"),
             (SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
     } else if(pad_options()) {
         button_label(0,tr("Haut/bas : ligne · Gauche/droite : régler · LB/RB : onglets","Up/down: row · Left/right: adjust · LB/RB: tabs"),
