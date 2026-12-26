@@ -271,6 +271,11 @@ Outside combat, press Tab or click the portrait to go through your party's
 inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
 
+A triangle on an item means a penalty for the character shown, such as too little
+strength for a weapon. A barred red circle means that character cannot use it, for
+example armor of another size. Highlight the item to read the reason. A refused
+item also explains why where you dropped it.
+
 **Companions.** Click a portrait to control a companion during exploration
 and real-time combat. A grouped companion leads the party, including your
 hero, while selected. Outside combat, click `=` to detach or `/` to regroup

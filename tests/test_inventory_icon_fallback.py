@@ -99,6 +99,7 @@ static int64_t modern_inventory_at(int x, int y)
 static int64_t inven_ui_drag_item_obj_get(void) { return 0; }
 static bool inventory_match(int64_t obj) { return obj == ITEM_HANDLE; }
 enum { SALE_UNFILTERED, SALE_SHORT_ON_GOLD };
+static void draw_item_fit(int64_t obj, int64_t viewer, SDL_FRect area) { (void)area; assert(obj == ITEM_HANDLE && viewer == 2); }
 static int modern_inventory_sale_status(int64_t obj) { assert(obj == ITEM_HANDLE); return SALE_UNFILTERED; }
 static int item_inventory_location_get(int64_t obj) { assert(obj == ITEM_HANDLE); return 0; }
 enum { ITEM_SORT_SIZE, ITEM_SORT_WEIGHT };
@@ -178,7 +179,7 @@ static void frame(int x, int y, bool has_item, bool has_icon, bool draw_allowed)
     mouse_y = 45;
     inventory_hover = 0;
     reads = submissions = artwork = marker_fill = marker_outline = labels = 0;
-    inventory_grid(bounds, x, y, 1, 0);
+    inventory_grid(2, bounds, x, y, 1, 0);
     assert(!clipped);
 }
 int main(int argc, char** argv)
