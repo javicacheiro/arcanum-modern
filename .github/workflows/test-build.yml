@@ -33,7 +33,7 @@ jobs:
         run: |
           ./build.sh
           python3 tools/package-linux.py --exe build/linux-x64/arcanum-ce --build-dir build/linux-x64
-          python3 tests/test_linux_package.py
+          python3 tests/test_linux_package.py dist/ArcanumModern-linux-x64.zip
       - name: Check the extracted package
         run: |
           mkdir "$RUNNER_TEMP/package"
