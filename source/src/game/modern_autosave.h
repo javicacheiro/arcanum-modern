@@ -2,10 +2,28 @@
 #define ARCANUM_GAME_MODERN_AUTOSAVE_H_
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #define MODERN_AUTOSAVE_KEY "modern autosave"
+#define MODERN_QUICK_SAVES_KEY "modern quick saves"
+#define MODERN_PERIODIC_MINUTES_KEY "modern periodic save minutes"
+#define MODERN_PERIODIC_SAVES_KEY "modern periodic saves"
+
+#define MODERN_SAVES_KEPT_MIN 1
+#define MODERN_SAVES_KEPT_MAX 20
+
+typedef struct ModernSaveUsage {
+    unsigned int saves;
+    uint64_t bytes;
+    uint64_t largest;
+} ModernSaveUsage;
 
 bool modern_autosave_is_slot(const char* name);
+bool modern_quick_save(void);
+int modern_saves_kept(const char* key);
+int modern_periodic_minutes(void);
+int modern_periodic_minutes_step(int minutes, int direction);
+void modern_save_usage(ModernSaveUsage* usage);
 void modern_autosave_reset(void);
 void modern_autosave_before_combat(void);
 void modern_autosave_after_combat(void);

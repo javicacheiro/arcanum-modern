@@ -166,7 +166,7 @@ static bool enabled, in_game, hud, journal, searching, dirty;
 static bool hud_hidden;
 static bool click_captured;
 static bool menu_suspended;
-static const int options_actions[]={407,406,408,409,418};
+static const int options_actions[]={407,406,408,409,418,690};
 static int options_tab=-1;
 static bool key_gamepad;
 static mes_file_handle_t option_boolean_file=MES_FILE_HANDLE_INVALID;
@@ -431,6 +431,14 @@ const char* modern_ui_progression_recovered_notice(char* buffer, size_t capacity
         "Save loaded. Level cap reset to uncapped and XP gain to 100%. Change them in Options > Game.");
     to_encoding(floating_text_encoding(), text, buffer, capacity);
     return buffer;
+}
+
+/* Used in save file names, so in the game's own text encoding. */
+void modern_ui_save_label(bool quick, char* buffer, size_t capacity)
+{
+    const char* text = quick ? modern_ui_translate("Sauvegarde rapide", "Quick save")
+                             : modern_ui_translate("Point de sauvegarde", "Checkpoint");
+    to_encoding(floating_text_encoding(), text, buffer, capacity);
 }
 
 static SDL_Texture* rgba_texture(int w, int h, Uint32* pixels)
@@ -2399,7 +2407,15 @@ enum {
     OPTIONS_BACK_WIDTH = 144,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
+    OPTIONS_TAB_COUNT = 6,
+    OPTIONS_SAVES_TAB = 4,
+    SAVES_TAB_ACTION = 690,
+    QUICK_SAVES_ACTION = 692,
+    PERIODIC_MINUTES_ACTION = 694,
+    PERIODIC_SAVES_ACTION = 696,
 };
+
+#include "modern_saves_options.inc"
 
 static float options_game_frame_height(float height, float top, float canvas_height)
 {
@@ -2477,15 +2493,16 @@ static void draw_menu(void)
     ModernGraphics* g=&modern_graphics;
     bool pending=g->deadline!=0;
     float ox=x+64,ow=w-128;
-    const char* tabs[]={tr("Graphismes","Graphics"),menu_text(4000),menu_text(4001),menu_text(4002),tr("Raccourcis","Key bindings")};
-    float tab_width=(ow-24)/5;
-    for(int i=0;i<5;i++){
+    const char* tabs[]={tr("Graphismes","Graphics"),menu_text(4000),menu_text(4001),menu_text(4002),tr("Raccourcis","Key bindings"),tr("Sauvegardes","Saves")};
+    float tab_width=(ow-6*(OPTIONS_TAB_COUNT-1))/OPTIONS_TAB_COUNT;
+    for(int i=0;i<OPTIONS_TAB_COUNT;i++){
         SDL_FRect tab={ox+i*(tab_width+6),y+83,tab_width,44};
         bool active=options_tab==i-1;
         option_button(tab,options_actions[i],tabs[i],active,!pending);
         if(active)rule(tab.x+6,tab.y+tab.h-2,tab.w-12,GOLD);
     }
     if(options_tab==3)draw_key_options(ox,y,ow);
+    else if(options_tab==OPTIONS_SAVES_TAB)draw_saves_options(ox,y,ow);
     else if(options_tab>=0){
         const char* sections[]={tr("Règles de jeu","Game rules"),tr("Image et messages","Visual effects and messages"),tr("Volume","Volume")};
         option_section(ox,y+(options_tab==0?137:151),ow,sections[options_tab]);
@@ -2528,21 +2545,6 @@ static void draw_menu(void)
             }
         }
         if(options_tab==0){
-            bool autosave=settings_get_value(&settings,MODERN_AUTOSAVE_KEY)!=0;
-            MesFileEntry entry={.num=autosave?1:0};
-            const char* value=autosave?tr("Oui","Yes"):tr("Non","No");
-            if(option_boolean_file!=MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file,&entry))value=game_text(entry.str);
-            option_row(ox,row,ow,tr("Sauvegardes automatiques","Automatic saves"),true);
-            option_button((SDL_FRect){ox+option_label_width(ow),row+1,155,30},447,value,false,true);
-            float hx=ox+option_label_width(ow)+172;
-            button_label(0,tr("Avant et après les combats, et avant les changements de zone.",
-                "Before and after combat, and before changing areas."),(SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
-            row+=33;
-            option_row(ox,row,ow,tr("Dossier des sauvegardes","Save directory"),true);
-            option_button((SDL_FRect){ox+option_label_width(ow),row+1,155,30},448,tr("Modifier…","Change…"),false,!tig_net_is_active());
-            button_label(0,*modern_save_directory_get()?tr("Personnalisé","Custom"):tr("Dossier du jeu","Game folder"),
-                (SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
-            row+=33;
             option_section(ox,row+4,ow,tr("Compagnons","Companions"));
             row+=40;
             for(int i=0;i<2;i++){
@@ -3064,6 +3066,7 @@ void modern_ui_menu_tick(void)
         if(options_tab>=0 && !modern_graphics.deadline)modern_options_adjust((action-430)/2,action%2?1:-1);
         return;
     }
+    if(type==MM_WINDOW_OPTIONS && saves_options_action(action))return;
     if(type==MM_WINDOW_OPTIONS && key_options_action(action))return;
     if(creation_menu_action(action))return;
     bool locked=type==MM_WINDOW_MAINMENU_IN_PLAY_LOCKED;
@@ -3139,12 +3142,6 @@ void modern_ui_menu_tick(void)
             else if(action>=474)button_scale=SDL_clamp(button_scale+(action==474?-25:25),75,150);
             else text_scale=SDL_clamp(text_scale+(action==426?-25:25),75,150);
             save_settings();
-        }
-        break;
-    case 447:
-        if(type==MM_WINDOW_OPTIONS && options_tab==0) {
-            settings_set_value(&settings,MODERN_AUTOSAVE_KEY,!settings_get_value(&settings,MODERN_AUTOSAVE_KEY));
-            settings_save(&settings);
         }
         break;
     case 419:

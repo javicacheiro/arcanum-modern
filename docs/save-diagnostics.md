@@ -34,9 +34,9 @@ descriptions or serialized character data. Timing has one-second resolution.
 
 | Event | Meaning |
 | --- | --- |
-| `autosave_request` | Trigger: `before_combat`, `before_map_change` or `after_combat_deferred`. This does not mean a save succeeded. The deferred request waits for a safe state and can be cancelled by load/reset. |
+| `autosave_request` | Trigger: `before_combat`, `before_map_change`, `after_combat_deferred` or `periodic`. This does not mean a save succeeded. The deferred request waits for a safe state and can be cancelled by load/reset. |
 | `autosave_skipped` | The controller rejected the request because gameplay was in an unsafe state. No write was attempted. |
-| `autosave_begin` | Starts creation of the next rotating automatic slot. |
+| `autosave_begin` | Starts creation of the next rotating slot: `SlotA` before or after an event, `SlotQ` for a quick save, `SlotP` for a periodic save. |
 | `save_begin` | Enters the engine save operation. `MdrnAuto` is the autosave staging name, not the final slot. |
 | `sector_error` | Gives the map, sector identifier and reference count, or a sector write failure. |
 | `save_failure` | Engine save failed. Read `phase` and preceding sector errors. |

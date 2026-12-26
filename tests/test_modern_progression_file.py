@@ -18,7 +18,7 @@ start = gamelib.index('    save_diagnostic_phase = "finalize";')
 finalize = gamelib[start:gamelib.index("    ui_progressbar_update(MODULE_COUNT + 2);", start)]
 life = gamelib[gamelib.index("static bool last_load_recovered_progression;"):gamelib.index("// 0x403410")]
 wrapper = gamelib[gamelib.index("bool gamelib_load(const char* name)"):gamelib.index("// 0x403790")]
-autosave_write = autosave[autosave.index("static bool autosave_write(void)\n"):autosave.index("void modern_autosave_reset(void)")]
+autosave_write = autosave[autosave.index("static bool autosave_write(AutosaveKind kind)\n"):autosave.index("void modern_autosave_reset(void)")]
 menu_load = menu[menu.index("bool sub_5432B0(const char* name)\n"):menu.index("// 0x543380")]
 quickload = menu[menu.index("bool sub_543220(void)\n"):menu.index("// 0x5432B0")]
 f8 = main_source[main_source.index("case SDL_SCANCODE_F8:"):main_source.index("case SDL_SCANCODE_F11:")]
@@ -359,12 +359,18 @@ static const char autosave_stage[] = "MdrnAuto";
 static const char* autosave_extensions[] = { ".tfaf", ".tfai", ".bmp" };
 static void gamelib_savelist_create(GameSaveList* s) { s->count = 0; }
 static void gamelib_savelist_destroy(GameSaveList* s) { (void)s; }
-static int autosave_generation(const char* name) { (void)name; return -1; }
+typedef enum { AUTOSAVE_EVENT } AutosaveKind;
+static int autosave_generation(const char* name, AutosaveKind kind) { (void)name; (void)kind; return -1; }
+static bool autosave_describe(AutosaveKind kind, const char* name, char* description, size_t capacity)
+{
+    (void)kind; (void)name;
+    snprintf(description, capacity, "Synthetic");
+    return true;
+}
 static bool autosave_newer(int a, int b) { return a > b; }
-static void autosave_name(int n, char name[9]) { assert(n==0); memcpy(name,"SlotA000",9); }
+static void autosave_name(int n, AutosaveKind kind, char name[9]) { (void)kind; assert(n==0); memcpy(name,"SlotA000",9); }
 static void tig_file_list_create(TigFileList* f,const char* s) { assert(*s); f->count = 0; }
 static void tig_file_list_destroy(TigFileList* f) { (void)f; }
-static int mainmenu_ui_mes_file(void) { return 1; }
 static void mes_get_msg(int f, MesFileEntry* out)
 {
     assert(f == 1);
@@ -379,7 +385,7 @@ static int tig_file_rename(const char* a, const char* b)
     return ++renamed == fail_rename ? -1 : 0;
 }
 static int tig_file_remove(const char* name) { assert(*name); return 0; }
-static void autosave_prune(int n) { assert(n==0); ++pruned; }
+static void autosave_prune(AutosaveKind kind, int n) { (void)kind; assert(n==0); ++pruned; }
 static void tig_debug_printf(const char* message) { assert(*message); }
 static void mainmenu_ui_feedback_saving_failed(void) {}
 
@@ -492,12 +498,12 @@ static void test_final_load(void)
     /* Saving after a recovery writes the defaults through both save paths. */
     save_impl_ok = false;
     assert(!gamelib_save("Manual","Synthetic"));
-    assert(!autosave_write() && renamed == 0);
+    assert(!autosave_write(AUTOSAVE_EVENT) && renamed == 0);
     save_impl_ok = true;
     fail_rename = 4; /* The staging save and archive members succeeded; metadata publish did not. */
-    assert(!autosave_write() && renamed == 4 && !pruned);
+    assert(!autosave_write(AUTOSAVE_EVENT) && renamed == 4 && !pruned);
     fail_rename = renamed = 0;
-    assert(autosave_write() && renamed == 4 && pruned == 1);
+    assert(autosave_write(AUTOSAVE_EVENT) && renamed == 4 && pruned == 1);
 
     assert(gamelib_load("Synthetic") && gamelib_last_load_recovered_progression() && warnings == 2);
     assert(gamelib_save("Manual","Synthetic") && gamelib_last_load_recovered_progression());
