@@ -228,6 +228,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Switch between the modern and classic interface | F9 |
 | Compact bars in the classic interface | F10 |
 | Zoom the world or a map | Mouse wheel |
+| Write a note on a map | Middle-click or Ctrl + click |
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
@@ -274,8 +275,8 @@ their own supplies, including rare consumables. Recognized quest items and
 scripted items are excluded from automatic consumption. Use manual control
 to save a particular item for later.
 
-**Maps and journal.** Drag to pan. Use **Note** to mark a spot by clicking or
-entering coordinates. In the journal, star a quest to mark it as a favorite
+**Maps and journal.** Drag to pan. Middle-click or Ctrl + click the map to
+write a note there, or use **Note** to click or enter coordinates. In the journal, star a quest to mark it as a favorite
 or pin it to track it. The [Companions chapter](docs/companion-journal.md)
 shows each companion’s status and last known location.
 
