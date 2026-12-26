@@ -94,24 +94,42 @@ static void bottom_bar_resource(int value,int maximum,bool fatigue)
 
 static bool draw_bottom_hover(SDL_FRect content)
 {
-    if(journal || native_panel() || (hud_region(mouse_x,mouse_y) && !modern_portrait_target()))return false;
-    const ModernDetails* detail=modern_hover_details();if(!detail)return false;
+    hit_hint_visible=false;
+    if(journal || native_panel())return false;
+    const ModernDetails* detail=modern_hover_details();
+    if(!detail || (hud_region(mouse_x,mouse_y) && !modern_portrait_target() && !hover_hold.object))return false;
     /* Keep room for two lines and any gauges. In combat the turn buttons
      * occupy the lower part of the panel, so use the space above the HUD. */
     float line_height=fminf(text_line_height(),floorf(bottom_bar_message_rect().h/3));
-    float bar_height=detail->bar_count?line_height:0,extra_height=detail->extra_count?24:0;
-    float needed=2*line_height+bar_height+extra_height;
+    float bar_height=detail->bar_count?line_height:0,extra_height=0;
+    float needed=2*line_height+bar_height;
+    bool picture=detail->portrait>=0 || detail->icon>=0;
+    const float panel_width=fminf(canvas_w-80,720),bullseye=90;
+    if(detail->hit.shown) {
+        SDL_FRect row={0,0,panel_width-(picture?58:0)-bullseye,0};
+        extra_height=draw_hit_penalties(&detail->hit,row,false,NULL)*fmaxf(24,text_line_height());
+        needed=fmaxf(89,needed+extra_height);
+    }
+    SDL_FRect frame=content;
     if(needed>content.h) {
-        content.w=fminf(canvas_w-80,720);
+        content.w=panel_width;
         content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
         content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
-        hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
+        frame=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
+        hud_panel(frame);
     }
-    bool picture=detail->portrait>=0 || detail->icon>=0;
+    hover_panel_drawn(frame);
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});
     else if(detail->icon>=0)draw_art(detail->icon,(SDL_FRect){content.x,content.y+2,48,48},true);
     if(picture){content.x+=58;content.w-=58;}
+    int hovered=-2;
+    if(detail->hit.shown) {
+        SDL_FRect target={content.x,content.y,80,89};
+        draw_hit_bullseye(&detail->hit,target);
+        if(inside(target,mouse_x,mouse_y))hovered=-1;
+        content.x+=bullseye;content.w-=bullseye;
+    }
     char description[40100]="";size_t used=0;
     for(int i=0;i<detail->count;i++) {
         if(!strcmp(detail->lines[i],detail->title))continue;
@@ -152,8 +170,10 @@ static bool draw_bottom_hover(SDL_FRect content)
         fill((SDL_FRect){bar.x+1,bar.y+1,(bar.w-2)*fraction,bar.h-2},color);
         button_label(0,value,(SDL_FRect){x+bar.w+6,y,column-bar.w-6,bar_height},true,color);
     }
-    for(int i=0;i<detail->extra_count;i++)
-        draw_art(detail->extra_icons[i],(SDL_FRect){content.x+i*24,y+bar_height,22,22},true);
+    if(detail->hit.shown) {
+        draw_hit_penalties(&detail->hit,(SDL_FRect){content.x,y+bar_height,content.w,extra_height},true,&hovered);
+        if(hovered>-2)draw_hit_hint(&detail->hit,hovered,frame);
+    }
     return true;
 }
 

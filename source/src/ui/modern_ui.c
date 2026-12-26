@@ -1632,6 +1632,7 @@ static void draw_quickslot_item(Hotkey* hk, SDL_FRect r)
     if (hk->count >= 0) draw_quickslot_count(hk->count, r);
 }
 
+#include "modern_hit_target.inc"
 #include "modern_bottom_bar.inc"
 
 static void draw_hud(void)

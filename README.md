@@ -252,6 +252,12 @@ switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
 
+In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
+symbol for each condition that lowers it: low strength for the weapon, range,
+distance, cover, light, injuries, a blocked shot, or conflicting magick and
+technology. Move the pointer onto the panel to read what a symbol or the bullseye
+means. With a controller, the names and amounts are always written beside the symbols.
+
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
 offers to enable it for both sides. Press Escape to decide next time. In the

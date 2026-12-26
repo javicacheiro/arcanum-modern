@@ -143,10 +143,21 @@ void modern_intgame_gamepad_hover(int x,int y);
 void modern_intgame_gamepad_combat(void);
 const char* modern_intgame_text(int number);
 int modern_intgame_icon(int slot);
+/* Same order as the native penalty symbols in intgame.c. */
+enum {MODERN_HIT_STRENGTH,MODERN_HIT_RANGE,MODERN_HIT_DISTANCE,MODERN_HIT_COVER,MODERN_HIT_LIGHT,
+    MODERN_HIT_INJURY,MODERN_HIT_BLOCKED,MODERN_HIT_INTERFERENCE,MODERN_HIT_COUNT};
 typedef struct ModernDetails {
     int count, icon, portrait;
     int bar_count,bar_values[2],bar_kinds[2],bar_lines[2];
-    int extra_count,extra_icons[4];
+    /* Set only for an attack target: the native bullseye and its symbols. */
+    struct ModernHit {
+        bool shown,dark_sight,magic_weapon;
+        int64_t actor;
+        int chance,aim,armor,count;
+        int strength,minimum_strength,distance,range,clear_distance,interference;
+        unsigned int injuries;
+        struct {int kind,icon,amount;} penalties[8];
+    } hit;
     char title[2000];
     char lines[20][2000];
 } ModernDetails;
@@ -155,6 +166,7 @@ void modern_examine_end(void);
 void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* details);
 const ModernDetails* modern_hover_details(void);
 int64_t modern_portrait_target(void);
+int64_t modern_hover_hold(int64_t picked);
 void modern_map_pan(int dx,int dy);
 int modern_fate_count(void);
 const char* modern_fate_text(int index);
