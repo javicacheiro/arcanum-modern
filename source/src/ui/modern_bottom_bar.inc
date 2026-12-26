@@ -159,6 +159,7 @@ static bool draw_bottom_hover(SDL_FRect content)
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content);
 static void draw_combat_mode_button(SDL_FRect content,bool turn_based);
+static void draw_recent_actions(bool available);
 
 static void draw_bottom_bar(int64_t pc,bool available,bool combat)
 {
@@ -198,6 +199,8 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat)
         top_bar_native_button(bottom_bar_rect(174,294,90,96),1105,modern_intgame_icon(0),false,available);
         top_bar_native_button(bottom_bar_rect(280,294,90,96),1104,modern_intgame_icon(1),false,available);
     } else top_bar_native_button(bottom_bar_rect(1774,258,134,136),8,471,true,available);
+
+    draw_recent_actions(available);
 
     draw_art(474,bottom_bar_rect(169,207,56,35),true);
     char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(pc));

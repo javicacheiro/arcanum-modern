@@ -228,6 +228,11 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
+**Recent actions.** The two buttons around the spells button repeat your hero's
+last two choices from the spells and skills panels, the latest one above. They stay
+in place in and out of combat. Quick slots and spells cast from items do not
+change them. While a companion is selected, they are disabled.
+
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
