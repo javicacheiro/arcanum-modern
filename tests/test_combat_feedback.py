@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise resolved attack reporting and the bounded scrollable history."""
 from pathlib import Path
-import os
+import shlex, os
 import re
 import subprocess
 import tempfile
@@ -99,7 +99,7 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix='arcanum-feedback-') as directory:
     path=Path(directory)
     (path/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra',str(path/'test.c'),'-o',str(path/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
 
 combat=(root/'game/combat.c').read_text()

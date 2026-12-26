@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check complete HUD message wrapping with the real UTF-8 paragraph renderer."""
 from pathlib import Path
-import os, subprocess, tempfile
+import shlex, os, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 ui=(root/'source/src/ui/modern_ui.c').read_text()
 bottom=(root/'source/src/ui/modern_bottom_bar.inc').read_text()
@@ -70,5 +70,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-hud-message-') as d:
  p=Path(d);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-lm','-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-lm','-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

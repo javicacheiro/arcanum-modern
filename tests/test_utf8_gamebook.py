@@ -193,8 +193,9 @@ code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 
 code += r'''
 typedef struct {int cap,rate;} ProgressionRules;
-enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
-static int tactical_log_state,tactical_log_size;
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
+enum { LOG_LINES_MAX = 99 };
+static int tactical_log_state,tactical_log_lines;
 static int text_scale,button_scale;
 static bool follow_camera,skip_map_generation,settings_loaded,inventory_compare,memos_visible,journal_favorites_default;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
