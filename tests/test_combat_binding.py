@@ -24,7 +24,7 @@ typedef int SDL_Scancode;
 enum {SDL_BUTTON_MIDDLE=2};
 enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
     SDL_SCANCODE_F1=58, SDL_SCANCODE_F7=64, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
-    SDL_SCANCODE_HOME=74, SDL_SCANCODE_COUNT=512};
+    SDL_SCANCODE_HOME=74, SDL_SCANCODE_LSHIFT=225, SDL_SCANCODE_RSHIFT=229, SDL_SCANCODE_COUNT=512};
 enum {SDL_KMOD_SHIFT=3, SDL_KMOD_CTRL=192, SDL_KMOD_ALT=768, SDL_KMOD_GUI=3072};
 enum {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, INTGAME_MODE_DIALOG=10};
 typedef struct {int type; struct {int scancode,mod; bool repeat; int key;} key;} SDL_Event;
@@ -103,6 +103,38 @@ static int deliver(int key,int mod){
     assert(up==down);
     return down;
 }
+/* The held force key: bare Shift passes through untouched, other keys stay away from the engine. */
+static void force_attack(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT && !modern_force_attack_key());
+    const int shifts[]={SDL_SCANCODE_LSHIFT,SDL_SCANCODE_RSHIFT};
+    for(int bound=0;bound<2;bound++)for(int pressed=0;pressed<2;pressed++) {
+        key_binding[KB_FORCE_ATTACK]=shifts[bound];
+        assert(deliver(shifts[pressed],SDL_KMOD_SHIFT)==shifts[pressed] && pending_action==-1);
+        assert(!key_command_held[shifts[pressed]]);
+        state[shifts[pressed]]=true;mods=SDL_KMOD_SHIFT;
+        assert(modern_force_attack_key()==(bound==pressed));
+        typing=true;assert(!modern_force_attack_key());typing=false;
+        /* Shift chords, the second hotbar and extra Shift keep working while it is held. */
+        assert(!deliver(SDL_SCANCODE_A,mods) && pending_action==952);
+        assert(!deliver(SDL_SCANCODE_H,mods) && pending_action==951);
+        assert(!deliver(SDL_SCANCODE_1,mods) && pending_action==310);
+        assert(deliver(SDL_SCANCODE_F7,mods)==SDL_SCANCODE_F7);
+        state[SDL_SCANCODE_COMMA]=true;assert(modern_aim_key(0));state[SDL_SCANCODE_COMMA]=false;
+        /* SDL clears its keyboard state on focus loss, without any release event here. */
+        state[shifts[pressed]]=false;mods=0;assert(!modern_force_attack_key());
+    }
+    /* An ordinary key works like the aim keys, with or without an extra Shift. */
+    key_binding[KB_FORCE_ATTACK]=SDL_SCANCODE_Z;
+    assert(!deliver(SDL_SCANCODE_Z,0) && !deliver(SDL_SCANCODE_Z,SDL_KMOD_SHIFT) && pending_action==-1 && !running);
+    state[SDL_SCANCODE_LSHIFT]=true;assert(!modern_force_attack_key());state[SDL_SCANCODE_LSHIFT]=false;
+    state[SDL_SCANCODE_Z]=true;assert(modern_force_attack_key());
+    mods=SDL_KMOD_SHIFT;assert(modern_force_attack_key());
+    key_binding[KB_LAST]=SDL_SCANCODE_Z|KEY_SHIFT;assert(!modern_force_attack_key());mods=0;
+    typing=true;assert(!modern_force_attack_key() && deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z);typing=false;
+    key_binding[KB_FORCE_ATTACK]=0;assert(!modern_force_attack_key());
+    memset(state,0,sizeof(state));
+}
 static void commands(void){
     active=false;
     const int original[]={SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,
@@ -173,6 +205,7 @@ static void commands(void){
     state[SDL_SCANCODE_Z]=true;assert(modern_aim_key(0));typing=true;assert(!modern_aim_key(0));typing=false;
     key_binding[KB_AIM_HEAD]=0;assert(!modern_aim_key(0));
     memset(state,0,sizeof(state));
+    force_attack();
 }
 int main(void){
     memcpy(key_binding,key_defaults,sizeof(key_binding));
@@ -252,4 +285,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-binding-') as directory:
     subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Wno-unused-variable', str(path / 'test.c'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
-print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release and engine commands')
+print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release, force attack and engine commands')

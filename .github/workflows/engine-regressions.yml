@@ -95,6 +95,7 @@ jobs:
           python3 tests/test_critical_ui.py
           python3 tests/test_ce_spell_cost.py
           python3 tests/test_combat_click.py
+          python3 tests/test_force_attack.py
           python3 tests/test_backstab.py
           python3 tests/test_dodge.py
           python3 tests/test_gamepad_target.py
@@ -102,6 +103,11 @@ jobs:
           python3 tests/test_combat_auto_end.py
           python3 tests/test_companion_movement.py
           python3 tests/test_combat_diagnostics.py
+      - name: Check key bindings and held attack keys
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_binding.py
+          python3 tests/test_qol_preferences.py
       - name: Check bounded diagnostic logs
         if: ${{ !cancelled() }}
         run: python3 tests/test_diagnostic_log_rotation.py
