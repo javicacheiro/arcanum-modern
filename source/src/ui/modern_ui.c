@@ -94,6 +94,10 @@
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
 
+/* The combat log during a fight, and the size that showing it restores. */
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
+static int tactical_log_state = LOG_COMPACT, tactical_log_size = LOG_COMPACT;
+
 typedef struct NativeFont {
     SDL_Texture* texture;
     stbtt_packedchar glyphs[GLYPH_COUNT];
@@ -239,6 +243,10 @@ static int native_panel(void);
 static bool panels_event(SDL_Event* event);
 static bool panels_action(int action);
 static bool tactical_active(void);
+static SDL_FRect tactical_log_rect(void);
+static float tactical_log_clear_width(float width);
+static float hud_notice_bottom(void);
+static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
 static int hit(float x,float y);
@@ -1606,11 +1614,11 @@ static bool hud_message_expanded(void)
 
 static void draw_hud_message(void)
 {
-    float width=fminf(940,canvas_w-80);
+    float width=tactical_log_clear_width(fminf(940,canvas_w-80));
     SDL_FRect content={(canvas_w-width)/2+16,0,width-32,0};
     int rows=menu_paragraph(message_text,content,0,GOLD);
     content.h=rows*text_line_height();
-    content.y=bottom_bar_rect(0,0,0,0).y-28-content.h;
+    content.y=hud_notice_bottom()-12-content.h;
     SDL_FRect box={content.x-16,content.y-12,width,content.h+24};
     hud_panel(box);
     menu_paragraph(message_text,content,0,GOLD);
@@ -3481,6 +3489,7 @@ static void save_settings(void)
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
+        fprintf(f,"CombatLog=%d\n",tactical_log_state);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3515,6 +3524,7 @@ static void load_settings(void)
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;journal_favorites_default=false;
+    tactical_log_state=tactical_log_size=LOG_COMPACT;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3533,6 +3543,9 @@ static void load_settings(void)
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
+        else if(sscanf(line,"CombatLog=%1d %c",&value,&trailing)==1 && value>=LOG_MINIMIZED && value<=LOG_EXPANDED) {
+            tactical_log_state=value;tactical_log_size=value==LOG_EXPANDED?LOG_EXPANDED:LOG_COMPACT;
+        }
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -3731,7 +3744,7 @@ static bool handle_ui_event(SDL_Event* event)
     }
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
-    if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
+    if(!menu && tactical_log_event(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);

@@ -218,6 +218,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
+| Show or hide the combat log | B |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
 | Run or walk by default (hold Ctrl for the other) | X |
 | Center on your character | Home |
@@ -256,6 +257,9 @@ log. In real time, the other companions act on their own. Press **Space** to
 switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
+
+The **combat log** lists attacks and damage during fights. Use its buttons to expand,
+shrink or hide it; the game remembers your choice. Scroll it with the mouse wheel.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch

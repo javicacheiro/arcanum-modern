@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Combat log panel: sizes, placement, wrapping, input, entries in both modes and session reset."""
+from pathlib import Path
+import os
+import shlex
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+ui = root / 'source/src/ui'
+game = root / 'source/src/game'
+combat = (ui / 'modern_combat.inc').read_text()
+modern = (ui / 'modern_ui.c').read_text()
+bar = (ui / 'modern_bottom_bar.inc').read_text()
+
+
+def cut(source, start, end):
+    begin = source.index(start)
+    return source[begin:source.index(end, begin)]
+
+
+log_states = cut(modern, 'enum { LOG_NONE', '\ntypedef struct NativeFont')
+menu_paragraph = '{return menu_paragraph_aligned(text,rect,offset,color,false);}\n'
+paragraph = 'static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,' + cut(modern, 'bool align_center)\n{\n    int row=0', menu_paragraph) + menu_paragraph
+lines = '\n'.join(line for line in modern.splitlines() if line.startswith('static float text_line_height('))
+storage = cut(combat, 'enum { TACTICAL_LOG_CAPACITY', 'static struct { int number; SDL_Texture* texture;')
+entries = cut(combat, 'static int tactical_log_rows(int entry,float width);', 'void modern_combat_rejected(')
+panel = cut(combat, '/* Rows of one entry in the given width', 'static void tactical_portraits_clear(')
+bar_rect = '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + cut(
+    bar, 'static SDL_FRect bottom_bar_rect(', 'static SDL_FRect bottom_bar_message_rect(')
+
+code = r'''
+#include <assert.h>
+#include <limits.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define SDL_max(a,b) ((a)>(b)?(a):(b))
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
+#define SDL_clamp(v,a,b) ((v)<(a)?(a):(v)>(b)?(b):(v))
+#define OBJ_HANDLE_NULL 0
+typedef uint64_t Uint64;
+typedef struct {float x,y,w,h;} SDL_FRect;
+typedef struct {unsigned char r,g,b,a;} SDL_Color;
+enum {SDL_EVENT_MOUSE_WHEEL=1,SDL_EVENT_MOUSE_BUTTON_DOWN,INTGAME_MODE_MAIN=0,INTGAME_MODE_DIALOG=10,TC_LOG};
+typedef struct {int type;struct {float y;} wheel;} SDL_Event;
+static const SDL_Color GOLD={1,0,0,0},MENU_IVORY={2,0,0,0},MUTED={3,0,0,0};
+''' + (ui / 'modern_glyphs.h').read_text() + r'''
+static struct {struct {float xadvance;} glyphs[GLYPH_COUNT];float density;} fonts[2];
+static int text_scale=100;
+static float canvas_w,canvas_h=900,mouse_x,mouse_y;
+static bool enabled=true,hud=true,hud_hidden,journal,panel_open,turn_based,realtime;
+static int game_mode,saves;
+static Uint64 now=100000;
+static bool native_panel(void){return panel_open;}
+static int intgame_mode_get(void){return game_mode;}
+static bool combat_turn_based_is_active(void){return turn_based;}
+static bool combat_realtime_active(void){return realtime;}
+static bool tactical_active(void){return turn_based;}
+static Uint64 SDL_GetTicks(void){return now;}
+static void save_settings(void){saves++;}
+static const char* tactical_text(int id){assert(id==TC_LOG);return "Combat log";}
+static bool inside(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
+static size_t SDL_utf8strlcpy(char* d,const char* s,size_t n){return (size_t)snprintf(d,n,"%s",s);}
+static int64_t player_get_local_pc_obj(void){return 1;}
+static bool obj_handle_is_valid(int64_t o){return o>0;}
+static void object_examine_display(int64_t o,int64_t v,char* out,size_t n){(void)v;snprintf(out,n,"%s",o==1?"Hero":"Wolf");}
+static void from_game(const char* s,char* d,size_t n){snprintf(d,n,"%s",s);}
+static const char* character_text(int id){return id==12?"Damage":id==106?"Health":id==107?"Fatigue":id==15?"Poison":"?";}
+static struct {SDL_FRect rect;int action;bool enabled;} buttons[16];static int button_count;
+static void button(SDL_FRect r,int action,const char* label,int icon,bool active,bool available)
+{(void)label;(void)icon;(void)active;buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
+static bool button_label(int f,const char* s,SDL_FRect r,bool c,SDL_Color k){(void)f;(void)s;(void)c;(void)k;assert(r.w>60);return true;}
+static void hud_panel(SDL_FRect r){assert(r.w>0);}
+static struct {char text[256];float x,y;} drawn[256];static int drawn_count;
+static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_scale/100.f;}
+static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
+    (void)f;(void)c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
+}
+''' + log_states + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
+static void draw(void){button_count=drawn_count=0;draw_tactical_log();}
+static SDL_FRect find(int action){
+    for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
+    return (SDL_FRect){0};
+}
+static void scale_text(int scale){
+    text_scale=scale;fonts[1].density=1;
+    for(int i=0;i<GLYPH_COUNT;i++)fonts[1].glyphs[i].xadvance=10*scale/100.f;
+}
+static bool overlap(SDL_FRect a,SDL_FRect b)
+{return a.w>0&&b.w>0&&a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;}
+static const char* last(void){return tactical_lines[(tactical_line_head+TACTICAL_LOG_CAPACITY-1)%TACTICAL_LOG_CAPACITY];}
+static void fresh(void){
+    modern_combat_log_reset();turn_based=realtime=false;
+    tactical_log_state=tactical_log_size=LOG_COMPACT;saves=0;
+}
+
+static void contents(void){
+    /* Same entries in both modes, none outside combat. */
+    for(int mode=0;mode<3;mode++) {
+        fresh();turn_based=mode==1;realtime=mode==2;
+        modern_combat_log(1,"Dodge!");modern_combat_event(1,2,"You succeed.");modern_combat_damage(2,15,7,0);
+        assert(tactical_line_count==(mode?3:0));
+        if(!mode)continue;
+        assert(!strcmp(tactical_lines[0],"Hero : Dodge!") && !strcmp(tactical_lines[1],"Hero -> Wolf : You succeed."));
+        assert(!strcmp(last(),"Wolf : Damage: 15 Health, 7 Fatigue"));
+        modern_combat_damage(2,0,0,0);assert(!strcmp(last(),"Wolf : Damage: 0 Health"));
+        modern_combat_damage(2,0,4,0);assert(!strcmp(last(),"Wolf : Damage: 4 Fatigue"));
+        modern_combat_damage(2,3,0,9);assert(!strcmp(last(),"Wolf : Damage: 3 Health, 9 Poison"));
+        enabled=false;modern_combat_damage(2,3,0,0);assert(tactical_line_count==6);enabled=true;
+    }
+    /* A new game or a loaded save starts empty. */
+    modern_combat_log_reset();realtime=false;draw();
+    assert(!tactical_line_count && tactical_log_view()==LOG_NONE && !button_count && !drawn_count);
+}
+
+static void states(void){
+    fresh();canvas_w=1600;scale_text(100);
+    realtime=true;draw();
+    /* Real time has its button and an open panel from the first moment. */
+    assert(tactical_log_view()==LOG_COMPACT && find(1106).x==310 && tactical_log_rect().h>0);
+    SDL_FRect empty=tactical_log_rect();
+    for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
+    draw();SDL_FRect compact=tactical_log_rect();
+    assert(drawn_count==5 && empty.y==compact.y && empty.h==compact.h);
+    tactical_log_resize();assert(saves==1 && tactical_log_state==LOG_EXPANDED);
+    SDL_FRect tall=tactical_log_rect();
+    assert(tall.h>3*compact.h && tall.x==compact.x && tall.y+tall.h==compact.y+compact.h);
+    tactical_log_toggle();assert(saves==2 && tactical_log_state==LOG_MINIMIZED && !tactical_log_rect().w);
+    draw();assert(button_count==1 && !drawn_count);
+    tactical_log_toggle();assert(tactical_log_state==LOG_EXPANDED);
+    tactical_log_resize();assert(tactical_log_state==LOG_COMPACT);
+    /* Turn-based combat keeps the button inside its own panel. */
+    realtime=false;turn_based=true;draw();
+    assert(find(1106).x>1000 && find(1106).w>0 && find(1113).w>0);
+    /* After the fight it folds, and reopening does not change the preference. */
+    turn_based=false;now+=5000;assert(tactical_log_view()==LOG_COMPACT);
+    now+=5000;assert(tactical_log_view()==LOG_MINIMIZED);
+    saves=0;tactical_log_toggle();assert(tactical_log_view()==LOG_COMPACT && !saves);
+    tactical_log_toggle();assert(tactical_log_view()==LOG_MINIMIZED && !saves && tactical_log_state==LOG_COMPACT);
+    /* Dialogs, panels, the journal and a hidden HUD own the screen. */
+    turn_based=true;
+    bool* const hiders[]={&hud_hidden,&journal,&panel_open};
+    for(int i=0;i<3;i++) {
+        *hiders[i]=true;draw();tactical_log_toggle();
+        assert(!button_count && !tactical_log_region(compact.x+5,compact.y+5) && tactical_log_state==LOG_COMPACT);
+        *hiders[i]=false;
+    }
+    game_mode=INTGAME_MODE_DIALOG;draw();assert(!button_count);game_mode=INTGAME_MODE_MAIN;
+}
+
+static void input(void){
+    fresh();turn_based=true;tactical_log_state=LOG_EXPANDED;canvas_w=1600;scale_text(100);
+    char text[600];
+    for(int i=0;i<30;i++){snprintf(text,sizeof(text),"entry %d with enough words that it needs to wrap over several rows here",i);modern_combat_log(1,text);}
+    draw();SDL_FRect r=tactical_log_rect();
+    /* Every row lies inside the panel, one line apart, between header and footer. */
+    for(int i=0;i<drawn_count;i++) {
+        assert(drawn[i].x==r.x+12 && drawn[i].x+text_measure(1,drawn[i].text)<=r.x+r.w-12);
+        assert(drawn[i].y>=r.y+36 && drawn[i].y+27<=find(1107).y+1);
+        for(int j=0;j<i;j++)assert(fabsf(drawn[i].y-drawn[j].y)>26.9f);
+    }
+    assert(drawn_count==(int)((r.h-36-38)/27));
+    mouse_x=r.x+20;mouse_y=r.y+80;
+    SDL_Event wheel={SDL_EVENT_MOUSE_WHEEL,{1}},click={SDL_EVENT_MOUSE_BUTTON_DOWN,{0}};
+    assert(tactical_log_region(mouse_x,mouse_y) && tactical_log_event(&wheel) && tactical_log_scroll==2);
+    assert(!tactical_log_event(&click));
+    /* New entries leave the rows being read where they are. */
+    draw();char before[256];strcpy(before,drawn[0].text);float y=drawn[0].y;
+    modern_combat_log(1,"a new entry that is long enough to need more than one row");draw();
+    assert(!strcmp(before,drawn[0].text) && drawn[0].y==y && tactical_log_scroll>3);
+    tactical_log_move(100000);draw();
+    bool first=false;for(int i=0;i<drawn_count;i++)if(strstr(drawn[i].text,"entry 0 "))first=true;
+    assert(first);
+    for(int i=0;i<button_count;i++)if(buttons[i].action==1107)assert(!buttons[i].enabled);
+    wheel.wheel.y=-1;tactical_log_move(-100000);assert(tactical_log_event(&wheel) && !tactical_log_scroll);
+    /* The world keeps its wheel and clicks elsewhere, and everywhere once minimized. */
+    mouse_x=r.x-5;assert(!tactical_log_event(&wheel) && !tactical_log_region(mouse_x,mouse_y));
+    mouse_x=r.x+20;tactical_log_toggle();assert(!tactical_log_event(&wheel) && !tactical_log_region(mouse_x,mouse_y));
+}
+
+static void placement(void){
+    const int screens[][2]={{800,600},{1024,768},{1280,1024},{1280,720},{1280,800},{1920,1080},{3440,1440}};
+    for(unsigned s=0;s<sizeof(screens)/sizeof(screens[0]);s++)for(int scale=75;scale<=150;scale+=25)
+        for(int size=LOG_COMPACT;size<=LOG_EXPANDED;size++)for(int mode=0;mode<2;mode++) {
+            fresh();canvas_w=screens[s][0]*900.f/screens[s][1];scale_text(scale);
+            turn_based=mode;realtime=!mode;tactical_log_state=tactical_log_size=size;
+            for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
+            draw();
+            SDL_FRect log=tactical_log_rect(),bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
+            assert(log.x>=0 && log.x+log.w<=canvas_w && log.y>=0 && log.y+log.h<=900 && log.w>=240);
+            assert(drawn_count>=(size==LOG_COMPACT?4:7));
+            SDL_FRect portraits={12,88,94,bar.y-152},initiative={(canvas_w-930)/2,10,930,66},maintained={(canvas_w-482)/2,82,482,64};
+            SDL_FRect quest={canvas_w-335,85,320,116},fighters={canvas_w/2-150,300,300,300};
+            assert(!overlap(log,bar) && !overlap(log,portraits) && !overlap(log,initiative) && !overlap(log,maintained));
+            assert(!overlap(log,quest) && !overlap(log,fighters) && !overlap(log,tactical_log_button_rect()));
+            /* Messages above the bar end beside the log and above its button. */
+            float width=tactical_log_clear_width(fminf(940,canvas_w-80)),bottom=hud_notice_bottom();
+            SDL_FRect message={(canvas_w-width)/2,bottom-120,width,120};
+            assert(width>300 && !overlap(message,tactical_log_button_rect()));
+            if(log.y+log.h<=bar.y)assert(!overlap(message,log));
+        }
+}
+
+int main(void){
+    scale_text(100);canvas_w=1600;
+    contents();states();input();placement();
+    puts("PASS: combat log sizes, folding, placement, wrapping, scrolling, input, entries and reset");
+}
+'''
+with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
+    path = Path(folder)
+    (path / 'test.c').write_text(code)
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra', '-Werror',
+                    '-Wno-format-truncation', str(path / 'test.c'), '-lm', '-o', str(path / 'test')], check=True)
+    subprocess.run([str(path / 'test')], check=True)
+
+# Clicks over the log are HUD clicks, and the log sees the wheel before the zoom.
+assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_region(float x,float y)\n{', '\n}')
+events = cut(modern, 'static bool handle_ui_event(SDL_Event* event)\n{', '\n}')
+assert events.index('tactical_log_event(event)') < events.index('world_zoom_event(event)')
+for action, call in ((1106, 'tactical_log_toggle();'), (1113, 'tactical_log_resize();')):
+    assert f'if(action=={action}){{{call}return true;}}' in combat
+assert 'case 1106:return KB_LOG;' in (ui / 'modern_keys.inc').read_text()
+hover = cut(bar, 'static bool draw_bottom_hover(SDL_FRect content)\n{', '\n}')
+assert 'tactical_log_rect()' in hover and 'hud_notice_bottom()' in hover
+
+# A new game and a loaded save both clear the history.
+gamelib = (game / 'gamelib.c').read_text()
+for name in ('void gamelib_reset(void)', 'static bool gamelib_load_internal(const char* name, bool* recovered_progression)'):
+    assert 'modern_combat_log_reset();' in cut(gamelib, '\n' + name, '\n}\n'), name
+
+# Floaters are logged once: amounts through the damage entry at every floater
+# level, other texts through tf_add.
+tf = (game / 'tf.c').read_text()
+assert 'modern_combat_log(obj, str);' in cut(tf, 'void tf_add(', '\n}\n')
+assert 'modern_combat_log' not in cut(tf, 'void tf_add_unlogged(', '\n}\n')
+engine = (game / 'combat.c').read_text()
+assert engine.count('modern_combat_damage(') == 3
+for block in engine.split('if (tf_level_get() == TF_LEVEL_VERBOSE')[1:]:
+    assert 'tf_add_unlogged(' in block[:block.index('}')]
+print('PASS: input routing, session reset and single logging of verbose floaters')

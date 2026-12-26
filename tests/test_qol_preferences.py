@@ -84,7 +84,8 @@ static void force_key(void){
     /* Files from earlier versions gain Left Shift next to any custom Shift chord. */
     FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
     fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
-    key_load();assert(KB_FORCE_ATTACK==KB_COUNT-1 && KB_RUN==30);
+    key_load();assert(KB_LOG==KB_COUNT-1 && KB_LOG==32 && KB_FORCE_ATTACK==31 && KB_RUN==30);
+    assert(key_binding[KB_LOG]==SDL_SCANCODE_B);
     assert(key_binding[KB_INVENTORY]==(SDL_SCANCODE_Z|KEY_SHIFT) && key_binding[KB_RUN]==SDL_SCANCODE_Y);
     assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT && !strcmp(key_name(KB_FORCE_ATTACK),"Maj gauche"));
     /* A bare Shift is captured for this command alone. Others wait for the full chord. */
@@ -97,7 +98,7 @@ static void force_key(void){
         assert(!key_assign(i,SDL_SCANCODE_LSHIFT) && !key_assign(i,SDL_SCANCODE_RSHIFT));
     }
     capture(KB_MAP,SDL_SCANCODE_LSHIFT,SDL_KMOD_SHIFT);
-    capture(KB_MAP,SDL_SCANCODE_B,SDL_KMOD_SHIFT);assert(key_edit<0 && key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT));
+    capture(KB_MAP,SDL_SCANCODE_N,SDL_KMOD_SHIFT);assert(key_edit<0 && key_binding[KB_MAP]==(SDL_SCANCODE_N|KEY_SHIFT));
     /* Ctrl and Alt are never offered, nor Shift pressed with them. */
     const int refused[]={SDL_SCANCODE_LCTRL,SDL_SCANCODE_RCTRL,SDL_SCANCODE_LALT};
     for(int i=0;i<3;i++) {
@@ -110,13 +111,21 @@ static void force_key(void){
     /* Ordinary keys, conflicts and clearing work as for other commands. */
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_Y,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT && *key_status);
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_J,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_J);
-    capture(KB_MAP,SDL_SCANCODE_J,0);assert(key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT) && *key_status);
+    capture(KB_MAP,SDL_SCANCODE_J,0);assert(key_binding[KB_MAP]==(SDL_SCANCODE_N|KEY_SHIFT) && *key_status);
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_BACKSPACE,0);assert(!key_binding[KB_FORCE_ATTACK]);
     key_load();assert(!key_binding[KB_FORCE_ATTACK]);
     /* Shift or Ctrl written by hand for the wrong command is ignored. */
     f=fopen("modern-ui/keys.ini","w");assert(f);
     fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
     key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT);
+}
+/* An earlier file keeps its own B; the log key then starts unassigned. */
+static void log_key(void){
+    FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n",KB_MAP,SDL_SCANCODE_B);fclose(f);
+    key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_B && !key_binding[KB_LOG]);
+    capture(KB_LOG,SDL_SCANCODE_Y,0);assert(key_binding[KB_LOG]==SDL_SCANCODE_Y);
+    key_load();assert(key_binding[KB_LOG]==SDL_SCANCODE_Y && key_binding[KB_MAP]==SDL_SCANCODE_B);
 }
 static void options_pages(void){
     int seen[KB_COUNT]={0};
@@ -130,6 +139,7 @@ static void options_pages(void){
     for(int i=0;i<KB_COUNT;i++)assert(seen[i]==1);
     for(int i=0;i<KB_COUNT;i++)if(key_display_order[i]==KB_FORCE_ATTACK)
         assert(key_display_order[i+1]==KB_AIM_HEAD && key_display_order[i-1]==KB_LAST);
+    for(int i=0;i<KB_COUNT;i++)if(key_display_order[i]==KB_LOG)assert(key_display_order[i-1]==KB_AIM_LEG && key_display_order[i+1]==KB_UP);
 }
 int main(void){
     assert(mkdir("modern-ui",0700)==0);
@@ -138,21 +148,21 @@ int main(void){
     assert(!key_assign(KB_INVENTORY,SDL_SCANCODE_L));
     assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_I && *key_status);
     assert(!key_assign(KB_INVENTORY,40)); /* Return belongs to modal controls. */
-    assert(key_assign(KB_INVENTORY,SDL_SCANCODE_B));
+    assert(key_assign(KB_INVENTORY,SDL_SCANCODE_N));
     assert(key_assign(KB_COMBAT,SDL_SCANCODE_E|KEY_SHIFT));
     assert(!key_assign(KB_INVENTORY,SDL_SCANCODE_E|KEY_SHIFT));
     assert(!key_assign(KB_COMBAT,SDL_SCANCODE_E|(1<<20)));
     assert(key_assign(KB_UP,0)); /* An unbound camera direction must stay unbound. */
     assert(KB_SORT==16);
-    assert(key_assign(KB_SORT,SDL_SCANCODE_B|KEY_SHIFT));
+    assert(key_assign(KB_SORT,SDL_SCANCODE_N|KEY_SHIFT));
     assert(!key_assign(KB_SORT,SDL_SCANCODE_L));
-    memset(key_binding,0,sizeof(key_binding));key_load();assert(key_binding[KB_SORT]==(SDL_SCANCODE_B|KEY_SHIFT));
+    memset(key_binding,0,sizeof(key_binding));key_load();assert(key_binding[KB_SORT]==(SDL_SCANCODE_N|KEY_SHIFT));
     assert(key_assign(KB_SORT,KEY_MOUSE|SDL_BUTTON_X1|KEY_SHIFT));
     key_load();assert(key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_X1|KEY_SHIFT));
     assert(!key_assign(KB_COMBAT,KEY_MOUSE|SDL_BUTTON_MIDDLE));
     assert(!key_assign(KB_SORT,KEY_MOUSE|1));
     assert(key_assign(KB_SORT,0));key_load();assert(!key_binding[KB_SORT]);
-    assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_B && key_binding[KB_UP]==0);
+    assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_N && key_binding[KB_UP]==0);
     assert(key_binding[KB_END]==SDL_SCANCODE_E && key_binding[KB_COMBAT]==(SDL_SCANCODE_E|KEY_SHIFT));
     FILE* f=fopen("modern-ui/keys.ini","w");assert(f);fputs("0=13\n1=13\n",f);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_I && key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_MIDDLE)); /* Reject ambiguous file. */
@@ -198,7 +208,7 @@ int main(void){
     key_load();assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_TAB && key_binding[KB_INVENTORY]==SDL_SCANCODE_F7);
     assert(key_assign(KB_HUD,SDL_SCANCODE_U|KEY_SHIFT));
     key_load();assert(key_binding[KB_HUD]==(SDL_SCANCODE_U|KEY_SHIFT));
-    force_key();options_pages();
+    force_key();log_key();options_pages();
     /* Logical menu letters follow AZERTY; camera directions retain physical WASD. */
     assert(remove("modern-ui/keys.ini")==0);azerty=true;key_load();
     assert(key_binding[KB_LAST]==(SDL_SCANCODE_Q|KEY_SHIFT));

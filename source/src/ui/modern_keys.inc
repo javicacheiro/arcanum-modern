@@ -4,7 +4,7 @@ enum {KB_INVENTORY,KB_JOURNAL,KB_CHARACTER,KB_MAP,KB_SPELLS,KB_SKILLS,
     KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_COMBAT,KB_SORT,KB_LAST,KB_MODE,KB_HUD,
     /* Engine commands: the assigned key is delivered as its original key. */
     KB_QUICK_SAVE,KB_QUICK_LOAD,KB_BARS,KB_SCREENSHOT,KB_OPTIONS,KB_CENTER,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
-    KB_INTERFACE,KB_RUN,KB_FORCE_ATTACK,KB_COUNT};
+    KB_INTERFACE,KB_RUN,KB_FORCE_ATTACK,KB_LOG,KB_COUNT};
 enum {KEY_SHIFT=1<<16,KEY_MOUSE=1<<17};
 static int key_binding[KB_COUNT];
 /* Original shortcuts, with A/S/W moved to leave physical WASD available. */
@@ -13,7 +13,7 @@ static const int key_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_L,SDL_SCANCODE_C,SD
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_R,KEY_MOUSE|SDL_BUTTON_MIDDLE,SDL_SCANCODE_A|KEY_SHIFT,SDL_SCANCODE_SPACE,
     SDL_SCANCODE_U,
     SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,SDL_SCANCODE_HOME,
-    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X,SDL_SCANCODE_LSHIFT};
+    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_B};
 static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCODE_C,SDL_SCANCODE_G,
     SDL_SCANCODE_M,SDL_SCANCODE_K,SDL_SCANCODE_T,SDL_SCANCODE_R,SDL_SCANCODE_H,SDL_SCANCODE_P,
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_SPACE|KEY_SHIFT,KEY_MOUSE|SDL_BUTTON_MIDDLE};
@@ -21,7 +21,7 @@ static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCO
 enum {KEY_ROWS_PER_PAGE=10};
 static const int key_display_order[KB_COUNT]={KB_INVENTORY,KB_SORT,KB_JOURNAL,KB_CHARACTER,
     KB_MAP,KB_SPELLS,KB_SKILLS,KB_SCHEMATICS,KB_REST,KB_STEALTH,KB_STEAL,KB_END,
-    KB_COMBAT,KB_MODE,KB_LAST,KB_FORCE_ATTACK,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
+    KB_COMBAT,KB_MODE,KB_LAST,KB_FORCE_ATTACK,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,KB_LOG,
     KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_RUN,KB_CENTER,
     KB_QUICK_SAVE,KB_QUICK_LOAD,KB_OPTIONS,KB_SCREENSHOT,KB_HUD,KB_BARS,KB_INTERFACE};
 static int key_edit=-1,key_page,key_mouse_capture;
@@ -50,11 +50,11 @@ static const char* key_label(int i)
         const char* commands_fr[]={"Sauvegarde rapide","Chargement rapide","Barres compactes (interface classique)",
             "Capture d’écran","Options","Centrer sur le personnage","Viser la tête (maintenir)","Viser les bras (maintenir)",
             "Viser les jambes (maintenir)","Interface moderne / classique","Courir / marcher par défaut",
-            "Forcer l’attaque (maintenir)"};
+            "Forcer l’attaque (maintenir)","Afficher / masquer le journal de combat"};
         const char* commands_en[]={"Quick save","Quick load","Compact bars (classic interface)",
             "Screenshot","Options","Center on character","Aim at head (hold)","Aim at arms (hold)",
             "Aim at legs (hold)","Modern / classic interface","Run / walk by default",
-            "Force attack (hold)"};
+            "Force attack (hold)","Show / hide combat log"};
         return tr(commands_fr[i-KB_QUICK_SAVE],commands_en[i-KB_QUICK_SAVE]);
     }
     if(i<8)return game_text(modern_intgame_text(labels[i]));
@@ -253,7 +253,7 @@ static int key_for_action(int action)
     switch(action){case 2:case 1104:return KB_INVENTORY;case 0:return KB_JOURNAL;
     case 1:case 1105:return KB_CHARACTER;case 3:return KB_MAP;case 6:return KB_SPELLS;
     case 7:case 1103:return KB_COMBAT;case 5:return KB_SKILLS;case 8:return KB_SCHEMATICS;case 9:return KB_REST;
-    case 952:return KB_LAST;case 731:return KB_SORT;case 951:return KB_STEALTH;case 950:return KB_STEAL;case 1100:return KB_END;case 1112:return KB_MODE;default:return -1;}
+    case 952:return KB_LAST;case 731:return KB_SORT;case 951:return KB_STEALTH;case 950:return KB_STEAL;case 1100:return KB_END;case 1112:return KB_MODE;case 1106:return KB_LOG;default:return -1;}
 }
 
 /* Extra Shift is ignored unless that combination has its own action, as with
@@ -311,6 +311,11 @@ static bool key_command_event(SDL_Event* event)
     if(menu && command!=KB_OPTIONS)command=-1;
     if(command==KB_RUN) {
         if(!event->key.repeat)key_toggle_run();
+        key_command_held[key]=-1;
+        return true;
+    }
+    if(command==KB_LOG) {
+        if(!event->key.repeat)tactical_log_toggle();
         key_command_held[key]=-1;
         return true;
     }

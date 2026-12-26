@@ -32,6 +32,8 @@ bool modern_ui_decode_legacy_resource_text(TigTextEncoding encoding, const char*
 void modern_combat_sync(void);
 bool modern_combat_input_blocked(void);
 void modern_combat_log(int64_t object, const char* text);
+void modern_combat_damage(int64_t target, int health, int fatigue, int poison);
+void modern_combat_log_reset(void);
 void modern_combat_event(int64_t attacker,int64_t target,const char* raw);
 void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required);
 int modern_spell_selected(void);

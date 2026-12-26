@@ -145,6 +145,12 @@ jobs:
       - name: Check compact tactical log caption
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_log_label.py
+      - name: Check the combat log panel and its entries
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_log_panel.py
+          python3 tests/test_combat_feedback.py
+          python3 tests/test_hud_messages.py
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py
