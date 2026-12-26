@@ -36,7 +36,7 @@ static bool obj_handle_is_valid(int64_t o){return o>0;}
 static int64_t obj_get_id(int64_t o){return o;}
 static void objid_id_to_str(char* s,int64_t id){sprintf(s,"PC:%ld",(long)id);}
 '''
-prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82};\n'
+prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_F1=58,SDL_SCANCODE_F7=64,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN};\n'
 prelude+=r"""
 typedef int SDL_Keycode;
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
@@ -108,6 +108,15 @@ int main(void){
     f=fopen("modern-ui/keys.ini","w");assert(f);
     fprintf(f,"version=2\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_U);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_U && !key_binding[KB_HUD]);
+    /* Files from earlier versions gain the engine commands, unless a custom action owns the key. */
+    assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_F7 && key_binding[KB_AIM_LEG]==SDL_SCANCODE_SLASH);
+    f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_X,KB_MAP,SDL_SCANCODE_O);fclose(f);
+    key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_X && !key_binding[KB_RUN]);
+    assert(key_binding[KB_MAP]==SDL_SCANCODE_O && !key_binding[KB_OPTIONS]);
+    assert(key_assign(KB_QUICK_SAVE,SDL_SCANCODE_TAB) && key_assign(KB_INVENTORY,SDL_SCANCODE_F7));
+    assert(!key_assign(KB_QUICK_LOAD,SDL_SCANCODE_F1) && !key_assign(KB_QUICK_LOAD,SDL_SCANCODE_F11));
+    key_load();assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_TAB && key_binding[KB_INVENTORY]==SDL_SCANCODE_F7);
     assert(key_assign(KB_HUD,SDL_SCANCODE_U|KEY_SHIFT));
     key_load();assert(key_binding[KB_HUD]==(SDL_SCANCODE_U|KEY_SHIFT));
     /* Logical menu letters follow AZERTY; camera directions retain physical WASD. */
