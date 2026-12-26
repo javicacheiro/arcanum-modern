@@ -240,7 +240,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
 | Next / previous character in the inventory | Tab / Shift + Tab, or click the portrait |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
-| Interact with scenery / attack it | Left-click / Alt + left-click |
+| Interact with scenery / attack it in combat | Left-click / Alt + left-click |
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
