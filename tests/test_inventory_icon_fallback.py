@@ -129,6 +129,13 @@ static void text_draw(int font, const char* text, float x, float y, SDL_Color co
     assert(x == 26 && y == 52);
     labels++;
 }
+static struct { float size; } fonts[1] = {{17}};
+static float text_measure(int font, const char* text) { (void)font; return 8 * strlen(text); }
+static void text_draw_scaled(int font, const char* text, float x, float y, SDL_Color color, float scale)
+{
+    (void)font; (void)text; (void)x; (void)y; (void)color; (void)scale;
+    assert(!"weight is drawn only in weight order");
+}
 static int tig_art_type(tig_art_id_t id) { (void)id; return TIG_ART_TYPE_ITEM; }
 static int tig_art_num_get(tig_art_id_t id) { return (int)id; }
 static ArtTexture* art_get(tig_art_id_t id)

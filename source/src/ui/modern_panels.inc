@@ -331,7 +331,10 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
         if(modern_inventory_sort()==ITEM_SORT_WEIGHT) {
             int64_t owner;char weight[24];
             snprintf(weight,sizeof(weight),"%d",item_weight(obj,item_parent(obj,&owner)?owner:OBJ_HANDLE_NULL));
-            text_draw(0,weight,icon.x+3,icon.y,SHEET_IVORY);
+            /* Shrink on small cells so the stack count below stays readable. */
+            float size=fonts[0].size,scale=fminf(.85f,fmaxf(.55f,(icon.h-18)/size));
+            fill((SDL_FRect){icon.x,icon.y,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
+            text_draw_scaled(0,weight,icon.x+3,icon.y,SHEET_IVORY,scale);
         }
         if(modern_inventory_sale_status(obj)==SALE_SHORT_ON_GOLD) {
             /* Keep the native price quote on hover and the stack count visible. */
@@ -730,7 +733,10 @@ static void draw_inventory(void)
     query.w-=sort_width+4;
     const char* orders[]={tr("Tri : taille","Sort: size"),tr("Tri : poids","Sort: weight"),
         tr("Tri : valeur","Sort: value"),tr("Tri : type","Sort: type")};
-    button(sort,2412,orders[modern_inventory_sort()],-1,false,!inven_ui_drag_item_obj_get());
+    const char* order=orders[modern_inventory_sort()];
+    /* With large text in a small window, keep the order itself rather than cut it. */
+    if(text_measure(BUTTON_FONT,order)>sort.w-16)order=strrchr(order,' ')+1;
+    button(sort,2412,order,-1,false,!inven_ui_drag_item_obj_get());
     button(query,2400,"",-1,inventory_searching,true);
     button_label(0,*inventory_query?inventory_query:tr("Rechercher un objet...","Find an item..."),(SDL_FRect){query.x+10,query.y+2,query.w-20,query.h-4},false,SHEET_IVORY);
     const char* filters[]={tr("Tous","All"),tr("Armes","Weapons"),tr("Armures","Armor"),tr("Consomm.","Consumables"),tr("Autres","Other")};
