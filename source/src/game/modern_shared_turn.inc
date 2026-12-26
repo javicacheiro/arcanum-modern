@@ -102,7 +102,10 @@ bool combat_shared_turn_select(int64_t actor)
     combat_required_action_points=0;
     qword_5FC258=OBJ_HANDLE_NULL;dword_5FC260=0;dword_5FC264=false;
     combat_turn_based_whos_turn_set(actor);
-    return combat_input_actor()==actor;
+    if(combat_input_actor()!=actor)return false;
+    /* Picking the hero replaces an earlier choice of companion. */
+    if(player_is_local_pc_obj(actor))combat_chosen_actor=OBJ_HANDLE_NULL;
+    return true;
 }
 
 static bool shared_turn_next(void)

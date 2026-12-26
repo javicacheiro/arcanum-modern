@@ -213,6 +213,10 @@ static bool tactical_enabled;
 static bool companion_ai_enabled,companion_ai_requested;
 /* Explicit control when the selected ally's own turn arrives. */
 static int64_t combat_mode_actor;
+/* The companion the player was leading when turns began, not one whose turn came. */
+static int64_t combat_chosen_actor;
+/* The companion left in control because the hero was down: not a choice either. */
+static int64_t combat_lent_actor;
 
 void combat_tactical_enable(void)
 {
@@ -3212,6 +3216,21 @@ bool sub_4B6C90(bool turn_based)
     return false;
 }
 
+/* A companion's turn only lends control. In real time it returns to the hero, or
+ * to the companion the player had chosen. If the hero is down, it stays put. */
+static void combat_control_return(int64_t pc, int64_t actor, int64_t chosen)
+{
+    combat_lent_actor = OBJ_HANDLE_NULL;
+    if (actor != pc) {
+        if (chosen && modern_party_select(chosen)) return;
+        if (actor && (critter_is_dead(pc) || critter_is_unconscious(pc)) && modern_party_select(actor)) {
+            combat_lent_actor = actor;
+            return;
+        }
+    }
+    modern_party_select(OBJ_HANDLE_NULL);
+}
+
 // 0x4B6D20
 void combat_turn_based_toggle(void)
 {
@@ -3219,6 +3238,8 @@ void combat_turn_based_toggle(void)
         int64_t pc = player_get_local_pc_obj();
         if (pc && !tig_net_is_active() && combat_critter_is_combat_mode_active(pc)) {
             int64_t actor = combat_input_actor();
+            int64_t previous = actor;
+            int64_t chosen = combat_chosen_actor;
             bool to_turns = !combat_turn_based;
             if (!to_turns && combat_turn_based_active && !shared_turn_pause()) {
                 combat_log_control(actor, actor, "mode_rejected");
@@ -3230,7 +3251,9 @@ void combat_turn_based_toggle(void)
             if (!switched) {
                 combat_mode_actor = OBJ_HANDLE_NULL;
             } else if (!to_turns) {
-                modern_party_select(actor == pc ? OBJ_HANDLE_NULL : actor);
+                combat_control_return(pc, actor, chosen);
+                int64_t current = combat_input_actor();
+                if (current && current != previous) location_origin_set(obj_field_int64_get(current, OBJ_F_LOCATION));
             }
             combat_log_control(actor, combat_input_actor(),
                 !switched ? "mode_rejected" : to_turns ? "to_turns" : "to_realtime");
@@ -3476,6 +3499,8 @@ bool combat_turn_based_start(int64_t opener)
         return true;
     }
 
+    combat_chosen_actor = modern_party_selected();
+    if (combat_chosen_actor == combat_lent_actor) combat_chosen_actor = OBJ_HANDLE_NULL;
     expert_ai_reset();
     if (!paused_turn.count) combat_turn_based_turn = 0;
 
@@ -3522,7 +3547,7 @@ void combat_turn_based_end(void)
 {
     ObjectNode* node;
 
-    combat_mode_actor = OBJ_HANDLE_NULL;
+    combat_mode_actor = combat_chosen_actor = OBJ_HANDLE_NULL;
     expert_ai_reset();
     /* Carry the last requested mode into the next combat, including a pending handoff. */
     companion_ai_enabled=companion_ai_requested;
