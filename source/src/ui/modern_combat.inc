@@ -221,10 +221,18 @@ static float tactical_log_hint_x(SDL_FRect tip,float x,float y)
     return fmaxf(8,r.x-4-tip.w);
 }
 
+/* Asked for the pointer only. When the log shrinks or closes under it, the next
+ * click was meant for the log: keep that spot until the pointer moves away. */
 static bool tactical_log_region(float x,float y)
 {
+    enum { SLACK=8 };
+    static SDL_FRect used; /* The log where the pointer last was on it. */
+    static float used_x,used_y;
     SDL_FRect r=tactical_log_rect();
-    return r.w>0 && inside(r,x,y);
+    if(r.w>0 && inside(r,x,y)){used=r;used_x=x;used_y=y;return true;}
+    if(r.w>0 && inside(used,x,y) && fabsf(x-used_x)<=SLACK && fabsf(y-used_y)<=SLACK)return true;
+    used=(SDL_FRect){0};
+    return false;
 }
 
 static void tactical_log_toggle(void)

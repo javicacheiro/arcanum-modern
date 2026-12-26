@@ -241,9 +241,45 @@ static void placement(void){
         }
 }
 
+/* The log shrinks under the pointer: repeated clicks must not reach the world. */
+static void repeated(void){
+    for(int mode=0;mode<3;mode++)for(int scale=75;scale<=150;scale+=25) {
+        fresh();now+=20000;canvas_w=1600;scale_text(scale);turn_based=mode==1;realtime=mode==2;
+        turn_based=mode<2;modern_combat_log(1,"Dodge!");
+        if(!mode){turn_based=false;tactical_log_reading=true;now+=20000;}
+        const int actions[]={1114,1106};
+        for(int a=0;a<2;a++) {
+            tactical_log_state=LOG_OPEN;tactical_log_lines=LOG_LINES_MAX;draw();
+            SDL_FRect b=find(actions[a]),before=tactical_log_rect();float x=b.x+b.w/2,y=b.y+b.h/2;
+            assert(before.w>0 && tactical_log_region(x,y));
+            if(a)tactical_log_toggle();else tactical_log_resize(-TACTICAL_LOG_STEP);
+            draw();assert(tactical_log_rect().y>y && !inside(find(1114),x,y) && !inside(find(1106),x,y));
+            /* However long it takes, and with the shake of a hand. */
+            for(int i=0;i<50;i++){now+=100;assert(tactical_log_region(x+i%5-2,y-i%4));}
+            /* The rest of the old panel is free, and so is this spot once left. */
+            assert(!tactical_log_region(before.x+20,y+3));
+            assert(!tactical_log_region(x,y) && !tactical_log_region(x+1,y));
+            if(a)tactical_log_toggle();
+        }
+        /* A few pixels are enough to leave. */
+        const int away[][2]={{12,0},{-12,0},{0,12},{0,-12}};
+        for(int i=0;i<4;i++) {
+            tactical_log_lines=LOG_LINES_MAX;draw();SDL_FRect b=find(1114);float x=b.x+b.w/2,y=b.y+b.h/2;
+            assert(tactical_log_region(x,y));tactical_log_lines=0;
+            assert(tactical_log_region(x,y) && !tactical_log_region(x+away[i][0],y+away[i][1]) && !tactical_log_region(x,y));
+        }
+        /* Leaving a log that did not move keeps nothing, not even at its edge. */
+        SDL_FRect r=tactical_log_rect();
+        assert(tactical_log_region(r.x+30,r.y+1) && !tactical_log_region(r.x+30,r.y-1));
+        assert(tactical_log_region(r.x+1,r.y+30) && !tactical_log_region(r.x-1,r.y+30));
+        /* A dialog or panel that replaces the log gets its clicks at once. */
+        assert(tactical_log_region(r.x+30,r.y+5));panel_open=true;assert(!tactical_log_region(r.x+30,r.y+5));panel_open=false;
+    }
+}
+
 int main(void){
     scale_text(100);canvas_w=1600;
-    contents();states();input();corner();placement();
+    contents();states();input();corner();placement();repeated();
     puts("PASS: combat log sizes, folding, placement, wrapping, scrolling, input, entries and reset");
 }
 '''
