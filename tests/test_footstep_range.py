@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -17,7 +18,13 @@ code = r'''
 #define TIG_ART_ANIM_RUN 2
 #define CRITTER_SOUND_FOOTSTEPS 0
 static int calls, distance, current_frame=3;
-static int64_t player=1;
+static int64_t player=1,traveller;
+static int boost=1;
+typedef struct {struct {int curr;} path;} AnimRunInfo;
+static AnimRunInfo run,*run_info=&run;
+static int64_t modern_map_travel_actor(void){return traveller;}
+static int64_t anim_followed(AnimRunInfo* info){return 0;}
+static int anim_running_boost(int64_t obj,int64_t followed){return boost;}
 static bool monstrous;
 static bool critter_is_monstrous(int64_t obj){return monstrous;}
 static int tig_art_id_anim_get(int art){return art;}
@@ -39,12 +46,19 @@ int main(void){
     current_frame=3;step(99);assert(calls==2);
     monstrous=true;step(TIG_ART_ANIM_WALK);assert(calls==2);
     monstrous=false;player=OBJ_HANDLE_NULL;step(TIG_ART_ANIM_WALK);assert(calls==2);
+    /* Running at 8x sounds on every eighth tile. Map routes keep every step. */
+    player=1;boost=8;calls=0;
+    for(run.path.curr=0;run.path.curr<16;run.path.curr++)step(TIG_ART_ANIM_RUN);
+    assert(calls==2);
+    traveller=1;calls=0;
+    for(run.path.curr=0;run.path.curr<16;run.path.curr++)step(TIG_ART_ANIM_RUN);
+    assert(calls==16);
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-footsteps-') as directory:
     c = Path(directory) / 'test.c'
     exe = Path(directory) / 'test'
     c.write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', str(c), '-o', str(exe)], check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', str(c), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print('PASS: footsteps limited to 10 tiles; walk/run timing and exclusions preserved')
+print('PASS: footsteps limited to 10 tiles; walk/run timing, fast running and exclusions preserved')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the production animation scheduler and measure fast map travel."""
+"""Drive the production animation scheduler and measure fast travel and running."""
 from pathlib import Path
 import os
 import shlex
@@ -29,10 +29,11 @@ code = r"""
 #define tig_debug_printf(...) ((void)0)
 typedef union { struct { unsigned int days, milliseconds; }; uint64_t value; } DateTime;
 typedef struct { DateTime datetime; int type; struct { int integer_value; } params[4]; } TimeEvent;
-enum { AGDATA_TARGET_OBJ, AGDATA_COUNT, AG_MOVE_TO_TILE=0, AG_FOLLOW, AG_ATTACK, AG_KILL, ANIM_GOAL_MAX,
+enum { AGDATA_TARGET_OBJ, AGDATA_FLAGS_DATA, AGDATA_COUNT, AG_MOVE_TO_TILE=0, AG_FOLLOW, AG_ATTACK, AG_KILL,
+ AG_MOVE_NEAR_OBJ, AG_RUN_NEAR_OBJ, ANIM_GOAL_MAX,
  TIMEEVENT_TYPE_ANIM=0, PRIORITY_HIGHEST=6, OBJ_F_FLAGS=0, OBJ_F_TYPE, OF_DESTROYED=1, ANIM_ID_STR_SIZE=36 };
 typedef struct { int slot_num, unique_id; } AnimID;
-typedef struct { int type; struct { int64_t obj; } params[AGDATA_COUNT]; } AnimGoalData;
+typedef struct { int type; union { int64_t obj; int data; } params[AGDATA_COUNT]; } AnimGoalData;
 typedef struct AnimRunInfo {
  AnimID id; unsigned int flags; int current_goal, current_state, path_attached_to_stack_index;
  int64_t anim_obj; AnimGoalData goals[8], *cur_stack_data; DateTime pause_time, next_ping_time;
@@ -43,10 +44,13 @@ typedef struct { AnimGoalSubNode subnodes[15]; } AnimGoalNode;
 static AnimRunInfo anim_run_info[216];
 static int dword_5E34F4, dword_5A5978, dword_5DE6CC, anim_catch_up;
 static const char* off_5A164C[ANIM_GOAL_MAX];
-static bool stop_after, pause_after, turns;
-static int moves, checks, stop_at, boost, interrupts;
+static bool stop_after, pause_after, turns, route, teleporting, paused_world;
+static int moves, checks, stop_at, boost, interrupts, fight_at, teleport_at, dialog_at;
 static bool sub_4305D0(AnimRunInfo* run) {
  moves++;
+ if(moves==fight_at)boost=1;
+ if(moves==teleport_at)teleporting=true;
+ if(moves==dialog_at)paused_world=true;
  if(stop_at && moves==stop_at){
   if(stop_after)run->flags&=~1u;
   else if(pause_after)run->flags|=0x10000;
@@ -59,8 +63,12 @@ static bool moving(AnimRunInfo* run) { (void)run; return true; }
 /* State 1 stands for the interruption checks that precede every step. */
 static AnimGoalNode node={{ {ready,0x90000000,2,0,0}, {moving,0x90000000,3,0,0},
  {sub_4305D0,0x90000000,0x10000000,-2,-2} }};
-static AnimGoalNode* anim_goal_nodes[ANIM_GOAL_MAX]={&node,&node,&node,&node};
-static int modern_map_travel_boost(int64_t obj,int64_t followed) { return obj==1 || followed==1 ? boost : 1; }
+static AnimGoalNode* anim_goal_nodes[ANIM_GOAL_MAX]={&node,&node,&node,&node,&node,&node};
+static int64_t modern_map_travel_actor(void) { return route ? 1 : 0; }
+static int modern_map_travel_boost(int64_t obj,int64_t followed) { assert(route); return obj==1 || followed==1 ? boost : 1; }
+static int anim_running_boost(int64_t obj,int64_t followed) { assert(!route); return obj==1 || followed==1 ? boost : 1; }
+static bool teleport_is_pending(void) { return teleporting; }
+static bool sub_45B300(void) { return paused_world; }
 static void anim_goal_interrupt_all_goals_of_priority(int p) { (void)p; }
 static void anim_id_to_str(AnimID* id,char* str) { (void)id; *str=0; }
 static bool anim_recover_handles(AnimRunInfo* run,AnimGoalSubNode* sub) { (void)run;(void)sub; return true; }
@@ -102,13 +110,14 @@ static bool timeevent_add_delay_base_at(TimeEvent* event,DateTime* delay,DateTim
 }
 static bool timeevent_add_delay_at(TimeEvent* event,DateTime* delay,DateTime* at) { return timeevent_add_delay_base_at(event,delay,NULL,at); }
 """ + limit + "".join(function(anim, s) for s in (
+    "static int64_t anim_followed(AnimRunInfo* run_info)",
     "static int anim_travel_boost(AnimRunInfo* run_info)",
     "static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due)",
     "bool sub_423C80(AnimRunInfo* run_info, DateTime* a2, int delay)",
     "bool anim_timeevent_process(TimeEvent* timeevent)",
 )) + r"""
 static void begin(int multiplier,int pause,int goal,int64_t obj,int64_t followed) {
- boost=multiplier;moves=checks=interrupts=stop_at=0;stop_after=pause_after=turns=false;
+ boost=multiplier;moves=checks=interrupts=stop_at=0;fight_at=teleport_at=dialog_at=0;stop_after=pause_after=turns=teleporting=paused_world=false;
  AnimRunInfo* run=&anim_run_info[0];
  *run=(AnimRunInfo){.flags=1,.anim_obj=obj};
  run->goals[0].type=goal;run->goals[0].params[AGDATA_TARGET_OBJ].obj=followed;
@@ -124,30 +133,47 @@ static void tick(int ms) {
 static int run_for(int total,int frame) { for(int t=0;t<total;t+=frame)tick(frame); return moves; }
 int main(void) {
  const int frames[]={5,7,16,33,50},pauses[]={30,33,50,58};
- for(int p=0;p<4;p++)for(int f=0;f<5;f++)for(int b=2;b<=4;b*=2) {
+ /* Map routes multiply the pace by up to 4, running by up to 8. */
+ for(int r=0;r<2;r++)for(int p=0;p<4;p++)for(int f=0;f<5;f++)for(int b=2;b<=8;b*=2) {
+  route=r!=0;
   int expected=10000*b/pauses[p];
   begin(b,pauses[p],AG_MOVE_TO_TILE,1,0);int got=run_for(10000,frames[f]);
   /* The full multiple of the nominal pace, at any frame rate. */
   if(!(got>=expected*98/100 && got<=expected*102/100+2)){printf("pause %d frame %d boost %d: %d, expected %d\n",pauses[p],frames[f],b,got,expected);return 1;}
   assert(checks==got); /* Every extra step repeats the usual checks. */
   begin(b,pauses[p],AG_FOLLOW,7,1);assert(run_for(10000,frames[f])==got); /* Followers keep pace. */
+  /* Following turns into a flagged approach once under way. */
+  for(int goal=AG_MOVE_NEAR_OBJ;goal<=AG_RUN_NEAR_OBJ;goal++) {
+   begin(b,pauses[p],goal,7,1);anim_run_info[0].goals[0].params[AGDATA_FLAGS_DATA].data=0x1000;
+   assert(run_for(10000,frames[f])==got);
+  }
   begin(1,pauses[p],AG_MOVE_TO_TILE,1,0);int normal=run_for(10000,frames[f]);
   assert(normal<=10000/pauses[p]+1);
   /* Bystanders, and goals that merely target the traveller, are not boosted. */
   begin(b,pauses[p],AG_MOVE_TO_TILE,7,0);assert(run_for(10000,frames[f])==normal);
   begin(b,pauses[p],AG_MOVE_TO_TILE,7,1);assert(run_for(10000,frames[f])==normal);
   begin(b,pauses[p],AG_FOLLOW,7,5);assert(run_for(10000,frames[f])==normal);
+  begin(b,pauses[p],AG_RUN_NEAR_OBJ,7,1);assert(run_for(10000,frames[f])==normal);
  }
  /* A stall runs a bounded number of steps and leaves no backlog. */
  begin(4,30,AG_MOVE_TO_TILE,1,0);tick(250);assert(moves==ANIM_TRAVEL_MAX_STEPS);
  int before=moves;tick(5);assert(moves<=before+1);
+ /* A fight, a map change or a paused world leaves the rest of the batch to
+  * the normal pace, on that very step. */
+ int* const breaks[]={&fight_at,&teleport_at,&dialog_at};
+ route=false;
+ for(int i=0;i<3;i++) {
+  begin(8,30,AG_MOVE_TO_TILE,1,0);*breaks[i]=3;tick(60);assert(moves==3 && pending);
+  tick(16);assert(moves==3);tick(16);assert(moves==4);
+  begin(8,30,AG_MOVE_TO_TILE,1,0);*breaks[i]=3;run_for(3000,16);assert(moves<=3+3000/30);
+ }
  /* Arrival, removal and suspension end the batch on that very step. */
  begin(4,30,AG_MOVE_TO_TILE,1,0);stop_at=5;tick(250);assert(moves==5 && interrupts==1 && !pending);
  begin(4,30,AG_MOVE_TO_TILE,1,0);stop_at=5;stop_after=true;tick(250);assert(moves==5 && !pending);
  begin(4,30,AG_MOVE_TO_TILE,1,0);stop_at=5;pause_after=true;tick(250);assert(moves==5 && pending);
  for(int i=0;i<20;i++)tick(16);
  assert(moves==5);
- puts("PASS: 2x and 4x step rates at 20 to 200 fps, followers, bystanders, stalls, arrival and interruption");
+ puts("PASS: 2x to 8x step rates at 20 to 200 fps, followers, bystanders, stalls, fights, map changes, arrival and interruption");
 }
 """
 with tempfile.TemporaryDirectory(prefix="arcanum-travel-speed-") as folder:

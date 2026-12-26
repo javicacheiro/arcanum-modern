@@ -228,6 +228,7 @@ static void save_settings(void);
 static void load_settings(void);
 enum { TRAVEL_SPEED_DEFAULT=4 };
 static int travel_speed=TRAVEL_SPEED_DEFAULT;
+static int running_speed=1;
 static bool settings_loaded;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
@@ -2401,6 +2402,8 @@ enum {
     OPTIONS_BACK_WIDTH = 144,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
+    RUNNING_SPEED_LESS_ACTION = 672,
+    RUNNING_SPEED_MORE_ACTION = 673,
 };
 
 static float options_game_frame_height(float height, float top, float canvas_height)
@@ -2441,7 +2444,7 @@ static void draw_menu(void)
     if(type==MM_WINDOW_NEW_CHAR || type==MM_WINDOW_PREGEN_CHAR) {draw_character_menu();return;}
     if(type==MM_WINDOW_LOAD_GAME || type==MM_WINDOW_SAVE_GAME) {draw_load_menu();return;}
     if(type==MM_WINDOW_CHAREDIT) {draw_character_sheet();return;}
-    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : 830) : 660;
+    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : options_tab == 0 ? 884 : 830) : 660;
     float x = (canvas_w-w)/2, y = (canvas_h-h)/2;
     float frame_h = h;
     if (options && options_tab == 0) {
@@ -2490,8 +2493,8 @@ static void draw_menu(void)
     if(options_tab==3)draw_key_options(ox,y,ow);
     else if(options_tab>=0){
         const char* sections[]={tr("Règles de jeu","Game rules"),tr("Image et messages","Visual effects and messages"),tr("Volume","Volume")};
-        option_section(ox,y+(options_tab==0?137:151),ow,sections[options_tab]);
-        float row=y+(options_tab==0?175:193);
+        option_section(ox,y+(options_tab==0?133:151),ow,sections[options_tab]);
+        float row=y+(options_tab==0?171:193);
         for(int i=0;i<8;i++){
             ModernOption option;
             if(!modern_options_state(i,&option))continue;
@@ -2509,6 +2512,14 @@ static void draw_menu(void)
                 fill((SDL_FRect){bx,row+39,bw*option.value/option.maximum,3},GOLD);
             }
             row+=options_tab==0?33:62;
+            if(options_tab==0 && i==6) {
+                bool enabled=!tig_net_is_active();
+                snprintf(value,sizeof(value),"%d×",running_speed);
+                option_choice(ox,row,ow,tr("Vitesse de course","Running speed"),running_speed>1?value:tr("Normale","Normal"),
+                    RUNNING_SPEED_LESS_ACTION,RUNNING_SPEED_MORE_ACTION,
+                    enabled && running_speed>1,enabled && running_speed<8,enabled);
+                row+=33;
+            }
             if(options_tab==0 && i==1) {
                 bool enabled=!tig_net_is_active();
                 for (int camp=0;camp<2;camp++) {
@@ -3106,6 +3117,13 @@ void modern_ui_menu_tick(void)
             }
         }
         break;
+    case RUNNING_SPEED_LESS_ACTION:
+    case RUNNING_SPEED_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            running_speed=SDL_clamp(action==RUNNING_SPEED_MORE_ACTION?running_speed*2:running_speed/2,1,8);
+            save_settings();
+        }
+        break;
     case EDGE_SCROLL_LESS_ACTION:
     case EDGE_SCROLL_MORE_ACTION:
         if (type == MM_WINDOW_OPTIONS && options_tab < 0 && !modern_graphics.deadline) {
@@ -3479,7 +3497,7 @@ static void save_settings(void)
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
-        fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
+        fprintf(f,"MapTravelSpeed=%d\nRunningSpeed=%d\n",travel_speed,running_speed);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3514,7 +3532,7 @@ static void load_settings(void)
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;journal_favorites_default=false;
-    travel_speed=TRAVEL_SPEED_DEFAULT;
+    travel_speed=TRAVEL_SPEED_DEFAULT;running_speed=1;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3534,6 +3552,7 @@ static void load_settings(void)
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
         else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
+        else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -4012,6 +4031,7 @@ bool modern_ui_init(void)
 
 bool modern_ui_enabled(void) {return enabled;}
 int modern_ui_travel_speed(void) {return enabled?travel_speed:0;}
+int modern_ui_running_speed(void) {return enabled?running_speed:1;}
 bool modern_ui_take_pause_request(void) {bool requested=pad_pause_request;pad_pause_request=false;return requested;}
 void modern_ui_gamepad_barrier(void) {modern_pad_barrier(&gamepad);}
 

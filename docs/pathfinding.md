@@ -70,6 +70,14 @@ enters combat, and never applies to Classic or multiplayer. An overloaded
 character still cannot run. `tests/test_travel_speed.py` drives the scheduler at
 several frame rates.
 
+`RunningSpeed` (1, 2, 4 or 8; 1 by default) uses the same extra steps for
+characters the player moves and for their followers. It applies only while they
+run, neither concealed nor in combat, and never during a map route. Followers
+match a running guide, then sprint until they are within six tiles. A fight, a
+pending map change or a paused world ends the batch on the current step.
+Footsteps keep their normal cadence. `tests/test_running_speed.py` checks who
+runs faster, the option and its storage.
+
 `python3 tests/test_map_route.py` covers fewer automatic waypoints, long-leg
 fallback, append preservation, allocation growth, timeout and atomic failure.
 `tests/test_map_travel.py` checks the streaming execution and interruptions.
