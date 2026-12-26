@@ -94,6 +94,8 @@
 #define BUTTON_FONT 5
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
+/* Two consecutive actions, the latest one first. */
+#define RECENT_ACTION 952
 
 /* The combat log during a fight, and the size that showing it restores. */
 enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
@@ -726,7 +728,7 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
         fmaxf(8,fminf(canvas_h-height-8,y)),width,height};
     tip.x=tactical_log_hint_x(tip,center_x,anchor.y);
     hud_panel(tip);
-    button_label(0,label,(SDL_FRect){tip.x+12,tip.y+10,tip.w-24,tip.h-20},true,GOLD);
+    button_label(0,label,(SDL_FRect){tip.x+12,tip.y+6,tip.w-24,tip.h-12},true,GOLD);
 }
 
 static SDL_Color menu_control_color(SDL_FRect rect,bool selected,bool available)
@@ -3208,6 +3210,7 @@ void modern_ui_menu_tick(void)
 #include "modern_floating_health.inc"
 #include "modern_combat.inc"
 #include "modern_portrait_target.inc"
+#include "modern_recent_actions.inc"
 #include "modern_party.inc"
 #include "modern_inventory_members.inc"
 #include "modern_gamepad_ui.inc"
@@ -3465,6 +3468,10 @@ static void render_overlay(SDL_Renderer* target)
     }
     if(key_edit<0 && !*button_overflow_hint && !tutorial_pad_visible)for(int i=button_count-1;i>=0;i--)if(inside(buttons[i].rect,mouse_x,mouse_y)) {
         int action=buttons[i].action,binding=key_for_action(action);char hint[256]="";
+        if(recent_action_hint(action,hint,sizeof(hint))) {
+            if(*hint)hud_control_hint(hint,bottom_bar_rect(0,0,0,0),buttons[i].rect.x,540);
+            break;
+        }
         if(binding>=0 && !combat_control_has_hint(action))snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
         if(*hint)hud_control_hint(hint,buttons[i].rect,mouse_x,450);
         break;
@@ -3628,13 +3635,7 @@ static void activate(int action)
     if(action>=100 && action<108) {
         chapter=action-100;spread=0;search[0]=0;quest_filter=0;dirty=true;search_focus(false);
     } else switch(action) {
-    case 952: {
-        if(!combat_input_ready(combat_input_actor()))break;
-        TigMessage message={0};message.type=TIG_MESSAGE_KEYBOARD;
-        message.data.keyboard.key=SDLK_A;message.data.keyboard.pressed=true;
-        hotkey_ui_process_event(&message);
-        break;
-    }
+    case RECENT_ACTION: case RECENT_ACTION+1: modern_recent_action_activate(action-RECENT_ACTION);break;
     case 200: logbook_ui_close();break;
     case 201: search_focus(true);break;
     case 202: if(text_scale>75) {text_scale-=25;dirty=true;spread=0;save_settings();} break;

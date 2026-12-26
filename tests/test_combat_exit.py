@@ -19,6 +19,7 @@ code=r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#define RECENT_ACTION 952
 #define INTGAME_MODE_MAIN 0
 #define intgame_mode_set(value) (mode=(value))
 #define INTGAME_MODE_DIALOG 1
