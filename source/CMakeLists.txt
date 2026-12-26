@@ -58,6 +58,8 @@ set(SRCS
     "src/game/modern_compat.h"
     "src/game/modern_autosave.c"
     "src/game/modern_autosave.h"
+    "src/game/modern_combat_end.c"
+    "src/game/modern_combat_end.h"
     "src/game/modern_save_directory.c"
     "src/game/modern_save_directory.h"
     "src/ui/modern_media.c"

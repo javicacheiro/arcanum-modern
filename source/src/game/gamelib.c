@@ -6,6 +6,7 @@
 #include "game/modern_progression.h"
 #include "game/modern_uap.h"
 #include "game/modern_autosave.h"
+#include "game/modern_combat_end.h"
 #include "game/modern_save_directory.h"
 #include "game/gamelib.h"
 #include "ui/modern_ui.h"
@@ -431,6 +432,7 @@ void gamelib_reset(void)
 
     modern_companions_reset();
     modern_autosave_reset();
+    modern_combat_end_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();
@@ -1213,6 +1215,7 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
     gamelib_save_log("load_phase", "");
     modern_companions_reset();
     modern_autosave_reset();
+    modern_combat_end_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();
