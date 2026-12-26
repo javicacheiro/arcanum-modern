@@ -94,11 +94,12 @@
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
 
-/* The combat log during a fight, and the size that showing it restores. */
+/* The log during a fight, and the size that showing it restores. */
 enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
 /* Lines added to the smallest log; the screen limits what is shown. */
 enum { LOG_LINES_MAX = 99 };
-static int tactical_log_state = LOG_OPEN, tactical_log_lines;
+enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
+static int tactical_log_state = LOG_OPEN, tactical_log_lines, tactical_log_filter;
 
 typedef struct NativeFont {
     SDL_Texture* texture;
@@ -3494,7 +3495,7 @@ static void save_settings(void)
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
-        fprintf(f,"CombatLog=%d\nCombatLogLines=%d\n",tactical_log_state,tactical_log_lines);
+        fprintf(f,"CombatLog=%d\nCombatLogLines=%d\nLogFilter=%d\n",tactical_log_state,tactical_log_lines,tactical_log_filter);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3529,7 +3530,7 @@ static void load_settings(void)
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;journal_favorites_default=false;
-    tactical_log_state=LOG_OPEN;tactical_log_lines=0;
+    tactical_log_state=LOG_OPEN;tactical_log_lines=0;tactical_log_filter=LOG_ALL;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3554,6 +3555,7 @@ static void load_settings(void)
             if(value==2)tactical_log_lines=LOG_LINES_MAX;
         }
         else if(sscanf(line,"CombatLogLines=%2d %c",&value,&trailing)==1 && value>=0)tactical_log_lines=value;
+        else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);

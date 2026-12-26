@@ -145,10 +145,11 @@ jobs:
       - name: Check the combat log button in its corner
         if: ${{ !cancelled() }}
         run: python3 tests/test_combat_log_button.py
-      - name: Check the combat log panel and its entries
+      - name: Check the log panel and its entries
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_combat_log_panel.py
+          python3 tests/test_conversation_log.py
           python3 tests/test_combat_feedback.py
           python3 tests/test_hud_messages.py
       - name: Check that the tactical move preview quotes the whole route

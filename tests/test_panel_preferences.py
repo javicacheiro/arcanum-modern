@@ -46,7 +46,8 @@ static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
 enum { LOG_LINES_MAX = 99 };
-static int tactical_log_state,tactical_log_lines;
+static int tactical_log_state,tactical_log_lines,tactical_log_filter;
+enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];
 #define tig_mouse_set_button(button,down) ((void)0)
@@ -108,6 +109,7 @@ int main(int argc, char** argv) {
     /* Open at its smallest height unless saved otherwise. */
     assert(tactical_log_state==atoi(getenv("EXPECT_LOG")?getenv("EXPECT_LOG"):"1"));
     assert(tactical_log_lines==atoi(getenv("EXPECT_LINES")?getenv("EXPECT_LINES"):"0"));
+    assert(tactical_log_filter==atoi(getenv("EXPECT_FILTER")?getenv("EXPECT_FILTER"):"0"));
     const char* legacy=getenv("EXPECT_LEGACY");
     static const char* const names[]={"windows-1252","windows-1250","windows-1251"};
     if(legacy)assert(!strcmp(legacy_encoding_known?names[legacy_encoding]:"none",legacy));
@@ -154,7 +156,11 @@ with tempfile.TemporaryDirectory() as work:
         launch(action="save", EXPECT_LOG=log, EXPECT_LINES=lines)
         assert f"CombatLog={log}\nCombatLogLines={lines}\n" in ini.read_text()
         launch(EXPECT_LOG=log, EXPECT_LINES=lines)
-    for invalid in ("CombatLog=3", "CombatLog=-1", "CombatLog=2x", "CombatLog=", "CombatLogLines=-1", "CombatLogLines=100", "CombatLogLines=5x"):
+    for choice in "012":
+        ini.write_text(f"LogFilter={choice}\n")
+        launch(action="save", EXPECT_FILTER=choice)
+        assert f"LogFilter={choice}\n" in ini.read_text()
+    for invalid in ("LogFilter=3", "LogFilter=-1", "LogFilter=1x", "CombatLog=3", "CombatLog=-1", "CombatLog=2x", "CombatLog=", "CombatLogLines=-1", "CombatLogLines=100", "CombatLogLines=5x"):
         ini.write_text(invalid + "\n")
         launch()
     ini.unlink()

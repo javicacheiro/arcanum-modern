@@ -18,7 +18,8 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 ## Features
 
 - Switch between real-time and turn-based combat mid-fight. Control companions
-  directly, preview actions, see HP changes above characters and review the combat log.
+  directly, preview actions and see HP changes above characters.
+- One log for conversations and combat.
 - Native gamepad support for movement, combat and menu navigation, with radial shortcuts and vibration feedback.
 - New **Expert AI** for allies and enemies: plan sequences of moves, attacks and spells.
 - Redesigned HUD, character sheet, inventory, trading, dialogue, journal, maps,
@@ -218,7 +219,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
-| Show or hide the combat log | B |
+| Show or hide the log | B |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
 | Run or walk by default (hold Ctrl for the other) | X |
 | Center on your character | Home |
@@ -258,9 +259,11 @@ switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
 
-The **combat log**, in the bottom right corner, lists attacks and damage during fights.
-Click its title to open it. Use its buttons to make it taller, shorter or close it; the
-game remembers its height and whether it was open. Scroll it with the mouse wheel.
+The **log**, in the bottom right corner, keeps conversations and fights in the order they
+happened. Click its title to open it. Use its buttons to make it taller, shorter or close
+it, and **All**, **Conversations** or **Combat** to choose what it shows; the game remembers
+these choices. Scroll it with the mouse wheel. It is hidden during conversations, is not
+part of your saves, and starts empty with a new or loaded game.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch

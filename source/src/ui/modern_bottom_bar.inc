@@ -111,7 +111,7 @@ static bool draw_bottom_hover(SDL_FRect content)
     if(needed>content.h) {
         content.w=fminf(canvas_w-80,720);
         content.x=(canvas_w-content.w)/2;
-        /* On narrow screens the combat log sits above the bar: move aside. */
+        /* On narrow screens the log sits above the bar: move aside. */
         SDL_FRect log=tactical_log_rect();
         if(log.w>0 && content.x+content.w+20>log.x) {
             content.w=fminf(content.w,log.x-146);content.x=log.x-20-content.w;

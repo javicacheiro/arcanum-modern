@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='arcanum-export-') as directory:
 
 for key in ('Follow the plotted route', 'S', 'W', 'Character sheet', 'Equipment',
             'Show / hide HUD', 'End turn', 'Move up', 'Move down', 'Move left', 'Move right',
-            'Combat log', 'After approach', 'Maintained spells',
+            'Log', 'Conversations', 'After approach', 'Maintained spells',
             'Maximum health', 'Critical failure severity', 'unknown attribute',
             'Could not open the file picker.', 'Could not prepare the portrait.',
             'Save loaded. Level cap reset to uncapped and XP gain to 100%. Change them in Options > Game.'):

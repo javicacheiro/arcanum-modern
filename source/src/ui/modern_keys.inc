@@ -50,11 +50,11 @@ static const char* key_label(int i)
         const char* commands_fr[]={"Sauvegarde rapide","Chargement rapide","Barres compactes (interface classique)",
             "Capture d’écran","Options","Centrer sur le personnage","Viser la tête (maintenir)","Viser les bras (maintenir)",
             "Viser les jambes (maintenir)","Interface moderne / classique","Courir / marcher par défaut",
-            "Forcer l’attaque (maintenir)","Afficher / masquer le journal de combat"};
+            "Forcer l’attaque (maintenir)","Afficher / masquer l’historique"};
         const char* commands_en[]={"Quick save","Quick load","Compact bars (classic interface)",
             "Screenshot","Options","Center on character","Aim at head (hold)","Aim at arms (hold)",
             "Aim at legs (hold)","Modern / classic interface","Run / walk by default",
-            "Force attack (hold)","Show / hide combat log"};
+            "Force attack (hold)","Show / hide log"};
         return tr(commands_fr[i-KB_QUICK_SAVE],commands_en[i-KB_QUICK_SAVE]);
     }
     if(i<8)return game_text(modern_intgame_text(labels[i]));
