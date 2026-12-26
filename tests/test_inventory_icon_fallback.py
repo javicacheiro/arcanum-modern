@@ -101,6 +101,12 @@ static bool inventory_match(int64_t obj) { return obj == ITEM_HANDLE; }
 enum { SALE_UNFILTERED, SALE_SHORT_ON_GOLD };
 static int modern_inventory_sale_status(int64_t obj) { assert(obj == ITEM_HANDLE); return SALE_UNFILTERED; }
 static int item_inventory_location_get(int64_t obj) { assert(obj == ITEM_HANDLE); return 0; }
+enum { ITEM_SORT_SIZE, ITEM_SORT_WEIGHT };
+#define OBJ_HANDLE_NULL 0
+static const SDL_Color SHEET_IVORY = {232, 220, 190, 255};
+static int modern_inventory_sort(void) { return ITEM_SORT_SIZE; }
+static bool item_parent(int64_t obj, int64_t* owner) { *owner = 1; return obj == ITEM_HANDLE; }
+static int item_weight(int64_t obj, int64_t owner) { assert(obj == ITEM_HANDLE && owner == 1); return 0; }
 static void item_inv_icon_size(int64_t obj, int* w, int* h)
 {
     assert(obj == ITEM_HANDLE);

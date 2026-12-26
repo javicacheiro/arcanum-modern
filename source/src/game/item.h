@@ -20,6 +20,15 @@
 #define IS_WEAR_INV_LOC(x) ((x) >= FIRST_WEAR_INV_LOC && (x) <= LAST_WEAR_INV_LOC)
 #define IS_HOTKEY_INV_LOC(x) ((x) >= 2000 && (x) <= 2009)
 
+// Inventory arrangement chosen by the player. Saved by number in settings.ini.
+typedef enum ItemSortOrder {
+    ITEM_SORT_SIZE,
+    ITEM_SORT_WEIGHT,
+    ITEM_SORT_VALUE,
+    ITEM_SORT_TYPE,
+    ITEM_SORT_COUNT,
+} ItemSortOrder;
+
 typedef enum ItemCannot {
     ITEM_CANNOT_OK,
     ITEM_CANNOT_TOO_HEAVY, // The item is too heavy.
@@ -143,6 +152,7 @@ int item_check_remove(int64_t obj);
 void item_remove(int64_t item_obj);
 void sub_466E50(int64_t obj, int64_t loc);
 void item_arrange_inventory(int64_t parent_obj, bool vertical);
+void item_sort_inventory(int64_t parent_obj, ItemSortOrder order, bool vertical);
 void item_error_msg(int64_t obj, int reason);
 void item_perform_identify_service(int64_t item_obj, int64_t npc_obj, int64_t pc_obj, int cost);
 void sub_467520(int64_t obj);
