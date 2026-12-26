@@ -434,6 +434,14 @@ const char* modern_ui_progression_recovered_notice(char* buffer, size_t capacity
 }
 
 /* Used in save file names, so in the game's own text encoding. */
+const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity)
+{
+    to_encoding(floating_text_encoding(),
+        modern_ui_translate("Aucune sauvegarde rapide pour l’instant. F7 en crée une.",
+            "No quick save yet. Press F7 to make one."), buffer, capacity);
+    return buffer;
+}
+
 void modern_ui_save_label(bool quick, char* buffer, size_t capacity)
 {
     const char* text = quick ? modern_ui_translate("Sauvegarde rapide", "Quick save")

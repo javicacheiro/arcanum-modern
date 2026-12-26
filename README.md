@@ -368,7 +368,8 @@ to keep, how often to save while you play, and how many of those periodic saves
 to keep. Each kind rotates separately: by default 5 quick saves, 4 periodic saves
 15 minutes apart and 3 autosaves. Only time spent playing counts, and a periodic
 save waits until combat and dialogue are over. The page also shows how much disk
-space the campaign's saves use. F8 loads the most recent save of any kind.
+space the campaign's saves use. F8 loads your latest quick save (F7),
+never an automatic one; the load menu lists them all.
 
 Notebook files are independent of saves: loading an older save does not restore
 older notes. Keep both when moving an installation.

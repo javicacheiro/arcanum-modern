@@ -2,6 +2,7 @@
 #define ARCANUM_GAME_MODERN_AUTOSAVE_H_
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define MODERN_AUTOSAVE_KEY "modern autosave"
@@ -20,6 +21,7 @@ typedef struct ModernSaveUsage {
 
 bool modern_autosave_is_slot(const char* name);
 bool modern_quick_save(void);
+bool modern_quick_save_latest(char* name, size_t capacity);
 int modern_saves_kept(const char* key);
 int modern_periodic_minutes(void);
 int modern_periodic_minutes_step(int minutes, int direction);

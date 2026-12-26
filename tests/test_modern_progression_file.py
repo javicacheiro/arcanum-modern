@@ -327,6 +327,7 @@ static const char* modern_ui_progression_recovered_notice(char* buffer, size_t c
 
 static void ui_display_msg(UiMessage* message)
 {
+    if (!strcmp(message->str, "No quick save yet")) return;
     assert(message->type == UI_MSG_TYPE_EXCLAMATION);
     if (!strcmp(message->str, "Game Loaded Successfully.")) {
         ++feedback;
@@ -406,10 +407,22 @@ static const char* modern_world_updates_error(void) { return ""; }
 
 static bool mainmenu_ui_active, mainmenu_ui_gsi_loaded, quickinfo_available = true;
 static int loading_feedback, completed_feedback, saveinfo_cleanup;
-static const char* gamelib_last_save_name(void) { return "SlotAuto"; }
+static bool quicksave_exists = true;
+static int missing_feedback;
+static bool modern_quick_save_latest(char* name, size_t capacity)
+{
+    snprintf(name, capacity, "SlotQ001Quick save");
+    return quicksave_exists;
+}
+static const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity)
+{
+    ++missing_feedback;
+    snprintf(buffer, capacity, "No quick save yet");
+    return buffer;
+}
 static bool gamelib_saveinfo_load(const char* path, GameSaveInfo* info)
 {
-    assert(!strcmp(path,"SlotAuto") && info==&mainmenu_ui_gsi);
+    assert(!strcmp(path,"SlotQ001Quick save") && info==&mainmenu_ui_gsi);
     return quickinfo_available;
 }
 static void gamelib_saveinfo_exit(GameSaveInfo* info) { assert(info==&mainmenu_ui_gsi); ++saveinfo_cleanup; }
@@ -559,8 +572,13 @@ static void test_quickload(void)
     dispatch_quickload();
     assert(gamelib_last_load_recovered_progression() && warnings == before + 1);
     assert(loading_feedback == 1 && completed_feedback == 0 && saveinfo_cleanup == 1);
-    mainmenu_ui_active = true;
+    // Automatic saves do not count as quick saves: say so and load nothing.
     quickinfo_available = true;
+    quicksave_exists = false;
+    dispatch_quickload();
+    assert(missing_feedback == 1 && loading_feedback == 1 && completed_feedback == 0 && saveinfo_cleanup == 1);
+    quicksave_exists = true;
+    mainmenu_ui_active = true;
     dispatch_quickload();
     assert(loading_feedback == 1 && completed_feedback == 0 && saveinfo_cleanup == 1);
     mainmenu_ui_active = false;

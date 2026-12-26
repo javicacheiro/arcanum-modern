@@ -301,6 +301,27 @@ bool modern_quick_save(void)
     return !autosave_running && autosave_write(AUTOSAVE_QUICK);
 }
 
+/* Finds the player's newest quick save, never an automatic one. Earlier
+ * versions kept their only quick save in SlotAuto. */
+bool modern_quick_save_latest(char* name, size_t capacity)
+{
+    GameSaveList saves;
+    int newest = -1;
+    bool found = false;
+    gamelib_savelist_create(&saves);
+    for (unsigned int index = 0; index < saves.count; index++) {
+        int generation = autosave_generation(saves.names[index], AUTOSAVE_QUICK);
+        bool better = generation >= 0 ? newest < 0 || autosave_newer(generation, newest)
+                                      : !found && strncmp(saves.names[index], "SlotAuto", 8) == 0;
+        if (!better) continue;
+        newest = generation;
+        snprintf(name, capacity, "%s", saves.names[index]);
+        found = true;
+    }
+    gamelib_savelist_destroy(&saves);
+    return found;
+}
+
 /* An unattended game would otherwise replace every periodic save with copies
  * of the same moment. */
 static bool periodic_player_active(void)

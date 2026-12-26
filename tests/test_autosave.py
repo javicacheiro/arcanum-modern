@@ -153,6 +153,18 @@ int main(void){
   strcpy(newest,"SlotQ00ALabel");assert(modern_autosave_is_slot(newest));assert(modern_autosave_is_slot("SlotP001Label"));
   assert(!modern_autosave_is_slot(NULL));
  }
+ /* F8 loads the player's own quick save, whatever was saved after it. */
+ {
+  char kept[256][TIG_MAX_PATH],latest[260]="";int kept_count=file_count;memcpy(kept,files,sizeof(files));
+  file_count=0;gamelib_save("Slot0012","Manual");modern_autosave_before_map_change();gamelib_save("SlotP000","Checkpoint");
+  assert(!modern_quick_save_latest(latest,sizeof(latest)) && !*latest);
+  gamelib_save("SlotAuto","Auto-Save");assert(modern_quick_save_latest(latest,sizeof(latest)) && !strcmp(latest,"SlotAutoAuto-Save"));
+  assert(modern_quick_save() && modern_quick_save());modern_autosave_before_combat();gamelib_save("SlotP001","Checkpoint");
+  assert(modern_quick_save_latest(latest,sizeof(latest)) && !strncmp(latest,"SlotQ001",8));
+  file_count=0;gamelib_save("SlotQ000","New");gamelib_save("SlotQZZZ","Old");
+  assert(modern_quick_save_latest(latest,sizeof(latest)) && !strcmp(latest,"SlotQ000New"));
+  memcpy(files,kept,sizeof(files));file_count=kept_count;
+ }
  /* Periodic saves count played time only. */
  {
   assert(modern_periodic_minutes_step(0,-1)==0 && modern_periodic_minutes_step(0,1)==5);
