@@ -41,7 +41,7 @@ static uint64_t SDL_GetTicks(void){return now;}
 static void fill(SDL_FRect r,SDL_Color c){(void)c;box=r;}
 static void outline(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
 static void hud_panel(SDL_FRect r){fill(r,MUTED);outline(r,MUTED);}
-''' + line_height + '\n' + wrap + bar + 'static float hud_notice_bottom(void){return bottom_bar_rect(0,0,0,0).y-16;}\n' + message + r'''
+''' + line_height + '\n' + wrap + bar + message + r'''
 
 static void compact(const char* src,char* dst){while(*src){if(*src!=' '&&*src!='\n')*dst++=*src;src++;}*dst=0;}
 static void check(const char* text){

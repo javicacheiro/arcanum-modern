@@ -96,8 +96,10 @@
 #define MAX_BUTTONS 256
 
 /* The combat log during a fight, and the size that showing it restores. */
-enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
-static int tactical_log_state = LOG_COMPACT, tactical_log_size = LOG_COMPACT;
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
+/* Lines added to the smallest log; the screen limits what is shown. */
+enum { LOG_LINES_MAX = 99 };
+static int tactical_log_state = LOG_OPEN, tactical_log_lines;
 
 typedef struct NativeFont {
     SDL_Texture* texture;
@@ -257,7 +259,7 @@ static bool panels_action(int action);
 static bool tactical_active(void);
 static SDL_FRect tactical_log_rect(void);
 static float tactical_log_clear_width(float width);
-static float hud_notice_bottom(void);
+static float tactical_log_hint_x(SDL_FRect tip,float x,float y);
 static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
@@ -722,6 +724,7 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
     float y=anchor.y>canvas_h/2?anchor.y-height-6:anchor.y+anchor.h+6;
     SDL_FRect tip={fmaxf(8,fminf(canvas_w-width-8,center_x-width/2)),
         fmaxf(8,fminf(canvas_h-height-8,y)),width,height};
+    tip.x=tactical_log_hint_x(tip,center_x,anchor.y);
     hud_panel(tip);
     button_label(0,label,(SDL_FRect){tip.x+12,tip.y+10,tip.w-24,tip.h-20},true,GOLD);
 }
@@ -1048,6 +1051,8 @@ static bool control_symbol(SDL_FRect rect,const char* label,bool available,bool 
         {88,507,294,292},{512,599,315,112},{924,524,324,260},{1411,524,303,256}
     };
     if(!control_icons_texture || !label)return false;
+    /* The close cross is the plus sign, turned. */
+    bool cross=!strcmp(label,"×");if(cross)label="+";
     int index=-1;
     for(int i=0;i<8;i++)if(strcmp(label,labels[i])==0){index=i;break;}
     if(index<0)return false;
@@ -1059,7 +1064,7 @@ static bool control_symbol(SDL_FRect rect,const char* label,bool available,bool 
     SDL_Color tint=available && highlighted?UI_RED:(SDL_Color){brightness,brightness,brightness,255};
     SDL_SetTextureColorMod(control_icons_texture,tint.r,tint.g,tint.b);
     SDL_SetTextureAlphaMod(control_icons_texture,available?255:140);
-    SDL_RenderTexture(renderer,control_icons_texture,&src,&dst);
+    SDL_RenderTextureRotated(renderer,control_icons_texture,&src,&dst,cross?45:0,NULL,SDL_FLIP_NONE);
     return true;
 }
 
@@ -1646,7 +1651,7 @@ static void draw_hud_message(void)
     SDL_FRect content={(canvas_w-width)/2+16,0,width-32,0};
     int rows=menu_paragraph(message_text,content,0,GOLD);
     content.h=rows*text_line_height();
-    content.y=hud_notice_bottom()-12-content.h;
+    content.y=bottom_bar_rect(0,0,0,0).y-28-content.h;
     SDL_FRect box={content.x-16,content.y-12,width,content.h+24};
     hud_panel(box);
     menu_paragraph(message_text,content,0,GOLD);
@@ -3460,7 +3465,7 @@ static void render_overlay(SDL_Renderer* target)
     }
     if(key_edit<0 && !*button_overflow_hint && !tutorial_pad_visible)for(int i=button_count-1;i>=0;i--)if(inside(buttons[i].rect,mouse_x,mouse_y)) {
         int action=buttons[i].action,binding=key_for_action(action);char hint[256]="";
-        if(binding>=0)snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
+        if(binding>=0 && !combat_control_has_hint(action))snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
         if(*hint)hud_control_hint(hint,buttons[i].rect,mouse_x,450);
         break;
     }
@@ -3520,7 +3525,7 @@ static void save_settings(void)
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
         fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
         fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
-        fprintf(f,"CombatLog=%d\n",tactical_log_state);
+        fprintf(f,"CombatLog=%d\nCombatLogLines=%d\n",tactical_log_state,tactical_log_lines);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3557,7 +3562,7 @@ static void load_settings(void)
     inventory_compare=true;memos_visible=true;journal_favorites_default=false;
     travel_speed=TRAVEL_SPEED_DEFAULT;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
-    tactical_log_state=tactical_log_size=LOG_COMPACT;
+    tactical_log_state=LOG_OPEN;tactical_log_lines=0;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3578,9 +3583,12 @@ static void load_settings(void)
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
         else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
-        else if(sscanf(line,"CombatLog=%1d %c",&value,&trailing)==1 && value>=LOG_MINIMIZED && value<=LOG_EXPANDED) {
-            tactical_log_state=value;tactical_log_size=value==LOG_EXPANDED?LOG_EXPANDED:LOG_COMPACT;
+        else if(sscanf(line,"CombatLog=%1d %c",&value,&trailing)==1 && value>=0 && value<=2) {
+            /* 2 was the tall log before its height had a setting. */
+            tactical_log_state=value?LOG_OPEN:LOG_MINIMIZED;
+            if(value==2)tactical_log_lines=LOG_LINES_MAX;
         }
+        else if(sscanf(line,"CombatLogLines=%2d %c",&value,&trailing)==1 && value>=0)tactical_log_lines=value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -4021,6 +4029,7 @@ static bool modern_ui_start(void)
         if(top_bar_texture)SDL_SetTextureScaleMode(top_bar_texture,SDL_SCALEMODE_LINEAR);
     }
     bottom_bar_load();
+    combat_icons_load();
     sheet_art_load();
     inventory_rack=panel_texture_load("modern-ui/inventory-rack.png",1254,1254,
         modern_inventory_rack_png,modern_inventory_rack_png_size);
@@ -4516,6 +4525,7 @@ void modern_ui_exit(void)
     SDL_DestroyTexture(top_bar_texture);top_bar_texture=NULL;
     SDL_DestroyTexture(bottom_bar_texture);bottom_bar_texture=NULL;
     for(int i=0;i<2;i++){SDL_DestroyTexture(bottom_bar_liquid[i]);bottom_bar_liquid[i]=NULL;}
+    combat_icons_free();
     SDL_DestroyTexture(confirmation_texture);confirmation_texture=NULL;
     SDL_DestroyTexture(pad_wheel_texture);pad_wheel_texture=NULL;
     pad_silhouette_reset();

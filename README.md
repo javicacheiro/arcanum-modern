@@ -276,19 +276,21 @@ or dismiss it permanently.
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
 allies with consecutive turns and action points left. In a crowd, click an
 enemy’s portrait there to mark them with a red ring, then click it again to attack
-them or use the selected spell, skill or item. **End turn** affects only the
-selected character. Choose **Auto allies** or **Manual allies** beside the combat
-log. In real time, the other companions act on their own. Press **Space** to
-switch modes. Returning to turn-based combat resumes the round with the same
-initiative order and remaining action points. You control the selected companion
-when their turn comes, even with **Auto allies** on. Your save remembers both settings.
+them or use the selected spell, skill or item. **End turn** (the green arrow)
+affects only the selected character. Two buttons in the combat panel are lit when on:
+**manual companions** (off lets the combat AI play them) and **turn-based combat**
+(off is real time, also **Space**). In real time, the other companions act on their
+own. Returning to turn-based combat resumes the round with the same initiative order
+and remaining action points. You control the selected companion when their turn comes,
+even with manual companions off. Your save remembers both settings.
 A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
 entered combat mode yourself, it stays on until you leave it.
 
-The **combat log** lists attacks and damage during fights. Use its buttons to expand,
-shrink or hide it; the game remembers your choice. Scroll it with the mouse wheel.
+The **combat log**, in the bottom right corner, lists attacks and damage during fights.
+Click its title to open it. Use its buttons to make it taller, shorter or close it; the
+game remembers its height and whether it was open. Scroll it with the mouse wheel.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
