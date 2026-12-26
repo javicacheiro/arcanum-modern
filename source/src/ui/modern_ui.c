@@ -437,8 +437,8 @@ const char* modern_ui_progression_recovered_notice(char* buffer, size_t capacity
 const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity)
 {
     to_encoding(floating_text_encoding(),
-        modern_ui_translate("Aucune sauvegarde rapide pour l’instant. F7 en crée une.",
-            "No quick save yet. Press F7 to make one."), buffer, capacity);
+        modern_ui_translate("Aucune sauvegarde rapide pour l’instant. Faites-en une d’abord.",
+            "No quick save yet. Make one first."), buffer, capacity);
     return buffer;
 }
 

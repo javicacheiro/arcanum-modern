@@ -112,10 +112,16 @@ void modern_save_usage(ModernSaveUsage* usage)
         const char* extension = strrchr(files.entries[index].path, '.');
         usage->bytes += files.entries[index].size;
         if (extension == NULL) continue;
-        if (SDL_strcasecmp(extension, ".gsi") == 0) usage->saves++;
-        if (SDL_strcasecmp(extension, ".tfaf") == 0 && files.entries[index].size > usage->largest) {
-            usage->largest = files.entries[index].size;
+        if (SDL_strcasecmp(extension, ".gsi") != 0) continue;
+        /* A save is every file sharing its eight-character slot name. */
+        uint64_t bytes = 0;
+        for (unsigned int other = 0; other < files.count; other++) {
+            if (SDL_strncasecmp(files.entries[other].path, files.entries[index].path, 8) == 0) {
+                bytes += files.entries[other].size;
+            }
         }
+        usage->saves++;
+        if (bytes > usage->largest) usage->largest = bytes;
     }
     tig_file_list_destroy(&files);
 }
@@ -205,8 +211,8 @@ static bool autosave_describe(AutosaveKind kind, const char* name, char* descrip
         SDL_DateTime date;
         modern_ui_save_label(kind == AUTOSAVE_QUICK, label, sizeof(label));
         if (SDL_GetCurrentTime(&now) && SDL_TimeToDateTime(now, &date, true)) {
-            snprintf(description, capacity, "%s %02d%02d%02d-%02d%02d", label,
-                date.year % 100, date.month, date.day, date.hour, date.minute);
+            snprintf(description, capacity, "%s %02d%02d%02d-%02d%02d%02d", label,
+                date.year % 100, date.month, date.day, date.hour, date.minute, date.second);
         } else {
             snprintf(description, capacity, "%s %s", label, name + 5);
         }

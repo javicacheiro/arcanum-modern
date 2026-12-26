@@ -76,10 +76,11 @@ typedef struct {int flags,x,y;} TigMouseState;
 static int mouse_x;
 static int tig_mouse_get_state(TigMouseState* state){state->x=mouse_x;return 0;}
 typedef int64_t SDL_Time;
-typedef struct {int year,month,day,hour,minute;} SDL_DateTime;
+typedef struct {int year,month,day,hour,minute,second;} SDL_DateTime;
 static bool SDL_GetCurrentTime(SDL_Time* time){*time=1;return true;}
-static bool SDL_TimeToDateTime(SDL_Time time,SDL_DateTime* date,bool local){assert(time==1 && local);*date=(SDL_DateTime){2026,12,26,11,58};return true;}
+static bool SDL_TimeToDateTime(SDL_Time time,SDL_DateTime* date,bool local){assert(time==1 && local);*date=(SDL_DateTime){2026,12,26,11,58,7};return true;}
 #define SDL_strcasecmp strcasecmp
+#define SDL_strncasecmp strncasecmp
 static void modern_ui_save_label(bool quick,char* buffer,size_t capacity){snprintf(buffer,capacity,"%s",quick?"Quick save":"Checkpoint");}
 static int map_current_map(void){return map_id;}
 static bool critter_is_dead(int64_t obj){(void)obj;return dead;}
@@ -142,7 +143,7 @@ int main(void){
   combat=true;
   for(int i=0;i<9;i++){assert(modern_quick_save());assert(kind_count('Q')==(i<5?i+1:5));assert_complete();}
   combat=false;
-  assert(find_file("save\\SlotQ008Quick save 261226-1158.gsi")>=0 && find_file("save\\SlotQ003Quick save 261226-1158.gsi")<0);
+  assert(find_file("save\\SlotQ008Quick save 261226-115807.gsi")>=0 && find_file("save\\SlotQ003Quick save 261226-115807.gsi")<0);
   assert(autosaves()==automatic+5 && kind_count('A')==3);
   int before=file_count,messages=save_failure_messages;fail_save=1;assert(!modern_quick_save());fail_save=0;
   assert(file_count==before && save_failure_messages==messages+1);assert_complete();
@@ -191,7 +192,7 @@ int main(void){
  {
   ModernSaveUsage usage;modern_save_usage(&usage);
   GameSaveList saves;gamelib_savelist_create(&saves);
-  assert(usage.saves==saves.count && usage.bytes==10ull*file_count && usage.largest==10);gamelib_savelist_destroy(&saves);
+  assert(usage.saves==saves.count && usage.bytes==10ull*file_count && usage.largest==40);gamelib_savelist_destroy(&saves);
  }
  file_count=0;gamelib_save("SlotAZZY","Tail");gamelib_save("SlotAZZZ","Tail");modern_autosave_before_map_change();modern_autosave_before_map_change();assert(autosaves()==3);assert(find_file("save\\SlotAZZYTail.gsi")<0);assert(find_file("save\\SlotAZZZTail.gsi")>=0);assert_complete();
  puts("PASS: independent quick, periodic and event rotation, played-time clock, disk usage, wrap, manual preservation, save/rename failures, safe-state guards, immediate pre-combat save, deferred combat and load/reset cancellation");
