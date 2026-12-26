@@ -1013,6 +1013,8 @@ static void draw_written(void)
 }
 static SDL_FRect memo_map_rect;
 static ModernMap memo_map_state;
+static int memo_quick_button;
+static float memo_quick_x,memo_quick_y;
 static int memo_hover=-1;
 static SDL_FRect memo_hover_rect;
 static void draw_map_note_hint(const char* label,SDL_FRect anchor)
@@ -1330,6 +1332,7 @@ static void draw_map(void)
     text_in_button(navigation,743,tr(game_text(modern_map_text(512)),"Follow the plotted route"),false,map.mode!=1);
     if(memo_placing)button_label(0,tr("Cliquez sur la carte pour placer la note.","Click the map to place your note."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     else if(*message_text && SDL_GetTicks()-message_time<12000)button_label(0,message_text,(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
+    else if(memo_edit<0 && inside(note_button,mouse_x,mouse_y))button_label(0,tr("Raccourci : clic molette ou Ctrl + clic sur la carte.","Shortcut: middle-click or Ctrl + click the map."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     char position[128],hover[128];int west,south;
     if(modern_map_position_coords(&west,&south))snprintf(position,sizeof(position),tr("Position : %d O, %d S","Position: %d W, %d S"),west,south);
     else snprintf(position,sizeof(position),"%s",tr("Position : —","Position: —"));
@@ -1750,7 +1753,7 @@ static void panels_tick(void)
     if(p!=panel_previous) {
         panel_lens=(SDL_FRect){0};panel_lens_pressed=false;
         button_count=0;panel_region_count=0;pressed_action=-1;click_captured=false;
-        if(memo_edit>=0)memo_close();memo_placing=false;memo_menu_open=false;
+        if(memo_edit>=0)memo_close();memo_placing=false;memo_menu_open=false;memo_quick_button=0;
         if(inventory_searching)inventory_search_focus(false);
         inventory_quick_release=false;inventory_sort_pressed=false;
         if(p==9)written_scroll=0;
@@ -1855,12 +1858,46 @@ static bool inventory_sort_event(SDL_Event* event)
     return true;
 }
 
+static void memo_place(float x,float y)
+{
+    memo_draft=(MapMemo){.mode=memo_map_state.mode,.map=memo_map_state.map,.townmap=memo_map_state.townmap,
+        .x=memo_map_state.offset_x+(x-memo_map_rect.x)*memo_map_state.width/memo_map_rect.w,
+        .y=memo_map_state.offset_y+(y-memo_map_rect.y)*memo_map_state.height/memo_map_rect.h};
+    memo_placing=false;memo_focus(64);
+}
+
+/* Middle-click or Ctrl + click writes a note on the spot. Left and right
+ * clicks keep plotting and deleting route points. */
+static bool memo_quick_event(SDL_Event* event)
+{
+    if(event->type==SDL_EVENT_MOUSE_BUTTON_UP && memo_quick_button && event->button.button==memo_quick_button) {
+        float dx=mouse_x-memo_quick_x,dy=mouse_y-memo_quick_y;
+        memo_quick_button=0;
+        if(dx*dx+dy*dy<36 && !memo_map_state.moving) {
+            if(map_memo_count<64)memo_place(memo_quick_x,memo_quick_y);
+            else {
+                SDL_strlcpy(message_text,tr("Limite de 64 notes atteinte. Supprimez-en une d’abord.","You already have 64 notes. Delete one first."),sizeof(message_text));
+                message_time=SDL_GetTicks();
+            }
+        }
+        return true;
+    }
+    if(event->type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return false;
+    if(memo_quick_button)return true;
+    if((event->button.button!=SDL_BUTTON_MIDDLE
+            && (event->button.button!=SDL_BUTTON_LEFT || !(SDL_GetModState()&SDL_KMOD_CTRL)))
+        || memo_edit>=0 || map_pressed || memo_map_state.moving
+        || !inside(memo_map_rect,mouse_x,mouse_y) || hit(mouse_x,mouse_y)>=0)return false;
+    memo_quick_button=event->button.button;memo_quick_x=mouse_x;memo_quick_y=mouse_y;
+    return true;
+}
+
 static bool panels_event(SDL_Event* event)
 {
     int p=native_panel();if(!p)return false;
     if(event->type==SDL_EVENT_WINDOW_FOCUS_LOST) {
         panel_lens_pressed=false;
-        binding_event(event);inventory_quick_release=false;memo_menu_open=false;
+        binding_event(event);inventory_quick_release=false;memo_menu_open=false;memo_quick_button=0;
         map_pressed=map_dragged=false;map_pan_x=map_pan_y=0;SDL_CaptureMouse(false);return false;
     }
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);if(ww<=0 || wh<=0)return false;
@@ -1869,6 +1906,7 @@ static bool panels_event(SDL_Event* event)
     if(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP){mouse_x=event->button.x*canvas_w/ww;mouse_y=event->button.y*canvas_h/wh;}
     if(p==3 && memo_menu_event(event))return true;
     if(p==3 && memo_event(event))return true;
+    if(p==3 && memo_quick_event(event))return true;
     if(p==3 && memo_edit<0 && (event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP)) {
         int action=hit(mouse_x,mouse_y);
         if(action>=2200 && action<2264){
@@ -1878,10 +1916,7 @@ static bool panels_event(SDL_Event* event)
         }
         if(memo_placing && inside(memo_map_rect,mouse_x,mouse_y)){
             if(event->type==SDL_EVENT_MOUSE_BUTTON_UP && event->button.button==SDL_BUTTON_LEFT){
-                memo_draft=(MapMemo){.mode=memo_map_state.mode,.map=memo_map_state.map,.townmap=memo_map_state.townmap,
-                    .x=memo_map_state.offset_x+(mouse_x-memo_map_rect.x)*memo_map_state.width/memo_map_rect.w,
-                    .y=memo_map_state.offset_y+(mouse_y-memo_map_rect.y)*memo_map_state.height/memo_map_rect.h};
-                memo_placing=false;memo_focus(64);
+                memo_place(mouse_x,mouse_y);
             }return true;
         }
     }
