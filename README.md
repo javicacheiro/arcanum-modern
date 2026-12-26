@@ -211,14 +211,15 @@ in the game folder.
 
 ## Controls
 
-Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bindings**.
+Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bindings**,
+which lists every shortcut. Keys shown in blue are fixed.
 
 | Action | Default |
 | --- | --- |
 | Inventory / journal / character sheet | I / L / C |
 | Map | G |
 | Spells / skills / schematics | M / K / T |
-| Rest | H |
+| Rest / fate points | H / F |
 | Stealth / pickpocket | Shift + H / P |
 | Ready / unready weapons | R |
 | Last active shortcut | Shift + A |
@@ -226,6 +227,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
+| Show or hide the combat log | B |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
 | Run or walk by default (hold Ctrl for the other) | X |
 | Center on your character | Home |
@@ -236,12 +238,15 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Compact bars in the classic interface | F10 |
 | Zoom the world or a map | Mouse wheel |
 | Write a note on a map | Middle-click or Ctrl + click |
+| Party: walk to the pointer / attack the target under it / stay close / spread out / back off | F1 / F2 / F3 / F4 / F5 |
+| Follow the character under the pointer | F6 |
 | Use a quick slot | 1–0 |
-| Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
+| Assign a quick slot | Hover over an item, spell or skill and press its key, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
 | Next / previous character in the inventory | Tab / Shift + Tab, or click the portrait |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it in combat | Left-click / Alt + left-click |
+| Attack a companion in combat | Alt + left-click |
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
@@ -281,6 +286,9 @@ A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
 entered combat mode yourself, it stays on until you leave it.
+
+The **combat log** lists attacks and damage during fights. Use its buttons to expand,
+shrink or hide it; the game remembers your choice. Scroll it with the mouse wheel.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
@@ -378,7 +386,7 @@ are stored with your next save. Older saves start uncapped at 100% XP gain.
 | `modern-ui/settings.ini` | Interface and gameplay preferences |
 | `modern-ui/graphics.ini` | Display mode and resolution |
 | `modern-ui/media.ini` | Replacement media preference |
-| `modern-ui/keys.ini` | Key bindings, including inventory sorting, quick save and quick load |
+| `modern-ui/keys.ini` | Key bindings |
 | `modern-ui/gamepad.ini` | Controller settings |
 | `modern-ui/notebook-*.txt` | Favorites, tracked quests and map notes per character |
 | `arcanum.cfg` | Engine and game settings |

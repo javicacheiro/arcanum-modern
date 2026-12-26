@@ -53,6 +53,8 @@ static int modern_inventory_sort(void){return inventory_sort_order;}
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
+static int tactical_log_state,tactical_log_size;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];
 #define tig_mouse_set_button(button,down) ((void)0)
@@ -124,6 +126,9 @@ int main(int argc, char** argv) {
     } else {
         assert(!strcmp(action,"check"));
     }
+    /* The size shown again after minimizing: compact unless expanded was saved. */
+    int log=atoi(getenv("EXPECT_LOG")?getenv("EXPECT_LOG"):"1");
+    assert(tactical_log_state==log && tactical_log_size==(log==LOG_EXPANDED?LOG_EXPANDED:LOG_COMPACT));
     const char* legacy=getenv("EXPECT_LEGACY");
     static const char* const names[]={"windows-1252","windows-1250","windows-1251"};
     if(legacy)assert(!strcmp(legacy_encoding_known?names[legacy_encoding]:"none",legacy));
@@ -178,6 +183,15 @@ with tempfile.TemporaryDirectory() as work:
         ini.write_text(f"InventorySort={stored}\n")
         launch(action="save")
         assert f"InventorySort={kept}\n" in ini.read_text()
+    for log in "012":
+        ini.write_text(f"CombatLog={log}\n")
+        launch(action="save", EXPECT_LOG=log)
+        assert f"CombatLog={log}\n" in ini.read_text()
+        launch(EXPECT_LOG=log)
+    for invalid in ("3", "-1", "2x", ""):
+        ini.write_text(f"CombatLog={invalid}\n")
+        launch()
+    ini.unlink()
 
     # The code page of older saves survives every rewrite of the file. The
     # variable wins for one launch and is never stored.

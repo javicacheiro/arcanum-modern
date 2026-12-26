@@ -95,6 +95,10 @@
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
 
+/* The combat log during a fight, and the size that showing it restores. */
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
+static int tactical_log_state = LOG_COMPACT, tactical_log_size = LOG_COMPACT;
+
 typedef struct NativeFont {
     SDL_Texture* texture;
     stbtt_packedchar glyphs[GLYPH_COUNT];
@@ -203,6 +207,7 @@ static void follow_walk_stop(void);
 static void pad_ui_tick(void);
 static void pad_draw(void);
 static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key);
+static void key_slot_name(int slot,const char* shift,char* name,size_t capacity);
 static void draw_pad_options(float x,float y,float w);
 static bool pad_options_action(int action);
 static bool pad_world_ready(void);
@@ -250,6 +255,10 @@ static int native_panel(void);
 static bool panels_event(SDL_Event* event);
 static bool panels_action(int action);
 static bool tactical_active(void);
+static SDL_FRect tactical_log_rect(void);
+static float tactical_log_clear_width(float width);
+static float hud_notice_bottom(void);
+static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
 static int hit(float x,float y);
@@ -1633,11 +1642,11 @@ static bool hud_message_expanded(void)
 
 static void draw_hud_message(void)
 {
-    float width=fminf(940,canvas_w-80);
+    float width=tactical_log_clear_width(fminf(940,canvas_w-80));
     SDL_FRect content={(canvas_w-width)/2+16,0,width-32,0};
     int rows=menu_paragraph(message_text,content,0,GOLD);
     content.h=rows*text_line_height();
-    content.y=bottom_bar_rect(0,0,0,0).y-28-content.h;
+    content.y=hud_notice_bottom()-12-content.h;
     SDL_FRect box={content.x-16,content.y-12,width,content.h+24};
     hud_panel(box);
     menu_paragraph(message_text,content,0,GOLD);
@@ -2165,6 +2174,14 @@ static void option_button(SDL_FRect r,int action,const char* label,bool selected
     button(r,action,"",-1,selected,available);
     button_label(MENU_BUTTON_FONT,label,(SDL_FRect){r.x+8,r.y+3,r.w-16,r.h-6},true,
         menu_control_color(r,selected,available));
+}
+
+/* Same plaque as a button, without its behaviour. */
+static void option_fixed(SDL_FRect r,const char* label)
+{
+    if(ornate_menu_style())menu_button_surface(r,true,false,false);
+    else {fill(r,(SDL_Color){35,25,18,245});outline(r,(SDL_Color){112,83,45,255});}
+    button_label(MENU_BUTTON_FONT,label,(SDL_FRect){r.x+8,r.y+3,r.w-16,r.h-6},true,(SDL_Color){128,190,235,255});
 }
 
 static float option_label_width(float w)
@@ -3348,7 +3365,9 @@ static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key)
     else if(hk->type==HOTKEY_SKILL && hk->data>=0 && hk->data<4)
         SDL_strlcpy(name,sub_57A700(hk->data),sizeof(name));
     if(!*name)return;
-    if(show_key)snprintf(hint,capacity,"[%s%d] %s",slot>=10?tr("Maj + ","Shift + "):"",(slot+1)%10,game_text(name));
+    char key[128]="";
+    if(show_key)key_slot_name(slot,tr("Maj + ","Shift + "),key,sizeof(key));
+    if(*key)snprintf(hint,capacity,"[%s] %s",key,game_text(name));
     else SDL_strlcpy(hint,game_text(name),capacity);
     if(hk->type==HOTKEY_ITEM_SPELL && hk->data>=0 && hk->data<SPELL_COUNT) {
         SDL_strlcat(hint," · ",capacity);
@@ -3501,6 +3520,7 @@ static void save_settings(void)
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
         fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
         fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
+        fprintf(f,"CombatLog=%d\n",tactical_log_state);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3537,6 +3557,7 @@ static void load_settings(void)
     inventory_compare=true;memos_visible=true;journal_favorites_default=false;
     travel_speed=TRAVEL_SPEED_DEFAULT;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
+    tactical_log_state=tactical_log_size=LOG_COMPACT;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3557,6 +3578,9 @@ static void load_settings(void)
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
         else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
+        else if(sscanf(line,"CombatLog=%1d %c",&value,&trailing)==1 && value>=LOG_MINIMIZED && value<=LOG_EXPANDED) {
+            tactical_log_state=value;tactical_log_size=value==LOG_EXPANDED?LOG_EXPANDED:LOG_COMPACT;
+        }
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -3686,15 +3710,21 @@ static bool handle_binding_event(SDL_Event* event)
 {
     if((event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) || SDL_TextInputActive(window))return false;
     int key=event->key.scancode,mods=event->key.mod;
-    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
-    if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && !native_panel()
-        && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
+    if(key_answers_dialog(key))return false;
+    int slot=key_slot(key,mods);
+    if(slot>=0 && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
             tactical_pressed_actor=combat_input_actor();
-            pending_action=300+key-SDL_SCANCODE_1+((mods&SDL_KMOD_SHIFT)?10:0);
+            pending_action=300+slot;
         }
         return true;
     }
+    if(key_command_find(key,mods)==KB_FATE) { /* The same command as its button. */
+        if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG)
+            pending_action=4;
+        return true;
+    }
+    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
     for(int i=KB_UP;i<=KB_RIGHT;i++)if(key_is(i,key,mods)) {
         if(!modern_camera_enabled())return false;
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && modern_follow_camera_active())
@@ -3755,7 +3785,7 @@ static bool handle_ui_event(SDL_Event* event)
     }
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
-    if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
+    if(!menu && tactical_log_event(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);
@@ -3944,6 +3974,7 @@ static SDL_Texture* make_material(bool paper)
 static bool modern_ui_start(void)
 {
     modern_health_reset();
+    key_reset_defaults(key_binding); /* Held keys also work without the modern interface. */
     if(SDL_getenv("ARCANUM_LEGACY_UI")) return false;
     if(tig_video_renderer_get(&renderer)!=TIG_OK || tig_video_window_get(&window)!=TIG_OK) return false;
     book_font_data=SDL_LoadFile("modern-ui/Book.ttf",&book_font_size);

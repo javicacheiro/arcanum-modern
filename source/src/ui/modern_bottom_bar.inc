@@ -111,8 +111,13 @@ static bool draw_bottom_hover(SDL_FRect content)
     if(needed>content.h) {
         content.w=fminf(canvas_w-80,720);
         content.x=(canvas_w-content.w)/2;
+        /* On narrow screens the combat log sits above the bar: move aside. */
+        SDL_FRect log=tactical_log_rect();
+        if(log.w>0 && content.x+content.w+20>log.x) {
+            content.w=fminf(content.w,log.x-146);content.x=log.x-20-content.w;
+        }
         content.h=fmaxf(60,needed);
-        content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
+        content.y=hud_notice_bottom()-content.h-10;
         hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
     }
     bool picture=detail->portrait>=0 || detail->icon>=0;
@@ -189,7 +194,8 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         Hotkey* hk=!combat || combat_player_controls(pc)?modern_hotkey_get(hotbar_offset()+i):NULL;
         draw_quickslot_item(hk,face);
         top_bar_control(r,300+hotbar_offset()+i,available);
-        char key[8];snprintf(key,sizeof(key),"%s%d",hotbar_offset()?"+":"",(i+1)%10);
+        char key[1024];key_slot_name(hotbar_offset()+i,"+",key,sizeof(key));
+        button_text_fit(BUTTON_FONT,key,face.w-6);
         float yy=face.y+face.h-2-number_ink.y-number_ink.h;
         /* A dark outline keeps the key readable over bright item/spell art. */
         text_draw(BUTTON_FONT,key,face.x+4,yy+1,(SDL_Color){0,0,0,255});

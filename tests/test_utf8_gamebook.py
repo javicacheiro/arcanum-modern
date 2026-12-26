@@ -193,6 +193,8 @@ code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 
 code += r'''
 typedef struct {int cap,rate;} ProgressionRules;
+enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_COMPACT, LOG_EXPANDED };
+static int tactical_log_state,tactical_log_size;
 static int text_scale,button_scale;
 enum { TRAVEL_SPEED_DEFAULT=4 };
 static int travel_speed;

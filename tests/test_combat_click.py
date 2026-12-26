@@ -107,6 +107,7 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define combat_check_move_to(a,b) ((void)0)
 #define combat_check_cast_spell(a) ((void)0)
 #define combat_check_use_skill(a) ((void)0)
+#define modern_alt_key(companion) ((companion) ? false : (modifiers & SDL_KMOD_ALT) != 0)
 #define inven_ui_drag_item_obj_get() (dragging ? 4 : 0)
 #define hotkey_ui_is_dragging() false
 #define hotkey_ui_cancel_drag() ((void)0)
