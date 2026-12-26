@@ -3157,11 +3157,14 @@ void sub_54EA80(TargetDescriptor* td)
         v1.field_0 = pc_obj;
         v1.field_8 = pc_obj;
         v1.td = td;
+        target_last_rejection_clear();
 
         switch (intgame_mode_get()) {
         case INTGAME_MODE_SPELL:
             if (sub_4F2680(&v1)) {
                 spell_ui_apply(td);
+            } else if (target_last_rejection_get() == 0x100000) {
+                spell_ui_error_target_not_damaged();
             }
             break;
         case INTGAME_MODE_SKILL:
@@ -3172,6 +3175,8 @@ void sub_54EA80(TargetDescriptor* td)
         case INTGAME_MODE_ITEM:
             if (sub_4F2680(&v1)) {
                 item_ui_apply(td);
+            } else if (target_last_rejection_get() == 0x100000) {
+                spell_ui_error_target_not_damaged();
             }
             break;
         default:
@@ -5340,6 +5345,20 @@ bool sub_552050(int x, int y, TargetDescriptor* td)
 {
     sub_551F80();
     return target_pick_at_screen_xy(x, y, td, intgame_fullscreen);
+}
+
+/* The character a click here would reach, by the rules of that click: during a
+ * fight neither the party nor the dead stop it on its way to the ground. */
+int64_t modern_click_character(int x, int y)
+{
+    TargetDescriptor td;
+
+    if (map_is_clearing_objects() || !sub_5518C0(x, y)) return OBJ_HANDLE_NULL;
+    sub_551F80();
+    if (!target_pick_at_screen_xy_ex(x, y, &td, qword_5C7280, intgame_fullscreen)
+        || td.is_loc
+        || !obj_type_is_critter(obj_field_int32_get(td.obj, OBJ_F_TYPE))) return OBJ_HANDLE_NULL;
+    return td.obj;
 }
 
 // 0x552070

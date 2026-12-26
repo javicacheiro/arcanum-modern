@@ -189,10 +189,18 @@ static float tactical_log_hint_x(SDL_FRect tip,float x,float y)
     return fmaxf(8,r.x-4-tip.w);
 }
 
+/* Asked for the pointer only. When the log shrinks or closes under it, the next
+ * click was meant for the log: keep that spot until the pointer moves away. */
 static bool tactical_log_region(float x,float y)
 {
+    enum { SLACK=8 };
+    static SDL_FRect used; /* The log where the pointer last was on it. */
+    static float used_x,used_y;
     SDL_FRect r=tactical_log_rect();
-    return r.w>0 && inside(r,x,y);
+    if(r.w>0 && inside(r,x,y)){used=r;used_x=x;used_y=y;return true;}
+    if(r.w>0 && inside(used,x,y) && fabsf(x-used_x)<=SLACK && fabsf(y-used_y)<=SLACK)return true;
+    used=(SDL_FRect){0};
+    return false;
 }
 
 static void tactical_log_toggle(void)
@@ -421,7 +429,7 @@ static bool tactical_region(float x,float y)
 static bool tactical_preview_over_hud(void)
 {
     /* A stick click locks the target independently of the last cursor position. */
-    return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected();
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected();
 }
 static void tactical_tick(void)
 {
@@ -570,13 +578,19 @@ static void tactical_button(SDL_FRect r,int action,const char* label,bool select
 
 #include "modern_combat_controls.inc"
 
+static SDL_FRect tactical_order_rect(int column)
+{
+    return (SDL_FRect){(canvas_w-930)/2+118+column*78,16,74,53};
+}
+
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
 {
-    /* Inspection occupies only the upper part: turn controls never disappear. */
+    /* Inspection occupies only the upper part: turn controls never disappear.
+     * Above the bar, it leaves the active character here too. */
     float step=text_line_height();
     SDL_FRect info=content;info.h-=COMBAT_CONTROLS_HEIGHT;
     step=fminf(step,(info.h-10)/2);
-    if(!draw_bottom_hover(info)) {
+    if(!draw_bottom_hover(info) || hover_panel_above) {
         tactical_portrait(actor,(SDL_FRect){info.x,info.y+2,42,55});
         float x=info.x+52,width=info.w-52;
         char name[1024];object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));
@@ -600,6 +614,18 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
     draw_end_turn_button(content,ready);
 }
 
+/* Drawn after the maintained spells, which start just below this bar. */
+static void draw_tactical_order_hint(void)
+{
+    for(int j=0;j<10;j++){
+        SDL_FRect rect=tactical_order_rect(j);
+        int64_t obj=tactical_order_actor(tactical_page*10+j);
+        if(!obj || !inside(rect,mouse_x,mouse_y))continue;
+        char name[1024];object_examine_display(obj,player_get_local_pc_obj(),name,sizeof(name));
+        hud_control_hint(game_text(name),rect,rect.x+rect.w/2,540);
+    }
+}
+
 static void draw_tactical_hud(void)
 {
     float tx=(canvas_w-930)/2;hud_frame((SDL_FRect){tx,10,930,66},false);
@@ -612,8 +638,7 @@ static void draw_tactical_hud(void)
     for(int j=0;j<10;j++){
         int i=tactical_page*10+j;if(i>=tactical_count)break;
         int64_t obj=tactical_order_actor(i);if(!obj)continue;
-        float x=tx+118+j*78;
-        SDL_FRect rect={x,16,74,53};bool selected=obj==tactical_actor;
+        SDL_FRect rect=tactical_order_rect(j);float x=rect.x;bool selected=obj==tactical_actor;
         button(rect,1200+i,"",-1,selected,true);
         if(obj==portrait_target){
             outline(rect,(SDL_Color){228,32,24,255});
@@ -625,9 +650,6 @@ static void draw_tactical_hud(void)
         text_compact(game_text(name),x+38,20,32,false,menu_control_color(rect,selected,true));
         int hp=object_hp_max(obj);float fraction=hp>0?(float)object_hp_current(obj)/hp:0;
         fill((SDL_FRect){x+38,49,30*fmaxf(0,fminf(1,fraction)),4},(player_is_local_pc_obj(obj) || player_is_local_pc_obj(critter_pc_leader_get(obj)))?(SDL_Color){107,176,116,255}:(SDL_Color){190,74,57,255});
-        if(inside(rect,mouse_x,mouse_y)){
-            hud_control_hint(game_text(name),rect,rect.x+rect.w/2,540);
-        }
     }
     int64_t actor=tactical_actor;if(!actor || !obj_handle_is_valid(actor))return;
     draw_bottom_bar(actor,combat_input_ready(actor),true,tactical_vitals);

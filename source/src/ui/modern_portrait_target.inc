@@ -39,7 +39,7 @@ static bool portrait_target_selected(void)
  * character that a click there would act on does. */
 int64_t modern_portrait_target(void)
 {
-    return portrait_target_selected() && (!portrait_target_elsewhere || tactical_region(mouse_x,mouse_y))
+    return portrait_target_selected() && (!portrait_target_elsewhere || hud_region(mouse_x,mouse_y))
         ?portrait_target:OBJ_HANDLE_NULL;
 }
 
@@ -47,7 +47,7 @@ static bool portrait_target_preview(ModernCombatPreview* preview)
 {
     if(!portrait_target_selected())return modern_combat_preview(preview);
     portrait_target_elsewhere=false;
-    if(!tactical_region(mouse_x,mouse_y)) {
+    if(!hud_region(mouse_x,mouse_y)) {
         bool quoted=modern_combat_preview(preview);
         int mode=intgame_mode_get();
         if(quoted && !preview->target)return true; /* A click on the ground still moves. */
