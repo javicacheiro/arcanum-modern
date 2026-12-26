@@ -103,7 +103,8 @@ diaries. Report task-specific changes and test results in the conversation.
   post-release documentation updates belong in a separate commit.
 - Before publishing, verify all five runtime packages, the three optional
   `ArcanumModern-dependency-sources-*.zip` assets, and `SHA256SUMS.txt`,
-  matching tag/manifest revisions, and checksums of the final files. Confirm the
+  matching tag/manifest revisions, and checksums of the final files. Verify the
+  attestation of a downloaded file with `gh attestation verify`. Confirm the
   public release and latest-release endpoint afterwards. Report exactly which
   tests ran and where; do not promise that passing tests proves absence of bugs.
 - Keep dependency sources and build scripts out of runtime ZIPs and installers.
