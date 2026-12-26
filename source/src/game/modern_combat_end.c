@@ -59,9 +59,10 @@ void modern_combat_end_engaged(int64_t source, int64_t target)
         && combat_end_party(source) != combat_end_party(target)) end_fought = true;
 }
 
-static bool combat_end_standing(int64_t obj)
+/* Someone knocked out can get up and fight again, so only death counts. */
+static bool combat_end_alive(int64_t obj)
 {
-    return combat_end_critter(obj) && !critter_is_dead(obj) && !critter_is_unconscious(obj);
+    return combat_end_critter(obj) && !critter_is_dead(obj);
 }
 
 static bool combat_end_busy(int64_t obj)
@@ -71,12 +72,12 @@ static bool combat_end_busy(int64_t obj)
         && !(anim_is_current_goal_type(obj, AG_ANIM_FIDGET, &fidget) && anim_id_is_equal(&current, &fidget));
 }
 
-/* Whether an opponent still stands. In turns, those in the initiative bar
+/* Whether an opponent is still in the fight. In turns, those in the initiative bar
  * count even while helpless or running away. In real time they must be
  * fighting, helpless or able to see the party. */
 static bool combat_end_threat(int64_t pc, int64_t obj, bool turns)
 {
-    if (!combat_end_standing(obj) || combat_end_party(obj)
+    if (!combat_end_alive(obj) || combat_end_party(obj)
         || obj_field_int32_get(obj, OBJ_F_TYPE) != OBJ_TYPE_NPC || ai_surrendered(obj, NULL)) return false;
     if (ai_is_fighting(obj)) {
         int64_t focus = obj_field_handle_get(obj, OBJ_F_NPC_COMBAT_FOCUS);
@@ -90,7 +91,7 @@ static bool combat_end_member_fighting(int64_t obj)
     if (!critter_is_active(obj)) return false;
     if (anim_is_current_goal_type(obj, AG_ATTEMPT_ATTACK, NULL)) return true;
     return obj_field_int32_get(obj, OBJ_F_TYPE) == OBJ_TYPE_NPC && ai_is_fighting(obj)
-        && combat_end_standing(obj_field_handle_get(obj, OBJ_F_NPC_COMBAT_FOCUS));
+        && combat_end_alive(obj_field_handle_get(obj, OBJ_F_NPC_COMBAT_FOCUS));
 }
 
 static bool combat_end_opponents(int64_t pc, bool turns, bool unnoticed)
@@ -114,7 +115,7 @@ static bool combat_end_opponents(int64_t pc, bool turns, bool unnoticed)
             found = combat_end_threat(pc, obj, turns);
         } else {
             /* Someone about to attack on sight would only start it again. */
-            found = combat_end_standing(obj) && !combat_end_party(obj)
+            found = combat_end_alive(obj) && !combat_end_party(obj)
                 && obj_field_int32_get(obj, OBJ_F_TYPE) == OBJ_TYPE_NPC && !ai_surrendered(obj, NULL)
                 && ai_can_see(obj, pc) == 0 && ai_check_kos(obj, pc) != AI_KOS_NO;
         }

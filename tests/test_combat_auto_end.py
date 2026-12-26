@@ -47,7 +47,6 @@ static bool obj_type_is_critter(int type) { return type != OBJ_TYPE_CONTAINER; }
 static int obj_field_int32_get(int64_t o, int f) { assert(o && f == OBJ_F_TYPE); return o == HERO ? OBJ_TYPE_PC : o == DOOR ? OBJ_TYPE_CONTAINER : OBJ_TYPE_NPC; }
 static int64_t obj_field_handle_get(int64_t o, int f) { assert(f == OBJ_F_NPC_COMBAT_FOCUS); return a[o].focus; }
 static bool critter_is_dead(int64_t o) { return a[o].dead; }
-static bool critter_is_unconscious(int64_t o) { return a[o].out; }
 static bool critter_is_active(int64_t o) { return !a[o].dead && !a[o].out && !a[o].helpless; }
 static bool ai_surrendered(int64_t o, int64_t* s) { assert(!s); return a[o].surrendered; }
 static bool ai_is_fighting(int64_t o) { return a[o].focus != 0; }
@@ -88,10 +87,20 @@ static void stays(void) { run(10000); assert(!exits && armed); }
 int main(void)
 {
     for (int tb = 0; tb < 2; tb++) {
-        /* The last opponent falls, gives up, is knocked out or gets away. */
+        /* The last opponent dies, gives up or gets away. */
         start(tb); stays(); a[WOLF].dead = true; ends();
         start(tb); run(500); a[WOLF].surrendered = true; ends();
-        start(tb); run(500); a[WOLF].out = true; ends();
+        /* Knocked out is not beaten: the fight goes on until that opponent dies, awake or not. */
+        start(tb); run(500); a[WOLF].out = true; stays(); a[WOLF].dead = true; ends();
+        start(tb); run(500); a[WOLF].out = true; stays(); a[WOLF].out = false; stays(); a[WOLF].dead = true; ends();
+        start(tb); run(500); a[WOLF].out = true; a[WOLF].focus = 0; a[WOLF].sees = false; stays(); a[WOLF].dead = true; ends();
+        /* One dead and one knocked out; a companion finishing off a victim who holds no grudge. */
+        start(tb); a[BANDIT] = (Actor){ .listed = true, .out = true, .shit = true }; a[WOLF].dead = true; stays();
+        a[BANDIT].dead = true; ends();
+        start(tb); run(500); a[WOLF] = (Actor){ .listed = true, .out = true }; a[ALLY].focus = WOLF; stays();
+        a[WOLF].dead = true; ends();
+        /* The player can still leave with someone knocked out. */
+        start(tb); run(500); a[WOLF].out = true; stays(); armed = false; run(3000); assert(!exits && !stops);
         start(tb); run(500); a[WOLF] = (Actor){ 0 }; ends();
         /* One-blow kills are never seen as a threat, but still a fight. */
         start(tb); a[WOLF].dead = true; stays(); modern_combat_end_engaged(ALLY, WOLF); run(1600); assert(exits == 1);
@@ -125,7 +134,7 @@ int main(void)
     start(false); run(500); a[WOLF].focus = 0; a[WOLF].sees = false; ends();
     /* Finish the running move or attack of the current turn; idling is fine. */
     start(true); run(500); a[WOLF].dead = true; a[HERO].busy = true; stays(); a[HERO].busy = false; a[HERO].fidget = true; ends();
-    puts("PASS: automatic end in both modes; manual combat, doors, joiners, helpless and fleeing foes, panels and loads respected");
+    puts("PASS: automatic end in both modes; manual combat, doors, joiners, helpless, knocked-out and fleeing foes, panels and loads respected");
 }
 """
 
