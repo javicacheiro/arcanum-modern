@@ -251,13 +251,13 @@ also right-click the ground. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
-allies with consecutive turns and action points left. **End turn** affects only the
-selected character. Two buttons in the combat panel are lit when on: **manual
-companions** (off lets the combat AI play them) and **turn-based combat** (off is real
-time, also **Space**). In real time, the other companions act on their own. Returning
-to turn-based combat resumes the round with the same initiative order and remaining
-action points. You control the selected companion when their turn comes, even with
-manual companions off. Your save remembers both settings.
+allies with consecutive turns and action points left. **End turn** (the green arrow)
+affects only the selected character. Two buttons in the combat panel are lit when on:
+**manual companions** (off lets the combat AI play them) and **turn-based combat**
+(off is real time, also **Space**). In real time, the other companions act on their
+own. Returning to turn-based combat resumes the round with the same initiative order
+and remaining action points. You control the selected companion when their turn comes,
+even with manual companions off. Your save remembers both settings.
 
 The **combat log**, in the bottom right corner, lists attacks and damage during fights.
 Click its title to open it. Use its buttons to make it taller, shorter or close it; the

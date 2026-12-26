@@ -145,9 +145,11 @@ jobs:
       - name: Check the combat log button in its corner
         if: ${{ !cancelled() }}
         run: python3 tests/test_combat_log_button.py
-      - name: Check the combat mode toggles
+      - name: Check the combat mode toggles and End turn button
         if: ${{ !cancelled() }}
-        run: python3 tests/test_combat_toggles.py
+        run: |
+          python3 tests/test_combat_toggles.py
+          python3 tests/test_end_turn_button.py
       - name: Check the combat log panel and its entries
         if: ${{ !cancelled() }}
         run: |

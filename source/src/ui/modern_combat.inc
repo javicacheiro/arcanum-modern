@@ -605,10 +605,7 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
             i*maximum<pa*cells?(preview && i*maximum>=after*cells?(SDL_Color){215,157,70,255}:(SDL_Color){126,173,108,255}):(SDL_Color){57,49,35,255});
     }
     draw_combat_toggles(content,true);
-    SDL_FRect end={content.x+content.w*.71f+6,content.y+content.h-34,content.w*.29f-6,30};char label[128];
-    snprintf(label,sizeof(label),"%s [%s]",tactical_text(TC_END),key_name(KB_END));
-    tactical_button(end,1100,label,false,ready);
-    if(ready)outline((SDL_FRect){end.x+2,end.y+2,end.w-4,end.h-4},GOLD);
+    draw_end_turn_button(content,ready);
 }
 
 static void draw_tactical_hud(void)

@@ -64,7 +64,8 @@ static void hud_control_hint(const char* s,SDL_FRect anchor,float x,float w)
 ''' + '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' \
     + function(bar, 'static SDL_FRect bottom_bar_rect(float x,float y,float w,float h)') \
     + function(bar, 'static SDL_FRect bottom_bar_message_rect(void)') \
-    + without(controls, 'static void combat_icons_load(void)', 'static void combat_icons_free(void)') + r'''
+    + without(controls, 'static void combat_icons_load(void)', 'static void combat_icons_free(void)',
+              'static void draw_end_turn_button(SDL_FRect content,bool ready)') + r'''
 static void draw(bool turns)
 {
     count=ellipses=icons=0;hint[0]=0;draw_combat_toggles(bottom_bar_message_rect(),turns);
