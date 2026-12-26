@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise resolved attack reporting and the bounded scrollable history."""
+"""Exercise resolved attack reporting."""
 from pathlib import Path
 import shlex, os
 import re
@@ -22,20 +22,12 @@ code = r'''
 #define CF_HIT 1
 #define CF_CRITICAL 2
 #define MES_FILE_HANDLE_INVALID -1
-#define TACTICAL_LOG_CAPACITY 128
 typedef int mes_file_handle_t;
 typedef struct {int num;const char* str;} MesFileEntry;
 typedef struct {unsigned flags;int64_t attacker_obj,target_obj;} CombatContext;
 static int combat_mes_file=1, events,loads,unloads;
 static bool active=true;
-static char output[2048],tactical_lines[TACTICAL_LOG_CAPACITY][4096];
-static int tactical_line_head,tactical_line_count,tactical_log_scroll;
-static unsigned tactical_line_serial;
-typedef enum {LOG_ENTRY_COMBAT} LogEntryType;
-static LogEntryType tactical_line_types[TACTICAL_LOG_CAPACITY];
-typedef struct {float x,y,w,h;} SDL_FRect;
-static SDL_FRect tactical_log_rect(void){return (SDL_FRect){.w=300};}
-static int tactical_log_rows(int entry,float width){assert(entry==tactical_line_count-1&&width==276);return 3;}
+static char output[2048];
 static bool realtime;
 static bool combat_turn_based_is_active(void){return active;}
 static bool combat_realtime_active(void){return realtime;}
@@ -48,17 +40,11 @@ static void mes_get_msg(int file,MesFileEntry* e){
 static const char* modern_intgame_text(int id){return id==20?"native chance":"native armor";}
 static int object_get_ac(int64_t target,bool ignored){assert(target==9);(void)ignored;return 20;}
 static void modern_combat_event(int64_t actor,int64_t target,const char* raw){assert(actor==7&&target==9);snprintf(output,sizeof(output),"%s",raw);events++;}
-static size_t SDL_utf8strlcpy(char* dst,const char* src,size_t size){
- size_t n=strlen(src);if(n>=size)n=size-1;
- while(n&&((unsigned char)src[n]&0xc0)==0x80)n--;
- memcpy(dst,src,n);dst[n]=0;return n;
-}
 static void combat_diagnostic_event(const char* event,const CombatContext* combat,const char* detail,const void* a,const void* t){
  assert(!strcmp(event,"attack")&&combat&&strstr(detail,"chance="));assert(!a&&!t);
 }
 '''
 code += function('game/combat.c', 'combat_report_attack')
-code += function('ui/modern_combat.inc', 'tactical_log_append')
 code += r'''
 int main(void){
     CombatContext attack={0,7,9};
@@ -82,18 +68,7 @@ int main(void){
     assert(loads==unloads&&events==6);
     active=false;combat_report_attack(&attack,0,0,0,0,0,false);assert(events==6);
     realtime=true;combat_report_attack(&attack,75,44,0,0,0,false);assert(events==7);
-    for(int i=0;i<10000;i++){char line[40];snprintf(line,sizeof(line),"event %d",i);tactical_log_append(LOG_ENTRY_COMBAT,line);}
-    assert(tactical_line_count==128&&tactical_line_head>=0&&tactical_line_head<128);
-    assert(!strcmp(tactical_lines[tactical_line_head],"event 9872"));
-    assert(!strcmp(tactical_lines[(tactical_line_head+127)%128],"event 9999"));
-    /* Reading older rows: new entries do not move them. */
-    assert(tactical_log_scroll==0);
-    tactical_log_scroll=4;tactical_log_append(LOG_ENTRY_COMBAT,"new");assert(tactical_log_scroll==7);
-    /* One entry stays whole; only its storage is bounded, at a character. */
-    tactical_line_count=tactical_line_head=tactical_log_scroll=0;
-    char accents[6001];for(int i=0;i<3000;i++){accents[2*i]=(char)0xc3;accents[2*i+1]=(char)0xa9;}accents[6000]=0;
-    tactical_log_append(LOG_ENTRY_COMBAT,accents);assert(tactical_line_count==1&&strlen(tactical_lines[0])==4094);
-    puts("PASS: actual attack result, chance/roll, armor, dodge, critical/fumble in both modes, bounded history");
+    puts("PASS: actual attack result, chance/roll, armor, dodge, critical/fumble in both modes");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-feedback-') as directory:

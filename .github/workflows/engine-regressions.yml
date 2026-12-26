@@ -157,10 +157,11 @@ jobs:
         run: |
           python3 tests/test_combat_toggles.py
           python3 tests/test_end_turn_button.py
-      - name: Check the combat log panel and its entries
+      - name: Check the log panel and its entries
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_combat_log_panel.py
+          python3 tests/test_conversation_log.py
           python3 tests/test_combat_feedback.py
           python3 tests/test_hud_messages.py
       - name: Check that the tactical move preview quotes the whole route

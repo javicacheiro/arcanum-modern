@@ -195,7 +195,8 @@ code += r'''
 typedef struct {int cap,rate;} ProgressionRules;
 enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
 enum { LOG_LINES_MAX = 99 };
-static int tactical_log_state,tactical_log_lines;
+static int tactical_log_state,tactical_log_lines,tactical_log_filter;
+enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
 static int text_scale,button_scale;
 enum { TRAVEL_SPEED_DEFAULT=4 };
 static int travel_speed;
