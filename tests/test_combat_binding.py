@@ -2,6 +2,7 @@
 """Check combat chords, end-turn separation and physical key ownership."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -16,13 +17,17 @@ def function(source, signature):
 code = r'''
 #include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 typedef int SDL_Scancode;
 enum {SDL_BUTTON_MIDDLE=2};
-enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56, SDL_SCANCODE_COUNT=512};
+enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
+    SDL_SCANCODE_F1=58, SDL_SCANCODE_F7=64, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
+    SDL_SCANCODE_HOME=74, SDL_SCANCODE_COUNT=512};
 enum {SDL_KMOD_SHIFT=3, SDL_KMOD_CTRL=192, SDL_KMOD_ALT=768, SDL_KMOD_GUI=3072};
 enum {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, INTGAME_MODE_DIALOG=10};
-typedef struct {int type; struct {int scancode,mod; bool repeat;} key;} SDL_Event;
+typedef struct {int type; struct {int scancode,mod; bool repeat; int key;} key;} SDL_Event;
 // SDL controller behavior is covered by check-gamepad; model event ownership here.
 static int gamepad;
 static bool gamepad_consumed;
@@ -47,6 +52,24 @@ static int combat_input_actor(void){return 42;}
 static bool tig_movie_is_playing(void){return false;}
 static bool tactical_camera_event(SDL_Event* e){(void)e;return false;}
 static void hotbar_event(SDL_Event* e){(void)e;}
+enum {SDL_KMOD_NONE=0,SDL_KMOD_NUM=0x1000,UI_MSG_TYPE_FEEDBACK=6};
+#define ALWAYS_RUN_KEY "always run"
+typedef struct {int type;const char* str;} UiMessage;
+static bool journal,menu,online,running,state[SDL_SCANCODE_COUNT];
+static int settings,mods,notices;
+static char notice[256];
+static int SDL_GetKeyFromScancode(int key,int m,bool e){(void)m;(void)e;return 1000+key;}
+static int SDL_GetModState(void){return mods;}
+static bool* SDL_GetKeyboardState(void* n){(void)n;return state;}
+static bool mainmenu_ui_is_active(void){return menu;}
+static bool tig_net_is_active(void){return online;}
+static int player_get_local_pc_obj(void){return 1;}
+static bool get_always_run(int o){(void)o;return running;}
+static int settings_get_value(int* s,const char* k){assert(s==&settings && !strcmp(k,ALWAYS_RUN_KEY));return running;}
+static void set_always_run(bool v){running=v;}
+static const char* tr(const char* fr,const char* en){(void)fr;return en;}
+static void to_game(const char* a,char* b,size_t n){snprintf(b,n,"%s",a);}
+static void intgame_message_window_display_msg(UiMessage* m){assert(m->type==UI_MSG_TYPE_FEEDBACK);snprintf(notice,sizeof(notice),"%s",m->str);notices++;}
 '''
 code += 'enum {' + ','.join(f'SDL_SCANCODE_{chr(65+i)}={i+4}' for i in range(26)) + '};\n'
 code += 'enum {' + ','.join(f'SDL_SCANCODE_{(i+1)%10}={i+30}' for i in range(10)) + '};\n'
@@ -55,6 +78,7 @@ code += keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
 code += keys[keys.index('static int key_chord'):keys.index('static const char* key_name')]
 code += function(keys, 'static int key_default(int i)')
 code += function(ui, 'static void toggle_hud(void)')
+code += keys[keys.index('static int key_command_find('):]
 code += function(ui, 'static bool handle_binding_event(SDL_Event* event)')
 code += '\nstatic bool handle_ui_event(SDL_Event* e){return handle_binding_event(e);}\n'
 code += function(ui, 'static bool handle_event(SDL_Event* event)')
@@ -65,6 +89,74 @@ static bool press(int key,int mods){
     bool consumed=handle_event(&e);
     e.type=SDL_EVENT_KEY_UP;handle_event(&e);
     return consumed;
+}
+/* Returns the key seen by the engine, or 0 when consumed. Checks both edges. */
+static int deliver(int key,int mod){
+    SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={key,mod,false,1000+key}};
+    pending_action=-1;
+    int down=handle_event(&e)?0:e.key.scancode;
+    if(down)assert(e.key.key==1000+down);
+    e=(SDL_Event){.type=SDL_EVENT_KEY_UP,.key={key,0,false,1000+key}}; /* Shift may be released first. */
+    int up=handle_event(&e)?0:e.key.scancode;
+    assert(up==down);
+    return down;
+}
+static void commands(void){
+    active=false;
+    const int original[]={SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,
+        SDL_SCANCODE_HOME,SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH};
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    for(int i=0;i<9;i++){
+        assert(deliver(original[i],0)==original[i]);
+        assert(deliver(original[i],SDL_KMOD_SHIFT)==original[i] && deliver(original[i],SDL_KMOD_CTRL)==original[i]);
+    }
+    assert(deliver(SDL_SCANCODE_F1,0)==SDL_SCANCODE_F1 && deliver(SDL_SCANCODE_F11,0)==SDL_SCANCODE_F11);
+    /* Move quick save to a letter. F7 goes quiet, and can take another action. */
+    key_binding[KB_QUICK_SAVE]=SDL_SCANCODE_Z;
+    assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_F7 && pending_action==-1);
+    assert(!deliver(SDL_SCANCODE_F7,0));
+    key_binding[KB_INVENTORY]=SDL_SCANCODE_F7;
+    assert(!deliver(SDL_SCANCODE_F7,0) && pending_action==2);
+    assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_F7 && pending_action==-1);
+    /* Swapped keys and a Shift combination. */
+    key_binding[KB_QUICK_SAVE]=SDL_SCANCODE_F8;key_binding[KB_QUICK_LOAD]=SDL_SCANCODE_A;
+    key_binding[KB_LAST]=SDL_SCANCODE_A|KEY_SHIFT;
+    assert(deliver(SDL_SCANCODE_F8,0)==SDL_SCANCODE_F7 && deliver(SDL_SCANCODE_A,0)==SDL_SCANCODE_F8);
+    assert(!deliver(SDL_SCANCODE_A,SDL_KMOD_SHIFT) && pending_action==952);
+    key_binding[KB_LAST]=0;key_binding[KB_QUICK_LOAD]=SDL_SCANCODE_A|KEY_SHIFT;
+    assert(deliver(SDL_SCANCODE_A,SDL_KMOD_SHIFT)==SDL_SCANCODE_F8 && !deliver(SDL_SCANCODE_A,0));
+    /* Typed letters stay text; function keys still work. */
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    key_binding[KB_QUICK_SAVE]=SDL_SCANCODE_Z;typing=true;
+    assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z && deliver(SDL_SCANCODE_O,0)==SDL_SCANCODE_O);
+    assert(deliver(SDL_SCANCODE_F12,0)==SDL_SCANCODE_F12 && deliver(SDL_SCANCODE_X,0)==SDL_SCANCODE_X && !running);
+    typing=false;
+    /* Menus keep their own keys; screenshots and closing Options follow the bindings. */
+    menu=true;key_binding[KB_SCREENSHOT]=SDL_SCANCODE_B;key_binding[KB_OPTIONS]=SDL_SCANCODE_F10;key_binding[KB_BARS]=0;
+    SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_F10,0,false,0}};
+    assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_O);key_command_held[SDL_SCANCODE_F10]=0;
+    e.key.scancode=SDL_SCANCODE_B;assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_F12);key_command_held[SDL_SCANCODE_B]=0;
+    e.key.scancode=SDL_SCANCODE_Z;assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_Z);
+    e.key.scancode=SDL_SCANCODE_O;assert(key_command_event(&e));key_command_held[SDL_SCANCODE_O]=0;
+    menu=false;
+    /* A panel opened while the key was held owns the release. */
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    e=(SDL_Event){.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_F7,0,false,0}};assert(!handle_event(&e));
+    panel=true;e.type=SDL_EVENT_KEY_UP;assert(handle_event(&e));panel=false;
+    /* Running toggles once per press and says what Ctrl now does. */
+    notices=0;assert(!deliver(SDL_SCANCODE_X,0) && running && notices==1 && strstr(notice,"Ctrl to walk"));
+    e=(SDL_Event){.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_X,0,true,0}};assert(handle_event(&e) && running && notices==1);
+    e.type=SDL_EVENT_KEY_UP;assert(handle_event(&e));
+    assert(!deliver(SDL_SCANCODE_X,0) && !running && strstr(notice,"Ctrl to run"));
+    mods=SDL_KMOD_NUM;running=online=true;assert(!deliver(SDL_SCANCODE_X,0) && !running && strstr(notice,"Num Lock"));
+    mods=0;online=false;
+    /* Aiming follows its bindings while held. */
+    state[SDL_SCANCODE_COMMA]=true;assert(modern_aim_key(0) && !modern_aim_key(1));
+    mods=SDL_KMOD_SHIFT;assert(modern_aim_key(0));mods=0;
+    key_binding[KB_AIM_HEAD]=SDL_SCANCODE_Z;assert(!modern_aim_key(0));
+    state[SDL_SCANCODE_Z]=true;assert(modern_aim_key(0));typing=true;assert(!modern_aim_key(0));typing=false;
+    key_binding[KB_AIM_HEAD]=0;assert(!modern_aim_key(0));
+    memset(state,0,sizeof(state));
 }
 int main(void){
     memcpy(key_binding,key_defaults,sizeof(key_binding));
@@ -132,12 +224,13 @@ int main(void){
     key_binding[KB_MODE]=SDL_SCANCODE_R|KEY_SHIFT;
     assert(press(SDL_SCANCODE_SPACE,0) && pending_action==-1);
     assert(press(SDL_SCANCODE_R,SDL_KMOD_SHIFT) && pending_action==1112);
+    commands();
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-combat-binding-') as directory:
     path = Path(directory)
     (path / 'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Wno-unused-variable', str(path / 'test.c'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
-print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels and held-key release')
+print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release and engine commands')

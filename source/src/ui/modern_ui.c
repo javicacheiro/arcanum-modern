@@ -3638,7 +3638,9 @@ static bool handle_event(SDL_Event* event)
         if (event->type == SDL_EVENT_KEY_UP) captured_keys[key] = false;
         return true;
     }
-    bool consumed = camera_consumed || handle_ui_event(event);
+    bool command_release = event->type == SDL_EVENT_KEY_UP && valid_key && key_command_held[key];
+    bool consumed = camera_consumed || (!command_release && handle_ui_event(event));
+    if (!consumed && keyboard) consumed = key_command_event(event);
     if (consumed && event->type == SDL_EVENT_KEY_DOWN && valid_key) captured_keys[key] = true;
     if (!consumed && event->type == SDL_EVENT_MOUSE_MOTION) pad_owns_pointer = false;
     return consumed;
@@ -3670,6 +3672,7 @@ static bool handle_binding_event(SDL_Event* event)
 {
     if((event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) || SDL_TextInputActive(window))return false;
     int key=event->key.scancode,mods=event->key.mod;
+    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
     if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && !native_panel()
         && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
@@ -3731,7 +3734,8 @@ static bool handle_ui_event(SDL_Event* event)
         menu_hover_sound(-1);
     if(in_game && fonts[0].texture && !mainmenu_ui_is_active()
         && (event->type==SDL_EVENT_KEY_DOWN || event->type==SDL_EVENT_KEY_UP)
-        && event->key.scancode==SDL_SCANCODE_F9) {
+        && key_command_find(event->key.scancode,event->key.mod)==KB_INTERFACE
+        && !(key_types_text(event->key.scancode) && SDL_TextInputActive(window))) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) pending_action=999;
         return true;
     }

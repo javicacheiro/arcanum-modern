@@ -3302,9 +3302,9 @@ static bool intgame_attack_mode(int64_t actor)
 /* Original held-key targeting, shared by commands, cursor and hit previews. */
 static int intgame_called_shot(void)
 {
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_COMMA)) return HIT_LOC_HEAD;
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_PERIOD)) return HIT_LOC_ARM;
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_SLASH)) return HIT_LOC_LEG;
+    if (modern_aim_key(0)) return HIT_LOC_HEAD;
+    if (modern_aim_key(1)) return HIT_LOC_ARM;
+    if (modern_aim_key(2)) return HIT_LOC_LEG;
     return HIT_LOC_TORSO;
 }
 
