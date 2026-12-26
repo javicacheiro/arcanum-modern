@@ -196,6 +196,8 @@ typedef struct {int cap,rate;} ProgressionRules;
 static int text_scale,button_scale;
 enum { TRAVEL_SPEED_DEFAULT=4 };
 static int travel_speed;
+enum {ITEM_SORT_SIZE};static int inventory_sort_order;
+static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool follow_camera,skip_map_generation,settings_loaded,inventory_compare,memos_visible,journal_favorites_default;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;

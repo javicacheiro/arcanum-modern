@@ -48,6 +48,9 @@ static ProgressionRules rules;
 #define modern_progression_set_rules(value,defaults) (rules=(value))
 static int text_scale, button_scale, game_encoding, inventory_compare_scroll, inventory_filter, stock_first;
 static bool follow_camera, skip_map_generation, settings_loaded;
+enum {ITEM_SORT_SIZE};static int inventory_sort_order;
+static int modern_inventory_sort(void){return inventory_sort_order;}
+static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
@@ -169,6 +172,12 @@ with tempfile.TemporaryDirectory() as work:
     for invalid in ("2", "0invalid", "1invalid", ""):
         ini.write_text(f"CompareEquipment={invalid}\nShowMapNotes={invalid}\nJournalFavoritesOnly={invalid}\n")
         launch()
+
+    # The chosen inventory order is kept. Unknown orders fall back to size.
+    for stored, kept in (("2", 2), ("7", 0), ("1x", 0), ("", 0)):
+        ini.write_text(f"InventorySort={stored}\n")
+        launch(action="save")
+        assert f"InventorySort={kept}\n" in ini.read_text()
 
     # The code page of older saves survives every rewrite of the file. The
     # variable wins for one launch and is never stored.

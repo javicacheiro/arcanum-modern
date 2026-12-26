@@ -4011,8 +4011,57 @@ bool sub_466EF0(int64_t obj, int64_t loc)
     return rc;
 }
 
+static int item_sort_type_rank(int64_t item_obj)
+{
+    static const int types[] = {
+        OBJ_TYPE_WEAPON, OBJ_TYPE_AMMO, OBJ_TYPE_ARMOR, OBJ_TYPE_FOOD, OBJ_TYPE_SCROLL,
+        OBJ_TYPE_WRITTEN, OBJ_TYPE_KEY_RING, OBJ_TYPE_KEY, OBJ_TYPE_GOLD, OBJ_TYPE_GENERIC,
+    };
+    int type = obj_field_int32_get(item_obj, OBJ_F_TYPE);
+    int rank;
+
+    for (rank = 0; rank < (int)SDL_arraysize(types); rank++) {
+        if (types[rank] == type) {
+            break;
+        }
+    }
+
+    return rank;
+}
+
+// Larger keys come first. Weight and value cover the whole stack, as shown by
+// the carried weight. item_worth() does not reveal unidentified items.
+static int64_t item_sort_key(int64_t item_obj, int64_t parent_obj, ItemSortOrder order)
+{
+    int quantity_fld;
+    int64_t value;
+
+    switch (order) {
+    case ITEM_SORT_WEIGHT:
+        return item_weight(item_obj, parent_obj);
+    case ITEM_SORT_VALUE:
+        if (obj_field_int32_get(item_obj, OBJ_F_TYPE) == OBJ_TYPE_GOLD) {
+            return item_gold_get(item_obj);
+        }
+        value = item_worth(item_obj);
+        if (sub_462410(item_obj, &quantity_fld) != -1) {
+            value *= obj_field_int32_get(item_obj, quantity_fld);
+        }
+        return value;
+    case ITEM_SORT_TYPE:
+        return -item_sort_type_rank(item_obj);
+    default:
+        return 0;
+    }
+}
+
 // 0x4670A0
 void item_arrange_inventory(int64_t parent_obj, bool vertical)
+{
+    item_sort_inventory(parent_obj, ITEM_SORT_SIZE, vertical);
+}
+
+void item_sort_inventory(int64_t parent_obj, ItemSortOrder order, bool vertical)
 {
     int inventory_num_fld;
     int inventory_list_fld;
@@ -4023,6 +4072,8 @@ void item_arrange_inventory(int64_t parent_obj, bool vertical)
     int slots[960];
     int inventory_locations[960];
     int inventory_location;
+    int64_t keys[960];
+    int64_t key;
 
     if (obj_field_int32_get(parent_obj, OBJ_F_TYPE) == OBJ_TYPE_CONTAINER) {
         inventory_num_fld = OBJ_F_CONTAINER_INVENTORY_NUM;
@@ -4057,6 +4108,10 @@ void item_arrange_inventory(int64_t parent_obj, bool vertical)
         return;
     }
 
+    for (idx = 0; idx < cnt; idx++) {
+        keys[idx] = item_sort_key(items[idx], parent_obj, order);
+    }
+
     for (idx = 1; idx < cnt; idx++) {
         for (int j = idx; j < cnt; j++) {
             int prev_width;
@@ -4067,11 +4122,16 @@ void item_arrange_inventory(int64_t parent_obj, bool vertical)
             item_inv_icon_size(items[idx - 1], &prev_width, &prev_height);
             item_inv_icon_size(items[j], &width, &height);
 
-            if (height > prev_height
-                || (height == prev_height && width > prev_width)) {
+            if (keys[j] > keys[idx - 1]
+                || (keys[j] == keys[idx - 1]
+                    && (height > prev_height
+                        || (height == prev_height && width > prev_width)))) {
                 item_obj = items[idx - 1];
                 items[idx - 1] = items[j];
                 items[j] = item_obj;
+                key = keys[idx - 1];
+                keys[idx - 1] = keys[j];
+                keys[j] = key;
             }
         }
     }
@@ -4083,6 +4143,11 @@ void item_arrange_inventory(int64_t parent_obj, bool vertical)
             ? find_free_inv_loc_vertical(items[idx], parent_obj, slots)
             : find_free_inv_loc_horizontal(items[idx], parent_obj, slots);
         if (inventory_locations[idx] == -1) {
+            // Small items placed first can leave no room for a large one.
+            // Packing by size is the most likely to fit everything.
+            if (order != ITEM_SORT_SIZE) {
+                item_sort_inventory(parent_obj, ITEM_SORT_SIZE, vertical);
+            }
             return;
         }
 
