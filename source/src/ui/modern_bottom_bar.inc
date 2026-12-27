@@ -57,16 +57,17 @@ static SDL_FRect bottom_bar_message_rect(void)
 }
 
 /* Counters must never truncate, including negative HP and large amounts. */
-static void bottom_bar_number(const char* label,SDL_FRect r)
+static void hud_number(const char* label,SDL_FRect r,SDL_Color color)
 {
     SDL_FRect ink=button_text_bounds(0,label);
     float scale=fminf(1,fminf(r.w/fmaxf(1,ink.w),r.h/fmaxf(1,ink.h)));
     float sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
     SDL_SetRenderScale(renderer,sx*scale,sy*scale);
     text_draw(0,label,(r.x+(r.w-ink.w*scale)/2)/scale-ink.x,
-        (r.y+(r.h-ink.h*scale)/2)/scale-ink.y,GOLD);
+        (r.y+(r.h-ink.h*scale)/2)/scale-ink.y,color);
     SDL_SetRenderScale(renderer,sx,sy);
 }
+static void bottom_bar_number(const char* label,SDL_FRect r) {hud_number(label,r,GOLD);}
 
 static void bottom_bar_resource(int value,int maximum,bool fatigue)
 {

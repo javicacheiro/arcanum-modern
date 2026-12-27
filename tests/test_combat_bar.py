@@ -100,7 +100,7 @@ static void hud_control_hint(const char* s,SDL_FRect r,float x,float w){assert(x
 static void bar(int64_t pc,bool combat)
 {
     gold_shown=ammo_shown=ammo_art=-1;
-    int64_t vitals=pc;(void)vitals;
+    int64_t vitals=HERO;(void)vitals;(void)pc; /* The flasks can stay on someone else. */
 """ + purse + ammunition + r"""
 }
 static bool apart(SDL_FRect a,SDL_FRect b){return a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y;}

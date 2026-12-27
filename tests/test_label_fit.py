@@ -31,6 +31,14 @@ panel = function(main, "static void draw_maintained_spells(void)")
 widths = panel[panel.index("    const char* title="):panel.index("    maintained_rect=integrated")]
 title = panel[panel.index("        button_label_fit(0,title,"):]
 title = title[:title.index(";") + 1]
+counter = panel[panel.index("        char count[40];"):panel.index("    }\n    bool ready=")]
+bottom = (ui / "modern_bottom_bar.inc").read_text(encoding="utf-8")
+combat = (ui / "modern_combat.inc").read_text(encoding="utf-8")
+number = function(bottom, "static void hud_number(const char* label,SDL_FRect r,SDL_Color color)")
+name = function(combat, "static void draw_tactical_order_name(const char* name,float x,float y,float width,SDL_Color color)")
+turn_bar = function(combat, "static void draw_tactical_hud(void)")
+round_label = turn_bar[turn_bar.index("    char round[40];"):turn_bar.index("    button((SDL_FRect){tx+31,")]
+names = re.search(r"        \w+\(game_text\(name\),x\+38,[^;]*;", turn_bar)[0]
 slot = re.search(r"\(SDL_FRect\)\{(x\+[^,]*\+i\*46),y\+10,40,44\}", panel)[1]
 button = function(main, "static void button(SDL_FRect rect, int action, const char* label, int icon, bool active, bool available)")
 with_icon = button[button.index("        SDL_FRect text_rect="):]
@@ -80,8 +88,11 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c)
     smallest=scale;rows++;strcat(output,s);strcat(output,"|");
 }
 """ + labels + r"""
+static int text_scale=100;
+""" + function(main, "static float text_measure(int font_id, const char* text)") + function(main, "static void text_compact(const char* text,float x,float y,float width,bool center,SDL_Color color)") + number + name + r"""
 static void load(const char* path,int scale)
 {
+    text_scale=scale;
     static unsigned char* data;
     if(!data) {
         FILE* f=fopen(path,"rb");assert(f);fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);
@@ -120,6 +131,37 @@ static float maintained(const char* text,int visible,int pages)
     assert(widest<=first && highest>=y+4 && lowest<=y+36 && last<=x+width-(pages>1?70:0)+1);
     return width;
 }
+/* The count of maintained spells, inside a box that ends at 146. */
+static void counted(int maintained_count,int capacity)
+{
+    clear();float x=500,y=82;const SDL_Color MUTED={0};
+""" + counter + r"""
+    char expected[40];snprintf(expected,sizeof(expected),"%d / %d|",maintained_count,capacity);
+    assert(!strcmp(output,expected) && highest>=y+34 && lowest<=y+60);
+}
+#define combat_turn_based_turn_get() turn
+#undef tactical_text
+#define tactical_text(id) label
+#define fill(...) ((void)0)
+#define outline(...) ((void)0)
+static void turn_label(const char* label,int turn)
+{
+    clear();float tx=100;const SDL_Color MUTED={0};(void)MUTED;
+""" + round_label + r"""
+    char expected[60];snprintf(expected,sizeof(expected),"%s %d|",label,turn);
+    if(strcmp(output,expected)){fprintf(stderr,"%s, not %s\n",output,expected);assert(0);}
+    assert(widest<=tx+29+77 && highest>=18 && lowest<=18+22);
+}
+#undef tactical_text
+#define game_text(s) (s)
+#define menu_control_color(r,s,a) GOLD
+static const char* fighter(const char* name)
+{
+    clear();float x=100;(void)x;
+""" + names + r"""
+    assert(widest<=x+38+33 && lowest<=49);
+    return output;
+}
 static void whole(const char* text,const char* expected)
 {
     if(strcmp(text,expected)){fprintf(stderr,"%s, not %s\n",text,expected);assert(0);}
@@ -150,6 +192,17 @@ int main(int argc,char** argv)
     for(int size=75;size<=125;size+=25)for(int i=0;i<5;i++) {
         load(argv[1],size);maintained(names[i],2,1);maintained(names[i],5,2);
         if(strstr(output,"...")){fprintf(stderr,"%d %s\n",size,output);assert(0);}
+    }
+    /* The fixed turn bar shows as much with large reading text as with normal text. */
+    const char* fighters[]={"Wolf","Virgil","Magnus","Bandido"};
+    for(int i=0;i<4;i++) {
+        char normal[64];load(argv[1],100);snprintf(normal,sizeof(normal),"%s",fighter(fighters[i]));assert(strlen(normal)>4);
+        for(int size=125;size<=150;size+=25){load(argv[1],size);whole(fighter(fighters[i]),normal);}
+    }
+    const char* rounds[]={"Round","Ronda","Tour","Runde"};
+    for(int size=75;size<=150;size+=25) {
+        load(argv[1],size);counted(0,2);counted(12,5);
+        for(int i=0;i<4;i++){turn_label(rounds[i],1);turn_label(rounds[i],128);}
     }
     puts("PASS: drawable glyphs, labels broken at a slash, slight shrinking and the maintained spells title");
 }

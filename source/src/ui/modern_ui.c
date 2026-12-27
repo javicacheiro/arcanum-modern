@@ -3137,7 +3137,7 @@ static void draw_maintained_spells(void)
         hud_panel(maintained_rect);
         button_label_fit(0,title,(SDL_FRect){x+14,y+8,title_width,26},false,GOLD);
         char count[40];snprintf(count,sizeof(count),"%d / %d",maintained_count,capacity);
-        text_draw(0,count,x+14,y+36,MUTED);
+        hud_number(count,(SDL_FRect){x+14,y+35,button_text_bounds(0,count).w,24},MUTED);
     }
     bool ready=combat_input_ready(actor) && intgame_mode_get()!=INTGAME_MODE_DIALOG;
     int hovered=-1;SDL_FRect hover={0};
