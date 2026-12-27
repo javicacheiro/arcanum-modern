@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check production wall union, corner precedence and sector/roof lifetimes."""
 from pathlib import Path
-import os,re,subprocess,tempfile
+import os,re,shlex,subprocess,tempfile
 s=(Path(__file__).resolve().parents[1]/'source/src/game/wallcheck.c').read_text()
 def function(name):
     return re.search(r'^(?:static )?(?:void|bool) '+name+r'\([^\n]*\)\n\{.*?^\}',s,re.M|re.S).group()
@@ -59,5 +59,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-wall-union-') as d:
  p=Path(d);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

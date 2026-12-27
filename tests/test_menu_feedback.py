@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -74,6 +75,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-menu-feedback-') as folder:
     path = Path(folder) / 'check.c'
     binary = Path(folder) / 'check'
     path.write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Werror', str(path), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

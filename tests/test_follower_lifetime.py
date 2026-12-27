@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Transferred companions must not leave renderable handles in party lists."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 def function(path,name):
     source=(root/path).read_text()
@@ -95,5 +95,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-follower-lifetime-') as directory:
     p=Path(directory);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)

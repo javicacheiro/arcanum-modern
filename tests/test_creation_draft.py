@@ -1,6 +1,7 @@
 """Check first-page preservation without carrying point allocations backwards."""
 import os
 import re
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -75,5 +76,5 @@ with tempfile.TemporaryDirectory(prefix='renaissance-creation-draft-') as tmp:
     code = Path(tmp) / 'test.c'
     binary = Path(tmp) / 'test'
     code.write_text(source, encoding='utf-8')
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra', '-Werror', str(code), '-o', str(binary)], check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra', '-Werror', str(code), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

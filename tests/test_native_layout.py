@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check native window anchors, visible repaint and child hitboxes on real code."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 window=(root/'source/first_party/tig/src/window.c').read_text()
 button=(root/'source/first_party/tig/src/button.c').read_text()
@@ -92,5 +92,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-native-layout-') as d:
     p=Path(d);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)

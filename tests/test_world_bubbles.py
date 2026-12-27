@@ -2,6 +2,7 @@
 """Exercise the engine bubble adapter with real expiration and removal code."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 root = Path(__file__).resolve().parents[1]
@@ -74,5 +75,5 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix='arcanum-bubbles-test-') as directory:
     c = Path(directory) / 'test.c'; exe = Path(directory) / 'test'
     c.write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-Wall','-Wextra',str(c),'-o',str(exe)],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c11','-Wall','-Wextra',str(c),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

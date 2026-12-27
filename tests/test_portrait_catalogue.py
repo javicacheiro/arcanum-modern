@@ -1,5 +1,6 @@
 """Check the production catalogue transaction with deterministic I/O failures."""
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -85,5 +86,5 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix="arcanum-portrait-catalogue-") as work:
     path = Path(work)
     path.joinpath("test.c").write_text(SOURCE.replace("IMPORT_SOURCE", (ROOT / "source/src/game/modern_portrait_import.inc").as_posix()))
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c17", "-Wall", "-Wextra", "-Werror", "-fsanitize=undefined", str(path / "test.c"), "-o", str(path / "test")], check=True)
+    subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=c17", "-Wall", "-Wextra", "-Werror", "-fsanitize=undefined", str(path / "test.c"), "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], cwd=path, check=True)

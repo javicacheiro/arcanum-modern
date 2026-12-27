@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Inventory sorting bindings respect input context and reuse arrange dispatch."""
 from pathlib import Path
-import os,re,subprocess,tempfile
+import os,re,shlex,subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'source/src/ui/modern_panels.inc').read_text()
 function=re.search(r'^static bool inventory_sort_event\(SDL_Event\* event\)\n\{.*?^\}',s,re.M|re.S).group()
@@ -83,5 +83,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-middle-sort-') as d:
  p=Path(d);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Wno-missing-field-initializers','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Wno-missing-field-initializers','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

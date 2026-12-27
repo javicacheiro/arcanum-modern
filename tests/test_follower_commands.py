@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check party-menu commands cannot bypass turn ownership or native restrictions."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 source=(Path(__file__).resolve().parents[1]/'source/src/ui/follower_ui.c').read_text()
 def function(name):
     match=re.search(r'^\w[^\n]*\b'+name+r'\([^;\n]*\)\n\{',source,re.M)
@@ -59,5 +59,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-followers-') as directory:
     p=Path(directory);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)

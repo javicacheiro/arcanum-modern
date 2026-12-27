@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -45,6 +46,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-footsteps-') as directory:
     c = Path(directory) / 'test.c'
     exe = Path(directory) / 'test'
     c.write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', str(c), '-o', str(exe)], check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', str(c), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print('PASS: footsteps limited to 10 tiles; walk/run timing and exclusions preserved')
