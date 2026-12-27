@@ -51,6 +51,15 @@ hash detects changed bytes, not a malicious or structurally invalid game asset.
 On the first load with pending changes, Renaissance copies the selected save and
 package resources into the module's `Save/WorldUpdates/before-…` directory.
 Failure to make that backup refuses the update. It does not silently proceed.
+Loading the same save again with the same packages reuses that backup after
+comparing every file. A save written since, a new package revision or a damaged
+copy gets a new backup.
+
+After making a new backup, Renaissance keeps the first and the three most recent
+ones of that slot and removes up to three of the others. It only removes finished
+backups it created itself: a folder with an added file, without its `README.txt`,
+or with a package revision that is changed or no longer installed is left alone.
+Rename a backup folder to keep it. Saves are never removed.
 
 Each operation has a recorded result. A different saved value or missing target
 produces a conflict and leaves that data alone; see `Save/WorldUpdates/updates.log`.
@@ -191,7 +200,7 @@ Capture the actual loaded slot name; the most recently dated save may be a
 different slot. Before application, back up its TFAI/TFAF, screenshot and matching
 description-bearing GSI outside Current. Keep the package/resource versions and
 backup provenance in its README; the shared operation log is saved beside the
-backup directories as `updates.log`. Publication must not replace a good
+backup directories as `updates.log`, with one `updates.previous.log` segment. Publication must not replace a good
 save with incomplete archives after a failed write.
 
 Rollback restores the complete earlier save and the corresponding resources.
