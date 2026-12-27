@@ -33,6 +33,22 @@ static int64_t player_get_local_pc_obj(void){return 1;}
 static int64_t combat_input_actor(void){return player;}
 static bool turns;
 static bool combat_turn_based_is_active(void){return turns;}
+/* 7 and 8 are companions, 8 of 7; 5 is a stranger. */
+enum {OBJ_F_TYPE=1,OBJ_F_NPC_FLAGS,OBJ_F_CURRENT_AID,OBJ_TYPE_NPC=9,ONF_AI_WAIT_HERE=1};
+enum {TIG_ART_ANIM_STAND,TIG_ART_ANIM_WALK,TIG_ART_ANIM_RUN=6};
+static int distance,npc_flags,pose,fatigue=10,follows;
+static bool detached,active=true,paused,dialog;
+static int64_t critter_pc_leader_get(int64_t obj){return obj>=7||obj==2?1:0;}
+static int64_t critter_leader_get(int64_t obj){return obj==8?7:critter_pc_leader_get(obj);}
+static int64_t modern_party_follow_target(int64_t obj,int64_t leader){return obj==player||detached?0:obj==1||leader==1?player:leader;}
+static int object_dist(int64_t a,int64_t b){assert(a!=b);return distance;}
+static bool critter_is_active(int64_t obj){(void)obj;return active;}
+static int critter_fatigue_current(int64_t obj){(void)obj;return fatigue;}
+static int obj_field_int32_get(int64_t obj,int field){return field==OBJ_F_TYPE?(obj==1?0:OBJ_TYPE_NPC):field==OBJ_F_NPC_FLAGS?npc_flags:pose;}
+static int tig_art_id_anim_get(int art){return art;}
+static bool anim_goal_follow_obj(int64_t obj,int64_t target){assert(target==(obj==8?7:player));follows++;return true;}
+static bool sub_45B300(void){return paused;}
+static bool dialog_ui_is_local_pc_in_dialog(void){return dialog;}
 static int starts,changes;
 static void combat_log_control(int64_t from,int64_t to,const char* why){
     assert(to==player);
@@ -70,6 +86,45 @@ static void reset(void){
     feedback=closed=moves=previews=failed_preview=0;
     can_start=valid=true;idle=combat=camera_follow=false;map_id=1;player=1;location=0;ticks=100;
 }
+/* Waits out the check interval, then counts who was told to follow. */
+static int follow_tick(void){
+    const int64_t members[]={7,8};
+    ticks+=TOWN_FOLLOW_CHECK_MS;follows=0;modern_map_travel_follow_tick(members,2);return follows;
+}
+static void check_followers(void){
+    speed=8;reset();distance=5;assert(follow_tick()==0); /* No journey. */
+    wmap_ui_routes[0].length=1;modern_town_route_start();location=0;
+    /* Idle companions set off at once, not at their next heartbeat. */
+    assert(follow_tick()==2);follows=0;modern_map_travel_follow_tick((int64_t[]){7},1);assert(!follows);
+    distance=4;assert(follow_tick()==0);distance=5;
+    /* A short walk becomes a run, unless the companion cannot run. */
+    pose=TIG_ART_ANIM_WALK;assert(follow_tick()==2);
+    encumbrance=4;assert(follow_tick()==0);encumbrance=0;fatigue=0;assert(follow_tick()==0);fatigue=10;
+    pose=TIG_ART_ANIM_RUN;assert(follow_tick()==0);pose=TIG_ART_ANIM_STAND;
+    /* Those told to stay, detached, helpless or fighting are left alone. */
+    npc_flags=ONF_AI_WAIT_HERE;assert(follow_tick()==0);npc_flags=0;
+    detached=true;assert(follow_tick()==0);detached=false;
+    active=false;assert(follow_tick()==0);active=true;
+    fighter=7;assert(follow_tick()==1);fighter=0;
+    paused=true;assert(follow_tick()==0);paused=false;dialog=true;assert(follow_tick()==0);dialog=false;
+    speed=1;assert(follow_tick()==0);speed=8;assert(follow_tick()==2);
+    /* Stragglers keep the journey's pace after the arrival; the traveller does not. */
+    location=10;idle=true;modern_map_route_tick();assert(!town_travel_actor);
+    assert(modern_map_travel_guide(7,1)==1 && modern_map_travel_boost(7,1)==4 && follow_tick()==2);
+    assert(!modern_map_travel_guide(1,0) && modern_map_travel_boost(1,0)==1 && !modern_map_travel_guide(5,1));
+    location=11;assert(!modern_map_travel_guide(7,1));location=10; /* He walks on. */
+    player=2;assert(!modern_map_travel_guide(7,1));player=1;
+    map_id=2;assert(!modern_map_travel_guide(7,1));map_id=1;assert(modern_map_travel_guide(7,1)==1);
+    /* It ends when all have joined, after a while, or with the next order. */
+    distance=4;assert(follow_tick()==0 && !modern_map_travel_guide(7,1));distance=5;
+    reset();wmap_ui_routes[0].length=1;modern_town_route_start();location=10;idle=true;modern_map_route_tick();
+    ticks+=TOWN_ARRIVAL_WAIT_MS-1;assert(modern_map_travel_guide(7,1)==1);ticks++;assert(!modern_map_travel_guide(7,1));
+    ticks=100;modern_map_route_cancel_tracking();assert(!modern_map_travel_guide(7,1));
+    /* A controlled companion leads: the hero follows too. */
+    reset();player=2;wmap_ui_routes[0].length=1;modern_town_route_start();ticks=1000000;
+    assert(follow_tick()==3 && modern_map_travel_guide(1,2)==2 && modern_map_travel_guide(8,7)==2);
+    speed=distance=follows=starts=0;reset();
+}
 static void check_speed(void){
     /* Classic and multiplayer keep the native gait. */
     reset();speed=0;native=0;modern_town_route_start();assert(native==1 && modern_map_travel_boost(1,0)==1);
@@ -81,7 +136,17 @@ static void check_speed(void){
         modern_town_route_start();assert(walks==(i==0) && runs==(i>0));
         assert(modern_map_travel_boost(1,0)==boosts[i]);
         assert(modern_map_travel_boost(7,1)==boosts[i]); /* A follower of the traveller. */
-        assert(modern_map_travel_boost(7,0)==1 && modern_map_travel_boost(7,5)==1);
+        /* So does a companion's own follower; strangers do not. */
+        assert(modern_map_travel_boost(8,7)==boosts[i] && modern_map_travel_boost(7,0)==1);
+        assert(modern_map_travel_boost(5,1)==1 && modern_map_travel_boost(5,0)==1);
+        assert(modern_map_travel_guide(7,1)==(i>0) && modern_map_travel_guide(1,0)==(i>0) && !modern_map_travel_guide(5,1));
+        /* Well behind: more steps with the distance, for followers only. */
+        const int gaps[]={6,7,13,14,21,90},shares[]={1,2,2,3,4,4};
+        for(int g=0;g<6;g++) {
+            distance=gaps[g];assert(modern_map_travel_boost(7,1)==(i?shares[g]*boosts[i]:1));
+            assert(modern_map_travel_boost(1,0)==boosts[i]);
+        }
+        distance=0;
         /* Later legs keep the pace. */
         location=10;idle=true;modern_map_route_tick();assert(moves==2 && walks==(i==0?2:0) && runs==(i>0?2:0));
         fighter=7;assert(modern_map_travel_boost(7,1)==1 && modern_map_travel_boost(1,0)==boosts[i]);
@@ -95,6 +160,7 @@ static void check_speed(void){
 }
 int main(void){
     check_speed();
+    check_followers();
     reset();player=0;modern_town_route_start();assert(!moves && !previews && feedback && !starts);
     reset();turns=true;modern_town_route_start();assert(!moves && !previews && feedback && !starts);turns=false;
     reset();player=2;modern_town_route_start();assert(town_travel_actor==2 && starts==1);
