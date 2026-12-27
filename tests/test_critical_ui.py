@@ -56,7 +56,7 @@ static bool combat_input_ready(int64_t h){(void)h;return ready;}
 static void modern_spell_stop(int64_t h,int id){(void)h;(void)id;}
 static bool modern_spell_resources(int64_t h,int spell,int* cost){*cost=5;return spell_is_known(h,spell);}
 enum {HOTKEY_SPELL=3};
-static void modern_recent_action_record(int64_t actor,int type,int data){(void)actor;(void)type;(void)data;}
+static void modern_last_action_record(int64_t actor,int type,int data){(void)actor;(void)type;(void)data;}
 static void spell_ui_activate(int64_t source,int spell){cast_source=source;cast_spell=spell;}
 static void modern_item_spell_activate(int64_t actor,int64_t item,int spell){
     assert(actor==1);cast_source=item;cast_spell=spell;

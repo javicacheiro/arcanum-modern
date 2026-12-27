@@ -236,7 +236,6 @@ static void bottom_bar_ammo(int64_t owner,bool combat)
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content);
 static void draw_combat_toggles(SDL_FRect content,bool turn_based);
-static void draw_recent_actions(bool available);
 
 static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals)
 {
@@ -267,7 +266,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         text_draw(BUTTON_FONT,key,face.x+4,yy+1,(SDL_Color){0,0,0,255});
         text_draw(BUTTON_FONT,key,face.x+3,yy,GOLD);
     }
-    top_bar_native_button(bottom_bar_rect(166,36,134,136),combat?1103:7,470,true,available);
+    top_bar_native_button(bottom_bar_rect(226,36,134,136),combat?1103:7,470,true,available);
     top_bar_native_button(bottom_bar_rect(1774,36,134,136),5,472,true,available);
     top_bar_native_button(bottom_bar_rect(1657,138,134,136),6,473,true,available);
     if(combat) {
@@ -277,8 +276,6 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         top_bar_native_button(bottom_bar_rect(174,294,90,96),1105,modern_intgame_icon(0),false,available);
         top_bar_native_button(bottom_bar_rect(280,294,90,96),1104,modern_intgame_icon(1),false,available);
     } else top_bar_native_button(bottom_bar_rect(1774,258,134,136),8,471,true,available);
-
-    draw_recent_actions(available);
 
     draw_art(474,bottom_bar_rect(169,207,56,35),true);
     /* The purse is always the hero's, whoever is acting. */

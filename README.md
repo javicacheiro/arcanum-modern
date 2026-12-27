@@ -282,10 +282,8 @@ and middle-click then use that order. Sorting by weight shows the weight of each
 stack. The heaviest and most valuable items come first. Smaller items can fill
 gaps, and a nearly full inventory falls back to sorting by size.
 
-**Recent actions.** The two buttons beside the combat button repeat your hero's
-last two choices from the spells and skills panels, the latest one above. They stay
-in place in and out of combat. Actions with a quick slot are left out, and spells
-cast from items do not count. While a companion is selected, they are disabled.
+**Last action.** Shift + A repeats your hero's last choice from the spells and skills
+panels. It does nothing while a companion is selected.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to

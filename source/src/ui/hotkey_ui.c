@@ -1166,49 +1166,19 @@ void sub_57EFA0(int type, int data, int64_t item_obj)
     }
 }
 
-/* The hero's own slots, whoever is selected: the buttons do not repeat them. */
-static bool recent_action_has_slot(int type, int data)
-{
-    int64_t hero = player_get_local_pc_obj();
-    CompanionHotkeys* bank = hero ? companion_hotkey_bank(hero, false) : NULL;
-    for (int index = 0; index < COMPANION_HOTKEY_SLOTS; index++) {
-        Hotkey* hotkey = bank ? &bank->slots[index] : NULL;
-        if (index < 10 && (!hotkey || hotkey->type == HOTKEY_NONE)) hotkey = sub_57F240(index);
-        if (hotkey && hotkey->type == type && hotkey->data == data) return true;
-    }
-    return false;
-}
-
 /* Like the original, only choices from the hero's spell and skill menus count.
    Quick slots and spells cast from items never did. */
-void modern_recent_action_record(int64_t actor, int type, int data)
+void modern_last_action_record(int64_t actor, int type, int data)
 {
-    if (!player_is_local_pc_obj(actor) || recent_action_has_slot(type, data)) return;
-    sub_57EFA0(type, data, OBJ_HANDLE_NULL);
+    if (player_is_local_pc_obj(actor)) sub_57EFA0(type, data, OBJ_HANDLE_NULL);
 }
 
-/* NULL when the button is empty. An action that got a quick slot after it was
-   used leaves its button, and the other one moves up. */
-Hotkey* modern_recent_action_get(int index)
+/* The action belongs to the hero: a selected companion must not perform it. */
+bool modern_last_action_repeat(void)
 {
-    if (index < 0) return NULL;
-    for (int entry = 0; entry < 2; entry++) {
-        Hotkey* hotkey = &stru_683518[entry];
-        int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
-        if (hotkey->data < 0 || hotkey->data >= limit
-            || recent_action_has_slot(hotkey->type, hotkey->data) || index-- > 0) continue;
-        tig_art_interface_id_create(hotkey->type == HOTKEY_SPELL ? spell_icon(hotkey->data) : sub_579F70(hotkey->data),
-            0, 0, 0, &hotkey->art_id);
-        return hotkey;
-    }
-    return NULL;
-}
-
-/* The pair belongs to the hero: a selected companion must not perform it. */
-bool modern_recent_action_activate(int index)
-{
-    Hotkey* hotkey = modern_recent_action_get(index);
-    if (!hotkey || textedit_ui_is_focused() || mainmenu_ui_is_active()
+    Hotkey* hotkey = &stru_683518[0];
+    int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
+    if (hotkey->data < 0 || hotkey->data >= limit || textedit_ui_is_focused() || mainmenu_ui_is_active()
         || !player_is_local_pc_obj(combat_input_actor())) return false;
     intgame_hotkey_activate(hotkey);
     gsound_play_sfx(0, 1);
