@@ -275,10 +275,13 @@ static bool tactical_region(float x,float y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y)
         || tactical_log_region(x,y);
 }
+/* The buttons are listed again while a frame is drawn: whose portrait is aimed
+ * at is settled before that. */
+static int64_t tactical_aimed;
 static bool tactical_preview_over_hud(void)
 {
     /* A stick click locks the target independently of the last cursor position. */
-    return tactical_region(mouse_x,mouse_y) && !pad_target_locked();
+    return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !tactical_aimed;
 }
 static void tactical_tick(void)
 {
@@ -308,10 +311,12 @@ static void tactical_tick(void)
     }
     tactical_was_active=true;
     tactical_camera_tick();
+    tactical_aimed=party_aimed();
     if(SDL_GetTicks()-tactical_preview_time>=80){
         tactical_preview_time=SDL_GetTicks();
         tactical_has_preview=!modern_combat_input_blocked() && !native_panel() && !native_menu() && !tactical_preview_over_hud()
-            && (gamepad.active?pad_combat_preview(&tactical_preview):modern_combat_preview(&tactical_preview));
+            && (gamepad.active?pad_combat_preview(&tactical_preview):tactical_aimed?modern_combat_preview_at(&tactical_preview,0,0,tactical_aimed)
+                :modern_combat_preview(&tactical_preview));
     }
 }
 static SDL_FPoint tactical_point(int64_t loc)
@@ -389,6 +394,10 @@ static void draw_tactical_preview(void)
         float sx=canvas_w/hrp_iso_window_width_get(),sy=canvas_h/hrp_iso_window_height_get();
         if(target.x*sx<x+width && (target.x+target.width)*sx>x && (target.y+target.height)*sy>y)
             y=fmaxf(8,target.y*sy-height-8);
+    } else if(tactical_aimed) {
+        /* Under the description of the portrait, or over it near the bottom bar. */
+        x=fminf(canvas_w-width-12,party_hint.x);y=party_hint.y+party_hint.h+8;
+        if(y+height>bottom_bar_rect(0,0,0,0).y-12)y=party_hint.y-height-8;
     }
     /* Keep action cost/chance feedback clear of the character inspection card. */
     if(world_hover_rect.h>0 && x<world_hover_rect.x+world_hover_rect.w && x+width>world_hover_rect.x
