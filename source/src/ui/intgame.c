@@ -166,6 +166,7 @@ static int find_interface_window_index(int x, int y);
 static void sub_5517F0(void);
 static bool sub_5518C0(int x, int y);
 static void intgame_force_attack_cursor_sync(int64_t actor);
+static bool intgame_force_attack_repeated(bool repeat);
 static void sub_551910(TigMessage* msg);
 static void sub_551A10(int64_t obj);
 static void intgame_force_fullscreen(void);
@@ -2729,6 +2730,7 @@ void intgame_process_event(TigMessage* msg)
         case TIG_MESSAGE_MOUSE:
             switch (msg->data.mouse.event) {
             case TIG_MESSAGE_MOUSE_LEFT_BUTTON_DOWN:
+                if (intgame_force_attack_repeated(msg->data.mouse.repeat)) break;
                 modern_map_route_cancel_tracking();
                 if (combat_turn_based_is_active() && !combat_input_ready(pc_obj)) break;
                 if (sub_5517A0(msg)
@@ -3332,6 +3334,15 @@ static bool intgame_force_attack_hovered(int64_t actor)
         && !modern_ui_covers_pointer();
 }
 
+/* A held button repeats its click. Combat is on by then, where Shift means standing
+ * still, so a repeat would replace the approach: one press is one forced attack. */
+static bool intgame_force_attack_pressed;
+static bool intgame_force_attack_repeated(bool repeat)
+{
+    if (!repeat) intgame_force_attack_pressed = false;
+    return intgame_force_attack_pressed;
+}
+
 /* The classic interface has no cursor sync of its own. */
 static void intgame_force_attack_cursor_sync(int64_t actor)
 {
@@ -3414,7 +3425,10 @@ void sub_54ED30(TargetDescriptor* td)
             && !combat_critter_is_combat_mode_active(pc_obj)
             && combat_attacks_party(td->obj, pc_obj));
         // Shift can be the force key, so it must not also hold the attacker in place.
-        if (forced) in_place = false;
+        if (forced) {
+            in_place = false;
+            intgame_force_attack_pressed = true;
+        }
         if (engage) {
             combat_critter_activate_combat_mode(pc_obj);
         }
