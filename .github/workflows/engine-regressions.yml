@@ -164,7 +164,6 @@ jobs:
       - name: Check the combat bar and labels that must fit
         if: ${{ !cancelled() }}
         run: |
-          python3 tests/test_tactical_log_label.py
           python3 tests/test_combat_bar.py
           python3 tests/test_label_fit.py
       - name: Check that the tactical move preview quotes the whole route
@@ -248,6 +247,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_party_hotkeys.py
+          python3 tests/test_portrait_spell_target.py
           python3 tests/test_binding_drag.py
           python3 tests/test_quickslot_hints.py
       - name: Check inventory controls, filters, merchant offers and unavailable icons

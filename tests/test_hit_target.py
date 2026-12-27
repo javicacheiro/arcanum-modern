@@ -259,7 +259,7 @@ static void text_draw(int f,const char* t,float x,float y,SDL_Color c){(void)f;(
 static SDL_FRect box;
 static void hud_panel(SDL_FRect r){box=r;}
 """ + panel.replace("static bool health_actor_visible(int64_t actor,TigRect* rect);",
-                    "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}").replace("static bool portrait_target_selected(void);", "static bool portrait_target_selected(void){return chosen!=0;}") + r"""
+                    "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}") + r"""
 static bool covers(int64_t under){reached=under;return hover_panel_covers(mouse_x,mouse_y);}
 static const SDL_FRect card={440,560,744,170};
 static bool explained=true;
@@ -304,9 +304,12 @@ int main(void)
     aim();gamepad.active=true;assert(!at(800,320,0,16));
     aim();now+=1000;assert(!modern_hover_hold(0)); /* The panel is no longer on screen. */
     assert(now+1000>now && hover_panel_rect().h==0);
-    /* The interface hides whoever stands behind it; a portrait target does not depend on it. */
+    /* The interface hides whoever stands behind it, except the opponent of the portrait pointed at. */
     aim();on_hud=true;assert(at(800,320,4,16)==3);assert(!at(100,20,4,700));
-    chosen=6;assert(at(100,20,6,16)==6 && at(700,600,6,5000)==6);
+    chosen=6;assert(at(100,20,6,16)==6);
+    /* That one replaces a held panel at once, and leaves nothing behind, even on the way to the panel. */
+    on_hud=false;chosen=0;aim();chosen=6;assert(at(100,20,6,16)==6 && !covers(0));
+    chosen=0;assert(!at(100,40,0,16));for(int i=0;i<20;i++)assert(!at(100+20*i,60+20*i,0,16));
 
     /* Held open, the panel owns every point of it, whatever is behind. */
     aim();for(int y=310;y<560;y+=10){at(800,y,0,16);assert(!covers(0));}
@@ -318,8 +321,6 @@ int main(void)
     /* Opened under the pointer: characters behind stay in reach, the ground never. */
     aim();now+=5000;at(10,10,0,0);assert(at(800,620,5,16)==5 && !covers(5) && !covers(4) && covers(0));
     assert(at(780,620,0,16)==5 && covers(0) && !covers(4));
-    /* A portrait target keeps its panel open, so nobody behind it is locked out. */
-    aim();chosen=6;assert(at(100,20,6,700)==6 && at(700,600,6,16)==6 && !covers(6) && !covers(4) && covers(0));
     /* Nothing is left once the panel closes, nor for the controller. */
     aim();assert(at(800,600,0,16)==3 && covers(0));mode=INTGAME_MODE_DIALOG;assert(!covers(0));mode=INTGAME_MODE_MAIN;
     now+=600;assert(covers(0) && modern_hover_hold(0)==3); /* One slow frame does not open the way to the ground. */
@@ -417,13 +418,14 @@ typedef struct { int type; struct { float x,y; bool down; int button; } button; 
 static float mouse_x,mouse_y,canvas_w=1600,canvas_h=900; static int ww=1600,wh=900;
 static bool menu,journal,hud=true,hud_hidden,bar,panel,click_captured,locked,portrait;
 static Uint32 world_buttons,hud_buttons;
-static int pressed_action=-1,pending_action=-1,button=-1,cleared; static int64_t tactical_pressed_actor;
+static int pressed_action=-1,pressed_button,pending_action=-1,button=-1; static int64_t tactical_pressed_actor;
 static int maintained_pressed_id,maintained_page,maintained_count,maintained_ids[5]; static int64_t maintained_pressed_actor,maintained_actor;
 static bool hud_fixed_region(float x,float y){(void)x;(void)y;return bar;}
 static bool hover_panel_covers(float x,float y){(void)x;(void)y;return panel;}
 static bool pad_target_locked(void){return locked;}
-static bool portrait_target_selected(void){return portrait;}
-static void portrait_target_clear(void){cleared++;}
+static int64_t modern_portrait_target(void){return portrait;}
+static bool portrait_target_press(int which,int action){(void)action;return which==SDL_BUTTON_LEFT;}
+static int64_t tactical_aimed;
 static int64_t combat_input_actor(void){return 1;}
 static bool tactical_active(void){return true;}
 static int hit(float x,float y){(void)x;(void)y;return button;}
@@ -463,9 +465,6 @@ int main(void)
         panel=true;assert(!world(SDL_BUTTON_LEFT,true) && !world(SDL_BUTTON_RIGHT,true));panel=false;
         assert(!world(first?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT,false) && !world(first?SDL_BUTTON_RIGHT:SDL_BUTTON_LEFT,false));
     }
-    /* Only a click that reaches the world drops the portrait target. */
-    cleared=0;panel=true;world(SDL_BUTTON_LEFT,true);world(SDL_BUTTON_LEFT,false);assert(!cleared);
-    panel=false;world(SDL_BUTTON_LEFT,true);world(SDL_BUTTON_LEFT,false);assert(cleared==1);
     /* Buttons of the bar still act. */
     bar=true;button=1100;assert(!world(SDL_BUTTON_LEFT,true) && !world(SDL_BUTTON_LEFT,false) && pending_action==1100);bar=false;button=-1;
     /* No movement or attack is quoted under the panel; explicit targets are. */

@@ -85,6 +85,7 @@ code += function(ui, 'static void toggle_hud(void)')
 code += keys[keys.index('static int key_command_find('):]
 code += function(ui, 'static bool handle_binding_event(SDL_Event* event)')
 code += '\nstatic bool handle_ui_event(SDL_Event* e){return handle_binding_event(e);}\n'
+code += 'static void world_button_press(const SDL_Event* e,bool consumed){(void)e;(void)consumed;}\n'
 code += function(ui, 'static bool handle_event(SDL_Event* event)')
 code += r'''
 static bool press(int key,int mods){

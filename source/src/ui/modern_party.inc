@@ -95,7 +95,7 @@ static void draw_party(void)
             float tip_y=hr.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
@@ -145,7 +145,7 @@ static void draw_party(void)
             float tip_y=r.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
@@ -177,6 +177,18 @@ static void party_control_portrait(int64_t obj)
     if(changed && actor)location_origin_set(obj_field_int64_get(actor,OBJ_F_LOCATION));
 }
 
+/* A portrait stands for its figure: same choice, same refusals. */
+static void party_target_portrait(int64_t obj)
+{
+    if(tactical_active() && !combat_input_ready(combat_input_actor()))return;
+    TargetDescriptor td;target_descriptor_set_obj(&td,obj);sub_54EA80(&td);
+}
+static bool party_targeting(void)
+{
+    int mode=intgame_mode_get();
+    return mode==INTGAME_MODE_SPELL || mode==INTGAME_MODE_SKILL || mode==INTGAME_MODE_ITEM;
+}
+
 static bool party_action(int action)
 {
     if(action>=2800 && action<2928) {
@@ -187,6 +199,8 @@ static bool party_action(int action)
         int64_t pc=player_get_local_pc_obj();
         if(tactical_active() && intgame_mode_get()==INTGAME_MODE_MAIN && pc){
             if(!combat_shared_turn_select(pc))tactical_camera_focus(pc,false);
+        } else if(pc && obj_handle_is_valid(pc) && party_targeting()){
+            party_target_portrait(pc);
         } else {
             party_control_portrait(0);
         }
@@ -224,8 +238,7 @@ static bool party_action(int action)
         party_control_portrait(obj);
         return true;
     }
-    if(tactical_active() && !combat_input_ready(combat_input_actor()))return true;
-    TargetDescriptor td;target_descriptor_set_obj(&td,obj);sub_54EA80(&td);
+    party_target_portrait(obj);
     return true;
 }
 static int64_t party_button_object(int action)
@@ -234,6 +247,14 @@ static int64_t party_button_object(int action)
     if(action>=2600 && action<2600+party_count)return party_members[action-2600];
     if(action>=2800 && action<2800+party_count)return party_members[action-2800];
     return party_menu_obj;
+}
+
+/* Whoever a click on the portrait under the pointer would target. */
+static int64_t party_aimed(void)
+{
+    if(gamepad.active || !party_targeting() || party_menu_obj || !party_region(mouse_x,mouse_y))return OBJ_HANDLE_NULL;
+    int action=hit(mouse_x,mouse_y);
+    return action==2730?player_get_local_pc_obj():action>=1800 && action<1928?party_button_object(action):OBJ_HANDLE_NULL;
 }
 
 static void party_open_commands(int64_t obj,float y)

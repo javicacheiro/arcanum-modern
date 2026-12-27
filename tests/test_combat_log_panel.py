@@ -255,7 +255,7 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
     subprocess.run([str(path / 'test')], check=True)
 
 # Clicks over the log are HUD clicks, and the log sees the wheel before the zoom.
-assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_region(float x,float y)\n{', '\n}')
+assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_fixed_region(float x,float y)\n{', '\n}')
 events = cut(modern, 'static bool handle_ui_event(SDL_Event* event)\n{', '\n}')
 assert events.index('tactical_log_event(event)') < events.index('world_zoom_event(event)')
 for action, call in ((1106, 'tactical_log_toggle();'), (1113, 'tactical_log_resize(TACTICAL_LOG_STEP);'),

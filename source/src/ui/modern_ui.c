@@ -262,6 +262,8 @@ static float tactical_log_hint_x(SDL_FRect tip,float x,float y);
 static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
+static int64_t party_aimed(void);
+static SDL_FRect party_hint;
 static int hit(float x,float y);
 static void draw_tactical_spells(void);
 static bool selector_item_binding(int action,int64_t* item,int* spell);

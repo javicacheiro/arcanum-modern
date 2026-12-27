@@ -23,13 +23,17 @@ static bool hit_hint_visible;
 static SDL_FRect hit_hint_rect,tactical_quote_rect;
 static bool tactical_has_preview;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
-static bool portrait_target_selected(void);
 
 int64_t modern_hover_hold(int64_t picked)
 {
     Uint64 now=SDL_GetTicks();
     TigRect rect;
-    if(hud_fixed_region(mouse_x,mouse_y) && !modern_portrait_target())picked=OBJ_HANDLE_NULL;
+    /* A portrait in the initiative bar describes its opponent only while pointed at. */
+    int64_t portrait=modern_portrait_target();
+    if(portrait) {
+        hover_hold.object=OBJ_HANDLE_NULL;return portrait;
+    }
+    if(hud_fixed_region(mouse_x,mouse_y))picked=OBJ_HANDLE_NULL;
     if(hover_hold.object && (gamepad.active || native_panel() || !obj_handle_is_valid(hover_hold.object)
         || !objid_is_equal(hover_hold.id,obj_get_id(hover_hold.object))
         || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect))))) {
@@ -79,8 +83,7 @@ static bool hover_panel_covers(float x,float y)
     if(!hover_hold.object || SDL_GetTicks()-hover_hold.drawn>=HOVER_SHOWN || !inside(hover_hold.panel,x,y))return false;
     int64_t character=modern_click_character((int)(x*hrp_iso_window_width_get()/canvas_w),(int)(y*hrp_iso_window_height_get()/canvas_h));
     if(!character)return true;
-    /* The panel of a portrait target stays open, so whoever is behind it must remain in reach. */
-    return character!=hover_hold.object && !hover_hold.behind && !portrait_target_selected();
+    return character!=hover_hold.object && !hover_hold.behind;
 }
 
 /* Empty once the panel is no longer on screen. */
