@@ -6220,7 +6220,7 @@ void sub_458C00(int spell, int64_t obj)
     MagicTechRunInfo* run_info;
     AnimFxListEntry* fx_info;
 
-    if (obj == OBJ_HANDLE_NULL
+    if (obj != OBJ_HANDLE_NULL
         && magictech_id_to_run_info(spell, &run_info)
         && animfx_id_get(&spell_eye_candies, run_info->spell * 6 + MAGICTECH_EYE_CANDY_TYPE_PROJECTILE, &fx_info)) {
         if (tig_art_exists(fx_info->light_art_id) == TIG_OK) {
