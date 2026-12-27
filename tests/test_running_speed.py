@@ -142,7 +142,7 @@ int main(void) {
 
     /* One row directly below Always Run, and only there. */
     reset();running_speed=1;
-    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==133)==(tab==0 && i==6));
+    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==100+OPTIONS_GAME_ROW)==(tab==0 && i==6));
     const char* const names[]={"Normal","2×","4×","8×"};
     for(int i=0;i<4;i++) {
         assert(running_speed==speeds[i]);draw(0,6);
