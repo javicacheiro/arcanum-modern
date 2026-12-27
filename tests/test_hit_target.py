@@ -200,7 +200,12 @@ hover = function(bottom, "static bool draw_bottom_hover(SDL_FRect content)")
 assert hover.index("modern_hover_details()") < hover.index("!hover_hold.object") < hover.index("hover_panel_drawn(frame,detail->hit.shown);")
 assert "extra_icons" not in header + intgame + bottom + read("ui/modern_panels.inc")
 quote = function(read("ui/modern_combat.inc"), "static void draw_tactical_preview(void)")
-assert quote.index("SDL_RenderLine") < quote.index("if(hit_hint_visible)return;") < quote.index("fill(tactical_quote_rect")
+cost = function(read("ui/modern_combat_panel.inc"), "static void draw_combat_cost(const ModernCombatPreview* p)")
+assert "hit_hint" not in cost and "chance" not in cost
+listed = "if(button_count<MAX_BUTTONS)buttons[button_count++]=(Button){b,COMBAT_AIM_ACTION+i,ready};"
+aim_buttons = function(read("ui/modern_combat_panel.inc"), "static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)")
+assert listed in aim_buttons
+aim_buttons = aim_buttons.replace(listed, "aims[aim_count].r=b;aims[aim_count].action=COMBAT_AIM_ACTION+i;aims[aim_count].enabled=ready;")
 examine = function(intgame, "void intgame_examine_critter(int64_t pc_obj, int64_t critter_obj, char* str)")
 assert examine.index("modern_details_capture = NULL;") < examine.index("sub_554830(") < examine.index("modern_details_capture = capture;")
 
@@ -237,10 +242,10 @@ static int64_t actor=1;static int64_t combat_input_actor(void){return actor;}
 static int round_number=1;static int combat_turn_based_turn_get(void){return round_number;}
 static bool ready=true;static bool combat_input_ready(int64_t o){return ready && o==actor;}
 static int SDL_GetKeyFromScancode(int s,int m,bool e){(void)m;(void)e;return s;}
-static const char* key_aim_name(int location){static const char* names[]={",",".","/"};return names[location];}
+static const char* key_aim_name(int location){static const char* names[]={", (comma)",".","/"};return names[location];}
 static struct { SDL_FRect r; int action; char label[128]; bool lit,enabled; } aims[4];static int aim_count;
-static void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available)
-{aims[aim_count].r=r;aims[aim_count].action=action;aims[aim_count].lit=selected;aims[aim_count].enabled=available;snprintf(aims[aim_count++].label,128,"%s",label);}
+static SDL_FRect points_bar;
+static SDL_FRect combat_points_rect(void){return points_bar;}
 static bool native_panel(void){return panel_open;}
 static bool obj_handle_is_valid(int64_t o){return o && !gone[o];}
 static ObjectID obj_get_id(int64_t o){return (ObjectID){ids[o]};}
@@ -276,6 +281,14 @@ static SDL_FRect box;
 static void hud_panel(SDL_FRect r){box=r;}
 """ + panel.replace("static bool health_actor_visible(int64_t actor,TigRect* rect);",
                     "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}").replace("static bool tactical_active(void);\nstatic void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available);\n", "") + r"""
+#define COMBAT_TEXT_LEAST .62f
+static const SDL_Color PANEL_LIGHT={247,230,194,255},MUTED={3,3,3,255};
+static void fill(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
+static void outline(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
+static void combat_text(int f,const char* t,SDL_FRect r,int align,SDL_Color c,float size)
+{(void)f;assert(align==1 && size>=COMBAT_TEXT_LEAST && button_text_bounds(0,t).w*size<=r.w+.1f);
+ aims[aim_count].lit=c.r==PANEL_LIGHT.r;snprintf(aims[aim_count++].label,128,"%s",t);}
+""" + aim_buttons + r"""
 static bool covers(int64_t under){reached=under;return hover_panel_covers(mouse_x,mouse_y);}
 static const SDL_FRect card={440,560,744,170};
 static bool explained=true;
@@ -362,6 +375,8 @@ int main(void)
     hit_hint_visible=true;hit_hint_rect=(SDL_FRect){500,496,400,60};assert(hover_panel_clear(notice)==450);
     hit_hint_visible=false;tactical_has_preview=true;tactical_quote_rect=(SDL_FRect){600,490,400,60};assert(hover_panel_clear(notice)==444);
     tactical_quote_rect=(SDL_FRect){20,490,400,60};assert(hover_panel_clear(notice)==card.y-46);
+    /* The points of a turn stand between the panel and the notice. */
+    points_bar=(SDL_FRect){480,card.y-44,640,38};assert(hover_panel_clear(notice)==points_bar.y-46);points_bar=(SDL_FRect){0};
     now+=1000;assert(hover_panel_clear(notice)==665);tactical_quote_rect=(SDL_FRect){600,640,400,60};assert(hover_panel_clear(notice)==594);
     tactical_has_preview=false;
 
@@ -436,7 +451,8 @@ modern, combat = read("ui/modern_ui.c"), read("ui/modern_combat.inc")
 region = function(modern, "static bool hud_region(float x,float y)")
 hint = function(modern, "static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,float max_width)")
 assert hint.index("tip.y=hover_panel_clear(tip);") < hint.index("hud_panel(tip);")
-assert quote.index("tactical_quote_rect=(SDL_FRect){0};") < quote.index("return;") < quote.index("tactical_quote_rect=(SDL_FRect){x,y,width,height};")
+assert quote.index("tactical_quote_rect=(SDL_FRect){0};") < quote.index("return;") < quote.index("draw_combat_cost(p);")
+assert "tactical_quote_rect=(SDL_FRect){x,y,w,h};" in cost
 assert "hover_panel_covers" not in function(modern, "static bool hud_fixed_region(float x,float y)")
 handler = function(modern, "static bool handle_ui_event(SDL_Event* event)")
 buttons = handler[handler.index("    if(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP) {\n        mouse_x="):]
@@ -445,15 +461,6 @@ gate = function(modern, "static bool handle_event(SDL_Event* event)")
 assert gate.index("handle_ui_event(event)") < gate.index("world_button_press(event, consumed);")
 assert "if(hud_region(x*canvas_w,y*canvas_h))return true;" in function(modern, "static bool world_zoom_event(SDL_Event* event)")
 assert "|| tactical_preview_over_hud())return;" in quote
-# Above the bar, the panel leaves name and action points in the bar.
-content = function(combat, "static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)")
-condition = content[content.index("if(!draw_bottom_hover(info)"):]
-condition = condition[condition.index("(") + 1:condition.index(") {")]
-assert content.index(condition) < content.index("combat_action_points_get()") < content.index("tr(\"Après :\",\"After:\")")
-above = [line for line in hover.splitlines() if "hover_panel_above" in line]
-assert len(above) == 2 and hover.index(above[0]) < hover.index("return false;")
-assert hover.index("if(needed>content.h") < hover.index(above[1]) < hover.index("hover_panel_drawn(frame,detail->hit.shown);")
-
 compile_and_run("clicks on and around the panel", prelude + r"""
 typedef unsigned Uint32;
 enum { SDL_EVENT_MOUSE_BUTTON_DOWN=1, SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT=1, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT,
@@ -478,8 +485,7 @@ static bool tactical_active(void){return true;}
 static int hit(float x,float y){(void)x;(void)y;return button;}
 static int hotbar_offset(void){return 0;}
 static void menu_button_sound(int a,int s){(void)a;(void)s;}
-static bool described; static bool hover_panel_above;
-static bool draw_bottom_hover(int info){(void)info;return described;}
+static int64_t modern_combat_subject(void){return portrait?portrait:tactical_aimed;}
 """ + region + function(combat, "static bool tactical_preview_over_hud(void)")
     + function(modern, "static void world_button_press(const SDL_Event* event,bool consumed)") + r"""
 static bool handle(SDL_Event* event)
@@ -493,7 +499,6 @@ static bool world(int button,bool down)
     SDL_Event event={down?SDL_EVENT_MOUSE_BUTTON_DOWN:SDL_EVENT_MOUSE_BUTTON_UP,{800,600,down,button}};
     bool consumed=handle(&event);world_button_press(&event,consumed);return !consumed;
 }
-static bool identity(void){int info=0;return """ + condition + r""";}
 int main(void)
 {
     for(int b=SDL_BUTTON_LEFT;b<=SDL_BUTTON_RIGHT;b++) {
@@ -519,6 +524,5 @@ int main(void)
     locked=true;assert(!tactical_preview_over_hud());locked=false;portrait=true;assert(!tactical_preview_over_hud());
     hud_hidden=true;assert(!hud_region(1,1));
     /* The bar keeps the active character unless the description is drawn there. */
-    assert(identity());described=true;assert(!identity());hover_panel_above=true;assert(identity());
 }
 """)

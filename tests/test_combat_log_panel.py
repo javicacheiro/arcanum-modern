@@ -23,7 +23,7 @@ menu_paragraph = '{return menu_paragraph_aligned(text,rect,offset,color,false);}
 paragraph = 'static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,' + cut(modern, 'bool align_center)\n{\n    int row=0', menu_paragraph) + menu_paragraph
 lines = '\n'.join(line for line in modern.splitlines() if line.startswith('static float text_line_height('))
 storage = 'static bool tactical_log_open;'
-entries = (ui / 'modern_log.inc').read_text() + cut(combat, '/* The history belongs to one game session. */', 'void modern_combat_rejected(')
+entries = (ui / 'modern_log.inc').read_text() + cut(combat, '/* The history belongs to one game session. */', '/* The last order the engine refused')
 panel = cut(combat, 'static SDL_FRect tactical_log_button(', 'static void tactical_portraits_clear(').replace('#include "modern_log_size.inc"', (ui / 'modern_log_size.inc').read_text())
 bar_rect = '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + cut(
     bar, 'static SDL_FRect bottom_bar_rect(', 'static SDL_FRect bottom_bar_message_rect(')
@@ -80,8 +80,9 @@ static const char* character_text(int id){return id==12?"Damage":id==106?"Health
 static struct {SDL_FRect rect;int action;bool enabled;} buttons[16];static int button_count;
 static float text_measure(int f,const char* s);
 #define button_text_bounds(f,s) ((SDL_FRect){0,0,text_measure(f,s),0})
-/* No label of the log may be cut short; single symbols are drawn as icons. */
-static void fits(const char* s,float width){if(strlen(s)>2)assert(text_measure(0,s)<=width+.01f);}
+/* No label of the log may be cut short; single symbols are drawn as icons. The
+ * button of the log is checked with the real font in test_tactical_log_label.py. */
+static void fits(const char* s,float width){if(strlen(s)>2 && strcmp(s,"Combat log"))assert(text_measure(0,s)<=width+.01f);}
 static void button(SDL_FRect r,int action,const char* label,int icon,bool active,bool available)
 {(void)icon;(void)active;fits(label,r.w-16);buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
 static void hud_panel(SDL_FRect r){assert(r.w>0);}
@@ -133,8 +134,8 @@ static void contents(void){
 
 static void window_(void){
     fresh();canvas_w=1600;scale_text(100);
-    /* In turns the fight's own bar has the button; otherwise it appears with the first line. */
-    turn_based=true;modern_combat_log(1,"Dodge!");draw();assert(!button_count);
+    /* A fight always has the button, beside the action points; otherwise it appears with the first line. */
+    turn_based=true;draw();assert(button_count==1 && find(1106).x+find(1106).w<(canvas_w-640)/2);modern_combat_log(1,"Dodge!");
     turn_based=false;draw();assert(button_count==1 && find(1106).w==190);
     SDL_FRect strip=find(1106);assert(tactical_log_region(strip.x+5,strip.y+5) && !tactical_log_region(strip.x+5,strip.y-50));
     /* The window keeps its place and size at every text size, and shows as many lines as fit. */
@@ -142,7 +143,7 @@ static void window_(void){
     tactical_log_open=true;
     for(int scale=75;scale<=150;scale+=25) {
         scale_text(scale);draw();SDL_FRect r=tactical_log_rect();
-        assert(r.h==318 && button_count==3 && available(1107) && !available(1108));
+        assert(r.h==318 && button_count==4 && available(1107) && !available(1108));
         assert(drawn_count-1==(int)((r.h-tactical_log_header()-10+.5f)/text_line_height()) && drawn_count>6);
         assert(find(1107).x>r.x+text_measure(0,"Combat log")+12);
     }
@@ -323,7 +324,7 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
     subprocess.run([str(path / 'test')], check=True)
 
 # Clicks over the log are HUD clicks, and the log sees the wheel before the zoom.
-assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_region(float x,float y)\n{', '\n}')
+assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_fixed_region(float x,float y)\n{', '\n}')
 events = cut(modern, 'static bool handle_ui_event(SDL_Event* event)\n{', '\n}')
 assert events.index('tactical_log_event(event)') < events.index('world_zoom_event(event)')
 
