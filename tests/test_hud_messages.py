@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check complete HUD message wrapping with the real UTF-8 paragraph renderer."""
 from pathlib import Path
-import os, subprocess, tempfile
+import shlex, os, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 ui=(root/'source/src/ui/modern_ui.c').read_text()
 bottom=(root/'source/src/ui/modern_bottom_bar.inc').read_text()
@@ -35,6 +35,8 @@ static uint64_t message_time,now=1;
 static float canvas_w=1600,canvas_h=900;
 static SDL_Color GOLD,MUTED;
 static SDL_FRect box;
+static float log_clear=2000;
+static float tactical_log_clear_width(float w){return fminf(w,log_clear);}
 static uint64_t SDL_GetTicks(void){return now;}
 static void fill(SDL_FRect r,SDL_Color c){(void)c;box=r;}
 static void outline(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
@@ -58,6 +60,7 @@ int main(void){
  for(int i=0;i<8;i++)strcat(long_text,"Description complète : forêt, débris. Ёжик и ёлка. Český text. ");
  strcpy(message_text,long_text);assert(hud_message_expanded());
  for(int w=1200;w<=1600;w+=400){canvas_w=w;check(long_text);}
+ log_clear=368;check(long_text);assert(box.w==368);log_clear=2000; /* Beside the combat log. */
  now=3999;assert(hud_message_expanded());
  now=4000;assert(!hud_message_expanded() && !hud_message_visible());
  strcpy(message_text,"Short message");assert(hud_message_visible());
@@ -67,5 +70,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-hud-message-') as d:
  p=Path(d);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-lm','-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-lm','-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

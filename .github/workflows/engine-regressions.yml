@@ -24,10 +24,16 @@ jobs:
           sparse-checkout: |
             /source/src/
             /shared/world_updates_format.h
+            /shared/world_updates_codec.c
+            /shared/world_updates_codec.h
             /source/first_party/tig/src/database.c
+            /source/first_party/tig/src/art.c
+            /source/first_party/tig/include/tig/art.h
+            /source/first_party/tig/include/tig/types.h
             /source/first_party/tig/include/tig/database.h
             /source/first_party/tig/src/compat.c
             /source/first_party/tig/src/file.c
+            /source/first_party/tig/src/find_file.c
             /source/first_party/tig/src/font.c
             /source/first_party/tig/src/core.c
             /source/first_party/tig/src/message.c
@@ -50,6 +56,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_ce_gameplay_parity.py
+          python3 tests/test_campaign_routes.py
+          python3 tests/test_campaign_endings.py
           python3 tests/test_party_reaction.py
           python3 tests/test_follower_limit.py
           python3 tests/test_ce_combat_parity.py
@@ -73,6 +81,9 @@ jobs:
       - name: Check mouse scrolling at fullscreen display edges
         if: ${{ !cancelled() }}
         run: python3 tests/test_mouse_scroll.py
+      - name: Check edge scrolling speed, limits and persistence
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_edge_scroll_speed.py
       - name: Check that a hidden controller pointer does not pan the camera
         if: ${{ !cancelled() }}
         run: python3 tests/test_gamepad_edge_pan.py
@@ -84,6 +95,7 @@ jobs:
           python3 tests/test_critical_ui.py
           python3 tests/test_ce_spell_cost.py
           python3 tests/test_combat_click.py
+          python3 tests/test_force_attack.py
           python3 tests/test_combat_overlap.py
           python3 tests/test_combat_cost_quote.py
           python3 tests/test_combat_hover.py
@@ -95,9 +107,20 @@ jobs:
           python3 tests/test_combat_exit.py
           python3 tests/test_companion_movement.py
           python3 tests/test_combat_diagnostics.py
+      - name: Check key bindings and held attack keys
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_binding.py
+          python3 tests/test_qol_preferences.py
       - name: Check bounded diagnostic logs
         if: ${{ !cancelled() }}
         run: python3 tests/test_diagnostic_log_rotation.py
+      - name: Check empty file glob cleanup
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_find_file.py
+      - name: Check miscellaneous art-ID encoding
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_misc_art_id.py
       - name: Check missing-art cache placement
         if: ${{ !cancelled() }}
         run: python3 tests/test_missing_art_cache.py
@@ -124,9 +147,20 @@ jobs:
         run: |
           python3 tests/test_background_names.py
           python3 tests/test_sheet_labels.py
-      - name: Check compact tactical log caption
+      - name: Check the combat log button in its corner
         if: ${{ !cancelled() }}
-        run: python3 tests/test_tactical_log_label.py
+        run: python3 tests/test_combat_log_button.py
+      - name: Check the combat mode toggles and End turn button
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_toggles.py
+          python3 tests/test_end_turn_button.py
+      - name: Check the combat log panel and its entries
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_log_panel.py
+          python3 tests/test_combat_feedback.py
+          python3 tests/test_hud_messages.py
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py
@@ -149,6 +183,12 @@ jobs:
           python3 tests/test_floating_text_utf8.py
           python3 tests/test_player_text.py
           python3 tests/test_map_note_editing.py
+      - name: Check local map coordinates and party routes
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_map_coordinates.py
+          python3 tests/test_map_route.py
+          python3 tests/test_map_travel.py
       - name: Check UTF-8 Classic text
         if: ${{ !cancelled() }}
         run: python3 tests/test_classic_utf8.py
@@ -167,6 +207,9 @@ jobs:
       - name: Check bounded main menu text copies
         if: ${{ !cancelled() }}
         run: python3 tests/test_mainmenu_text_copy.py
+      - name: Check that long Classic menu entries stay inside the panel
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_mainmenu_text_fit.py
       - name: Check long names on the Classic character sheet
         if: ${{ !cancelled() }}
         run: python3 tests/test_charedit_long_names.py
@@ -210,6 +253,7 @@ jobs:
           python3 tests/test_general_stores.py
           python3 tests/test_panel_preferences.py
           python3 tests/test_inventory_icon_fallback.py
+          python3 tests/test_ui_icon_cache.py
       - name: Check item targeting and consumable scrolls
         if: ${{ !cancelled() }}
         run: python3 tests/test_item_direct_use.py

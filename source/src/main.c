@@ -107,7 +107,6 @@ int main(int argc, char** argv)
     }
 
     TigInitInfo init_info;
-    TigVideoScreenshotSettings screenshotter;
     GameInitInfo game_init_info;
     const HighResConfig* highres_config;
     char* pch;
@@ -262,10 +261,6 @@ int main(int argc, char** argv)
         modern_graphics_init(startup_window);
         SDL_PumpEvents();
     }
-
-    screenshotter.key = SDL_SCANCODE_F12;
-    screenshotter.field_4 = 0;
-    tig_video_screenshot_set_settings(&screenshotter);
 
     intgame_set_iso_window_width(init_info.width);
     intgame_set_iso_window_height(init_info.height);
@@ -868,25 +863,25 @@ void handle_mouse_scroll(void)
 
     if (mouse_state.x < tolerance) {
         if (mouse_state.y < tolerance) {
-            scroll_start(SCROLL_DIRECTION_UP_LEFT);
+            scroll_start_edge(SCROLL_DIRECTION_UP_LEFT);
         } else if (mouse_state.y >= height - tolerance) {
-            scroll_start(SCROLL_DIRECTION_DOWN_LEFT);
+            scroll_start_edge(SCROLL_DIRECTION_DOWN_LEFT);
         } else {
-            scroll_start(SCROLL_DIRECTION_LEFT);
+            scroll_start_edge(SCROLL_DIRECTION_LEFT);
         }
     } else if (mouse_state.x >= width - tolerance) {
         if (mouse_state.y < tolerance) {
-            scroll_start(SCROLL_DIRECTION_UP_RIGHT);
+            scroll_start_edge(SCROLL_DIRECTION_UP_RIGHT);
         } else if (mouse_state.y >= height - tolerance) {
-            scroll_start(SCROLL_DIRECTION_DOWN_RIGHT);
+            scroll_start_edge(SCROLL_DIRECTION_DOWN_RIGHT);
         } else {
-            scroll_start(SCROLL_DIRECTION_RIGHT);
+            scroll_start_edge(SCROLL_DIRECTION_RIGHT);
         }
     } else {
         if (mouse_state.y < tolerance) {
-            scroll_start(SCROLL_DIRECTION_UP);
+            scroll_start_edge(SCROLL_DIRECTION_UP);
         } else if (mouse_state.y >= height - tolerance) {
-            scroll_start(SCROLL_DIRECTION_DOWN);
+            scroll_start_edge(SCROLL_DIRECTION_DOWN);
         } else {
             scroll_stop();
         }

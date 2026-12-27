@@ -165,6 +165,7 @@ static void intgame_mt_spells_enable(void);
 static int find_interface_window_index(int x, int y);
 static void sub_5517F0(void);
 static bool sub_5518C0(int x, int y);
+static void intgame_force_attack_cursor_sync(int64_t actor);
 static void sub_551910(TigMessage* msg);
 static void sub_551A10(int64_t obj);
 static void intgame_force_fullscreen(void);
@@ -2865,6 +2866,7 @@ void intgame_process_event(TigMessage* msg)
                 fake_mouse_move.data.mouse.y = mouse_state.y;
                 fake_mouse_move.data.mouse.event = TIG_MESSAGE_MOUSE_MOVE;
                 sub_553A70(&fake_mouse_move);
+                intgame_force_attack_cursor_sync(pc_obj);
             }
             break;
         default:
@@ -3301,10 +3303,44 @@ static bool intgame_attack_mode(int64_t actor)
 /* Original held-key targeting, shared by commands, cursor and hit previews. */
 static int intgame_called_shot(void)
 {
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_COMMA)) return HIT_LOC_HEAD;
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_PERIOD)) return HIT_LOC_ARM;
-    if (tig_kb_is_key_pressed(SDL_SCANCODE_SLASH)) return HIT_LOC_LEG;
+    if (modern_aim_key(0)) return HIT_LOC_HEAD;
+    if (modern_aim_key(1)) return HIT_LOC_ARM;
+    if (modern_aim_key(2)) return HIT_LOC_LEG;
     return HIT_LOC_TORSO;
+}
+
+/* The held key turns a conversation click into an attack. Outside combat only. */
+static bool intgame_force_attack_target(int64_t actor, int64_t target)
+{
+    return modern_force_attack_key()
+        && intgame_mode_get() == INTGAME_MODE_MAIN
+        && !intgame_attack_mode(actor)
+        && inven_ui_drag_item_obj_get() == OBJ_HANDLE_NULL
+        && target != OBJ_HANDLE_NULL && target != actor
+        && obj_handle_is_valid(target)
+        && obj_field_int32_get(target, OBJ_F_TYPE) == OBJ_TYPE_NPC
+        && !(obj_field_int32_get(target, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF))
+        && !critter_is_dead(target)
+        && !player_is_local_pc_obj(critter_pc_leader_get(target));
+}
+
+static bool intgame_force_attack_hovered(int64_t actor)
+{
+    TigMouseState mouse;
+    return intgame_force_attack_target(actor, object_hover_obj_get())
+        && tig_mouse_get_state(&mouse) == TIG_OK
+        && sub_5518C0(mouse.x, mouse.y)
+        && !modern_ui_covers_pointer();
+}
+
+/* The classic interface has no cursor sync of its own. */
+static void intgame_force_attack_cursor_sync(int64_t actor)
+{
+    static bool shown;
+    bool hovered = intgame_force_attack_hovered(actor);
+    if (hovered == shown) return;
+    shown = hovered;
+    modern_intgame_cursor_sync();
 }
 
 // 0x54ED30
@@ -3320,6 +3356,7 @@ void sub_54ED30(TargetDescriptor* td)
     AnimID anim_id;
     int anim;
     bool v26 = false;
+    bool in_place = tig_kb_get_modifier(SDL_KMOD_SHIFT);
 
     pc_obj = combat_input_actor();
 
@@ -3373,9 +3410,12 @@ void sub_54ED30(TargetDescriptor* td)
     } else {
         // Entering combat interrupts the attacker's animation. Remember the
         // intent first, then resolve the click against the new combat state.
-        bool engage = obj_type_is_critter(target_type)
+        bool forced = !td->is_loc && intgame_force_attack_target(pc_obj, td->obj);
+        bool engage = forced || (obj_type_is_critter(target_type)
             && !combat_critter_is_combat_mode_active(pc_obj)
-            && combat_attacks_party(td->obj, pc_obj);
+            && combat_attacks_party(td->obj, pc_obj));
+        // Shift can be the force key, so it must not also hold the attacker in place.
+        if (forced) in_place = false;
         if (engage) {
             combat_critter_activate_combat_mode(pc_obj);
         }
@@ -3391,7 +3431,9 @@ void sub_54ED30(TargetDescriptor* td)
                 && !(obj_field_int32_get(td->obj, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF))
                 && !critter_is_dead(td->obj)
                 && (!combat_turn_based_is_active() || combat_input_actor() == pc_obj);
-            combat_log_engagement(pc_obj, td->obj, ready ? "attack" : "cancelled");
+            combat_log_engagement(pc_obj, td->obj, forced
+                ? (ready ? "forced_attack" : "forced_cancelled")
+                : (ready ? "attack" : "cancelled"));
             if (!ready) return;
         }
 
@@ -3427,7 +3469,7 @@ void sub_54ED30(TargetDescriptor* td)
                         v26 = true;
                     }
                 } else {
-                    if (tig_kb_get_modifier(SDL_KMOD_SHIFT)) {
+                    if (in_place) {
                         anim = AG_ATTEMPT_ATTACK;
                     } else {
                         anim = AG_ATTACK;
@@ -3564,7 +3606,6 @@ void sub_54ED30(TargetDescriptor* td)
             if (intgame_firearms_requirement(pc_obj, weapon_obj, text, sizeof(text))) {
                 UiMessage message = { .type = UI_MSG_TYPE_FEEDBACK, .str = text };
                 intgame_message_window_display_msg(&message);
-                modern_combat_event(pc_obj, td->obj, text);
             }
             return;
         }
@@ -3599,7 +3640,7 @@ void sub_54ED30(TargetDescriptor* td)
 
         unsigned int flags = 0;
         if (tig_net_is_active()) {
-            if (tig_kb_get_modifier(SDL_KMOD_SHIFT)) {
+            if (in_place) {
                 flags |= 0x100;
             } else if (tig_kb_get_modifier(SDL_KMOD_CTRL)
                 || ((!tig_kb_get_modifier(SDL_KMOD_NUM) || get_always_run(pc_obj))
@@ -3660,7 +3701,7 @@ void sub_54ED30(TargetDescriptor* td)
             } else {
                 if (sub_424070(pc_obj, 3, false, false)
                     && anim_goal_add(&goal_data, &anim_id)) {
-                    if (tig_kb_get_modifier(SDL_KMOD_SHIFT)) {
+                    if (in_place) {
                         sub_436C50(anim_id);
                     } else if (tig_kb_get_modifier(SDL_KMOD_CTRL)) {
                         turn_on_running(anim_id);
@@ -3691,7 +3732,7 @@ void sub_54ED30(TargetDescriptor* td)
 
             if (anim_goal_add(&goal_data, &anim_id)
                 && !tig_net_is_active()) {
-                if (tig_kb_get_modifier(SDL_KMOD_SHIFT)) {
+                if (in_place) {
                     sub_436C50(anim_id);
                 } else if (tig_kb_get_modifier(SDL_KMOD_CTRL)) {
                     turn_on_running(anim_id);
@@ -3720,7 +3761,7 @@ void sub_54ED30(TargetDescriptor* td)
     }
 
     // 0x54FB19
-    if (tig_kb_get_modifier(SDL_KMOD_SHIFT)) {
+    if (in_place) {
         sub_436C50(anim_id);
     } else {
         if (tig_kb_get_modifier(SDL_KMOD_CTRL)) {
@@ -4147,7 +4188,7 @@ void intgame_message_window_display_msg(UiMessage* ui_message)
     if (ui_message->type >= UI_MSG_TYPE_POISON
         && ui_message->type <= UI_MSG_TYPE_FEEDBACK) {
         if(!modern_details_capture)modern_ui_message(ui_message->str);
-        if ((ui_message->type == UI_MSG_TYPE_FEEDBACK || ui_message->type == UI_MSG_TYPE_EXCLAMATION) && combat_turn_based_is_active())
+        if ((ui_message->type == UI_MSG_TYPE_FEEDBACK || ui_message->type == UI_MSG_TYPE_EXCLAMATION))
             modern_combat_log(combat_input_actor(), ui_message->str);
     }
     sub_552770(ui_message);
@@ -6320,7 +6361,8 @@ static void intgame_refresh_cursor_internal(bool force)
 
         art_num = intgame_mode_cursors[intgame_mode_get()];
         if (art_num == -1) {
-            if (have_weapon || (pc_obj != OBJ_HANDLE_NULL && intgame_attack_mode(pc_obj))) {
+            if (have_weapon || (pc_obj != OBJ_HANDLE_NULL
+                    && (intgame_attack_mode(pc_obj) || intgame_force_attack_hovered(pc_obj)))) {
                 switch (intgame_called_shot()) {
                 case HIT_LOC_HEAD: art_num = 818; break; // Cursor-Called-Head.ART
                 case HIT_LOC_ARM: art_num = 819; break; // Cursor-Called-Arm.ART

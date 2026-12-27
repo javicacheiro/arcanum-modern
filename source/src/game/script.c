@@ -1,5 +1,5 @@
 #include "game/modern_house.h"
-#include "game/script.h"
+#include "game/script_internal.h"
 
 #include <limits.h>
 
@@ -13,6 +13,7 @@
 #include "game/curse.h"
 #include "game/dialog.h"
 #include "game/effect.h"
+#include "game/gamelib.h"
 #include "game/gmovie.h"
 #include "game/gsound.h"
 #include "game/item.h"
@@ -20,6 +21,7 @@
 #include "game/li.h"
 #include "game/location.h"
 #include "game/mes.h"
+#include "game/campaign/campaign_repairs.h"
 #include "game/monstergen.h"
 #include "game/mp_utils.h"
 #include "game/multiplayer.h"
@@ -91,8 +93,6 @@ static void script_set_value(ScriptValueType type, int index, ScriptState* state
 static int sub_44BC60(ScriptState* state);
 static bool sub_44C140(Script* scr, unsigned int index, ScriptCondition* entry);
 static bool sub_44C1B0(ScriptFile* script_file, unsigned int index, ScriptCondition* entry);
-static ScriptFile* script_lock(int script_id);
-static void script_unlock(int script_id);
 static bool script_file_create(ScriptFile** script_file_ptr);
 static bool script_file_destroy(ScriptFile* script_file);
 static bool cache_add(int cache_entry_id, int script_id);
@@ -3475,6 +3475,7 @@ bool cache_add(int cache_entry_id, int script_id)
 
     tig_file_fclose(stream);
 
+    campaign_repair_script(script_id, script_cache_entries[cache_entry_id].file);
     script_cache_entries[cache_entry_id].script_id = script_id;
     script_cache_entries[cache_entry_id].ref_count = 0;
 

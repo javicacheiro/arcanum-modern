@@ -214,11 +214,19 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Stealth / pickpocket | Shift + H / P |
 | Ready / unready weapons | R |
 | Last active shortcut | Shift + A |
+| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click |
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
+| Show or hide the combat log | B |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
+| Run or walk by default (hold Ctrl for the other) | X |
+| Center on your character | Home |
+| Quick save / quick load | F7 / F8 |
+| Options / screenshot | O / F12 |
 | Hide or restore the HUD in either camera mode | U |
+| Switch between the modern and classic interface | F9 |
+| Compact bars in the classic interface | F10 |
 | Zoom the world or a map | Mouse wheel |
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
@@ -245,12 +253,17 @@ or dismiss it permanently.
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
 allies with consecutive turns and action points left. In a crowd, click an
 enemy’s portrait there to mark them with a red ring, then click it again to attack
-them or use the selected spell, skill or item. **End turn** affects only the
-selected character. Choose **Auto allies** or **Manual allies** beside the combat
-log. In real time, the other companions act on their own. Press **Space** to
-switch modes. Returning to turn-based combat resumes the round with the same
-initiative order and remaining action points. You control the selected companion
-when their turn comes, even with **Auto allies** on. Your save remembers both settings.
+them or use the selected spell, skill or item. **End turn** (the green arrow)
+affects only the selected character. Two buttons in the combat panel are lit when on:
+**manual companions** (off lets the combat AI play them) and **turn-based combat**
+(off is real time, also **Space**). In real time, the other companions act on their
+own. Returning to turn-based combat resumes the round with the same initiative order
+and remaining action points. You control the selected companion when their turn comes,
+even with manual companions off. Your save remembers both settings.
+
+The **combat log**, in the bottom right corner, lists attacks and damage during fights.
+Click its title to open it. Use its buttons to make it taller, shorter or close it; the
+game remembers its height and whether it was open. Scroll it with the mouse wheel.
 
 In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
@@ -354,7 +367,7 @@ are stored with your next save. Older saves start uncapped at 100% XP gain.
 | `modern-ui/settings.ini` | Interface and gameplay preferences |
 | `modern-ui/graphics.ini` | Display mode and resolution |
 | `modern-ui/media.ini` | Replacement media preference |
-| `modern-ui/keys.ini` | Keyboard and inventory sorting bindings |
+| `modern-ui/keys.ini` | Key bindings, including inventory sorting, quick save and quick load |
 | `modern-ui/gamepad.ini` | Controller settings |
 | `modern-ui/notebook-*.txt` | Favorites, tracked quests and map notes per character |
 | `arcanum.cfg` | Engine and game settings |

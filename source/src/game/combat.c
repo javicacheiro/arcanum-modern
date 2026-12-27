@@ -1,6 +1,7 @@
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
 #include "game/combat.h"
+#include "game/campaign/campaign_repairs.h"
 #include "ui/modern_ui.h"
 #include "ui/follower_ui.h"
 #include "game/modern_autosave.h"
@@ -950,7 +951,7 @@ static void combat_report_attack(CombatContext* combat, int chance, int roll,
     snprintf(diagnostic, sizeof(diagnostic), "chance=%d roll=%d armor=%d dodge_chance=%d dodge_roll=%d dodged=%d",
         chance, roll, armor_penalty, dodge_chance, dodge_roll, dodged);
     combat_diagnostic_event("attack", combat, diagnostic, NULL, NULL);
-    if (!combat_turn_based_is_active()) return;
+    if (!combat_turn_based_is_active() && !combat_realtime_active()) return;
     MesFileEntry outcome;
     mes_file_handle_t messages = MES_FILE_HANDLE_INVALID;
     bool hit = (combat->flags & CF_HIT) != 0;
@@ -2122,9 +2123,11 @@ static void combat_dmg_impl(CombatContext* combat)
             }
         }
 
-        if (tf_level_get() != TF_LEVEL_VERBOSE) modern_combat_log(combat->target_obj, str);
+        modern_combat_damage(combat->target_obj, dam,
+            (critter_flags & OCF_FATIGUE_IMMUNE) == 0 ? combat->dam[DAMAGE_TYPE_FATIGUE] : 0,
+            combat->dam[DAMAGE_TYPE_POISON]);
         if (tf_level_get() == TF_LEVEL_VERBOSE && str[0] != '\0') {
-            tf_add(combat->target_obj, tf_type, str);
+            tf_add_unlogged(combat->target_obj, tf_type, str);
         }
 
         int poison = stat_base_get(combat->target_obj, STAT_POISON_LEVEL) + combat->dam[DAMAGE_TYPE_POISON];
@@ -2140,7 +2143,7 @@ static void combat_dmg_impl(CombatContext* combat)
                 "%s %+d",
                 mes_file_entry.str,
                 combat->dam[DAMAGE_TYPE_POISON]);
-            tf_add(combat->target_obj, TF_TYPE_GREEN, str);
+            tf_add_unlogged(combat->target_obj, TF_TYPE_GREEN, str);
         }
 
         if (!modern_compat_get()->no_xp_per_hit
@@ -2222,12 +2225,13 @@ static void combat_dmg_impl(CombatContext* combat)
         }
         object_hp_damage_set(combat->target_obj, hp_dam);
 
+        modern_combat_damage(combat->target_obj, dam, 0, 0);
         if (tf_level_get() == TF_LEVEL_VERBOSE) {
             mes_file_entry.num = 1; // "HT"
             mes_get_msg(combat_mes_file, &mes_file_entry);
 
             snprintf(str, sizeof(str), "%s %d", mes_file_entry.str, dam);
-            tf_add(combat->target_obj, TF_TYPE_WHITE, str);
+            tf_add_unlogged(combat->target_obj, TF_TYPE_WHITE, str);
         }
 
         if (object_hp_current(combat->target_obj) > 0) {
@@ -2372,7 +2376,10 @@ void combat_apply_weapon_wear(CombatContext* combat)
                 mes_file_entry.num = 1; // "HT"
                 mes_get_msg(combat_mes_file, &mes_file_entry);
                 snprintf(str, sizeof(str), "%d %s", dam, mes_file_entry.str);
+                tf_add_unlogged(combat->attacker_obj, TF_TYPE_RED, str);
+                str[0] = '\0';
             }
+            modern_combat_damage(combat->attacker_obj, dam, 0, 0);
 
             // Apply damage to the target.
             object_hp_damage_set(combat->attacker_obj,
@@ -2416,7 +2423,8 @@ void combat_heal(CombatContext* combat)
     int index;
     unsigned int critter_flags;
     bool unressurectable = false;
-    bool v2 = false;
+    bool resurrected = false;
+    CampaignResurrection resurrection = { 0 };
     tig_art_id_t art_id;
 
     type = obj_field_int32_get(combat->target_obj, OBJ_F_TYPE);
@@ -2446,7 +2454,12 @@ void combat_heal(CombatContext* combat)
             unressurectable = true;
         }
 
-        if (!object_script_execute(combat->attacker_obj, combat->target_obj, combat->weapon_obj, SAP_RESURRECT, 0) || unressurectable) {
+        if (type == OBJ_TYPE_NPC) {
+            resurrection = campaign_resurrection_begin(combat->target_obj);
+        }
+        bool allowed = object_script_execute(combat->attacker_obj, combat->target_obj, combat->weapon_obj, SAP_RESURRECT, 0);
+        campaign_resurrection_after_script(resurrection);
+        if (!allowed || unressurectable) {
             magictech_error_unressurectable(combat->target_obj);
             return;
         }
@@ -2456,7 +2469,7 @@ void combat_heal(CombatContext* combat)
         art_id = tig_art_id_frame_set(art_id, 0);
         object_set_current_aid(combat->target_obj, art_id);
 
-        v2 = true;
+        resurrected = true;
 
         combat_remove_blood_splotch(combat->target_loc);
         ai_stop_fleeing(combat->target_obj);
@@ -2586,7 +2599,11 @@ void combat_heal(CombatContext* combat)
         }
     }
 
-    if (v2 && type != OBJ_TYPE_PC) {
+    if (resurrection.active) {
+        campaign_resurrection_finish(resurrection, combat->target_obj, (combat->dam_flags & CDF_REANIMATE) != 0);
+    }
+
+    if (resurrected && type != OBJ_TYPE_PC) {
         sub_4AD6E0(combat->target_obj);
     }
 
@@ -3533,7 +3550,10 @@ void combat_turn_based_end(void)
 
     if (combat_turn_based_active) {
         combat_turn_based_active = false;
-        if (!in_combat_reset && combat_turn_based) modern_autosave_after_combat();
+        if (!in_combat_reset && combat_turn_based) {
+            combat_log_control(OBJ_HANDLE_NULL, combat_input_actor(), "return_to_exploration");
+            modern_autosave_after_combat();
+        }
 
         sub_423FE0(NULL);
 

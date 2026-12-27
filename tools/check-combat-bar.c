@@ -16,8 +16,8 @@ int main(int argc,char** argv)
     assert(tactical_active() && combat_input_ready(pc));
     message_text[0]=0;capture_footer(argv[3],"combat-ready");
     SDL_FRect frame=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
-    const int commands[]={1103,5,6,1104,1105,1109,1106,1100};
-    for(int i=0;i<8;i++) {
+    const int commands[]={1103,5,6,1104,1105,1109,1100};
+    for(int i=0;i<7;i++) {
         SDL_FRect r=action_rect(commands[i]);assert(inside(frame,r.x+r.w/2,r.y+r.h/2));
         assert(tactical_region(r.x+r.w/2,r.y+r.h/2));
     }
@@ -28,8 +28,10 @@ int main(int argc,char** argv)
     held_click(6);assert(selector==1);held_click(840);
     held_click(5);assert(selector==2);held_click(840);
     assert(combat_action_points_get()==points);
-    held_click(1106);assert(tactical_log_open);capture_footer(argv[3],"combat-log");
-    SDL_FRect log=tactical_log_rect();assert(log.y+log.h<frame.y);held_click(1106);assert(!tactical_log_open);
+    assert(tactical_log_state==LOG_OPEN && !tactical_log_lines);
+    held_click(1113);assert(tactical_log_lines==TACTICAL_LOG_STEP);capture_footer(argv[3],"combat-log");
+    SDL_FRect log=tactical_log_rect();assert(log.x>=frame.x+frame.w || log.y+log.h<frame.y);
+    held_click(1106);assert(tactical_log_state==LOG_MINIMIZED);held_click(1106);held_click(1114);assert(tactical_log_state==LOG_OPEN && !tactical_log_lines);
     SDL_Event shift={0};shift.type=SDL_EVENT_KEY_DOWN;shift.key.scancode=SDL_SCANCODE_LSHIFT;shift.key.mod=SDL_KMOD_LSHIFT;
     handle_event(&shift);SDL_Delay(180);capture_footer(argv[3],"combat-shift");
     for(int i=0;i<10;i++)action_rect(310+i);
