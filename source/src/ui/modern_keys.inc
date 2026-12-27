@@ -259,6 +259,15 @@ static void key_reset_defaults(int* bindings)
 {
     for(int i=0;i<KB_COUNT;i++)bindings[i]=key_default(i);
 }
+/* Colemak, Dvorak and BÉPO place command letters on the movement keys, where they never reach the command. */
+static void key_clear_shadowed(int* bindings)
+{
+    for(int i=0;i<KB_COUNT;i++)for(int move=KB_UP;move<=KB_RIGHT;move++)
+        if((i<KB_UP || i>KB_RIGHT) && bindings[i]==bindings[move])bindings[i]=0;
+    /* The aiming keys are places on the keyboard, where BÉPO has a letter of an earlier command. */
+    for(int i=KB_LAST;i<KB_COUNT;i++)for(int j=0;j<i;j++)
+        if(bindings[i] && bindings[i]==bindings[j] && bindings[i]==key_default(i) && bindings[j]==key_default(j))bindings[i]=0;
+}
 static void key_save(void)
 {
     FILE* f=fopen("modern-ui/keys.ini.tmp","w");if(!f)return;
@@ -291,7 +300,7 @@ static bool key_allowed_for(int i,int key)
 }
 static void key_load(void)
 {
-    key_reset_defaults(key_binding);
+    key_reset_defaults(key_binding);key_clear_shadowed(key_binding);
     FILE* f=fopen("modern-ui/keys.ini","r");if(!f)return;
     int next[KB_COUNT];memcpy(next,key_binding,sizeof(next));int i,k,version=0;bool sort_loaded=false;int legacy_sort=1;
     bool loaded[KB_COUNT]={0};
@@ -321,6 +330,7 @@ static void key_load(void)
     if(legacy){int sort=next[KB_SORT];key_reset_defaults(next);next[KB_SORT]=sort;}
     for(int id=KB_LAST;id<KB_COUNT;id++)if(!loaded[id])
         for(i=0;i<KB_COUNT;i++)if(i!=id && (i<id || loaded[i]) && next[i]==next[id])next[id]=0;
+    key_clear_shadowed(next); /* Earlier versions saved these pairs. */
     for(i=0;i<KB_COUNT;i++)for(int j=0;j<i;j++)if(next[i] && next[i]==next[j])return;
     memcpy(key_binding,next,sizeof(next));
     if(legacy)key_save();
@@ -423,15 +433,11 @@ static bool key_options_action(int action)
         if(action!=424){
             key_binding[KB_SORT]=sort;
             const char* keys=action==422?"zqsd":"wasd";
-            for(int j=0;j<4;j++){
-                int key=SDL_GetScancodeFromKey(keys[j],NULL);
-                /* BÉPO places Z and W on the physical bracket keys. Movement keeps them. */
-                for(int id=KB_PARTY_PREVIOUS;id<=KB_PARTY_NEXT;id++)if(key_binding[id]==key)key_binding[id]=0;
-                key_binding[KB_UP+j]=key;
-            }
+            for(int j=0;j<4;j++)key_binding[KB_UP+j]=SDL_GetScancodeFromKey(keys[j],NULL);
             /* The kept sorting key may be one that the preset hands back. */
             for(int j=0;j<KB_COUNT;j++)if(j!=KB_SORT && key_binding[j]==sort)key_binding[KB_SORT]=0;
         }
+        key_clear_shadowed(key_binding);
         key_edit=-1;key_status[0]=0;key_save();return true;
     }
     return false;

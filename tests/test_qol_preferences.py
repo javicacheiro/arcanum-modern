@@ -41,8 +41,15 @@ prelude+=r"""
 typedef int SDL_Keycode;
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
 static bool azerty,bepo;
+/* Letters on the physical QWERTY keys below; other characters are shown as a space. */
+static const int layout_keys[]={20,26,8,21,23,28,24,12,18,19,47,48,4,22,7,9,10,11,13,14,15,51,52,29,27,6,25,5,17,16,54,55,56};
+static const char colemak[]="qwfpgjluy;[]arstdhneio'zxcvbkm,./";
+static const char dvorak[]="',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
+static const char full_bepo[]="b po ^vdljzwauie,ctsrnm yx.k'qghf";
+static const char* layout;
 static int SDL_GetScancodeFromKey(int key,void* mods){
  (void)mods;
+ if(layout)return layout_keys[strchr(layout,key)-layout];
  if(bepo){if(key=='z')return 47;if(key=='w')return 48;}
  if(azerty){if(key=='m')return 51;if(key=='a')key='q';else if(key=='q')key='a';else if(key=='z')key='w';else if(key=='w')key='z';}
  return key-'a'+SDL_SCANCODE_A;
@@ -78,7 +85,9 @@ static float fminf_(float a,float b){return a<b?a:b;}
 #define fminf fminf_
 static float fmaxf_(float a,float b){return a>b?a:b;}
 #define fmaxf fmaxf_
-static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
+static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;
+ if(layout){for(int i=0;layout[i];i++)if(layout_keys[i]==key)return layout[i];return 0;}
+ return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
 """
 # Each row must show its own label and use the action that its click handler accepts.
 label=keys[keys.index('static const char* key_label(int i)'):]
@@ -87,7 +96,7 @@ for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party
     assert line.endswith('"'+english+'");'),line
 assert '228,36},key_action(i),' in function(keys,'draw_key_options').replace('option_button(r,key_action(i),','228,36},key_action(i),')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_clear_shadowed','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 static void capture(int command,int key,int mod){
@@ -313,6 +322,39 @@ int main(void){
         key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
     }
     bepo=false;
+    /* Movement keeps the physical WASD keys. A command letter there has no default,
+       and saved choices survive a restart. Files saved with the shared key load too. */
+    const char* layouts[]={colemak,dvorak,full_bepo};
+    for(int n=0;n<3;n++){
+        layout=layouts[n];assert(strlen(layout)==sizeof(layout_keys)/sizeof(*layout_keys));
+        int free_key=SDL_GetScancodeFromKey('y',NULL);
+        remove("modern-ui/keys.ini");key_load();
+        for(int i=0;i<KB_COUNT;i++){
+            bool lost=false;
+            for(int move=KB_UP;move<=KB_RIGHT;move++)lost|=(i<KB_UP || i>KB_RIGHT) && key_default(i)==key_default(move);
+            for(int j=0;i>=KB_LAST && j<i;j++)lost|=key_default(i)==key_default(j);
+            assert(key_binding[i]==(lost?0:key_default(i)));
+        }
+        assert(key_assign(KB_MAP,free_key));
+        int saved[KB_COUNT];memcpy(saved,key_binding,sizeof(saved));
+        key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=3\n");
+        for(int i=0;i<KB_COUNT;i++){
+             bool moved=false;for(int move=KB_UP;move<=KB_RIGHT;move++)moved|=key_default(i)==key_default(move);
+             fprintf(f,"%d=%d\n",i,moved?key_default(i):saved[i]);
+         }
+        fclose(f);key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        for(int preset=422;preset<=424;preset++){
+            assert(key_options_action(preset));
+            memcpy(saved,key_binding,sizeof(saved));
+            for(int i=0;i<KB_COUNT;i++)for(int j=0;j<i;j++)assert(!saved[i] || saved[i]!=saved[j]);
+            key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        }
+        /* The QWERTY preset moves by letter, so no command is lost on Colemak. */
+        assert(key_options_action(423));
+        if(layout==colemak)assert(key_binding[KB_COMBAT]==key_default(KB_COMBAT));
+    }
+    layout=NULL;
     /* Every row has its own action, clear of the other menu buttons. */
     for(int i=0;i<KB_COUNT;i++){
         assert((key_action(i)<400 || key_action(i)>699) && key_row_action(key_action(i)));
