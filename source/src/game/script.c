@@ -3400,6 +3400,11 @@ ScriptFile* script_lock(int script_id)
         return NULL;
     }
 
+    // Unused cache entries also have number 0.
+    if (script_id == 0) {
+        return NULL;
+    }
+
     cache_entry_id = cache_find(script_id);
     if (script_cache_entries[cache_entry_id].script_id == script_id) {
         script_cache_entries[cache_entry_id].ref_count++;
