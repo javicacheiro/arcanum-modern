@@ -2,7 +2,8 @@
 from pathlib import Path
 import os,re,subprocess,tempfile
 r=Path(__file__).resolve().parents[1]/'source/src/ui'
-s=(r/'inven_ui.c').read_text();start=s.index('bool inven_ui_message_filter(TigMessage* msg)\n{');inventory=s[start:s.index('\n}',start)+2]
+s=(r/'inven_ui.c').read_text();start=s.index('static bool inven_ui_handle_message(TigMessage* msg)\n{');inventory=s[start:s.index('\n}',start)+2]+'\n'
+start=s.index('bool inven_ui_message_filter(TigMessage* msg)\n{');inventory+=s[start:s.index('\n}',start)+2]
 s=(r/'follower_ui.c').read_text();start=s.index('bool follower_ui_message_filter(TigMessage* msg)\n{');body=s[start:s.index('\n}',start)+2]
 start=body.rindex('    case TIG_MESSAGE_MOUSE:');portrait=body[start:body.index('    default:',start)]
 constants=sorted(set(re.findall(r'\b(?:TIG_MESSAGE_|TIG_BUTTON_STATE_|INVEN_UI_MODE_|INTGAME_MODE_|GRAVITY_)[A-Z_]+',inventory+portrait)))
@@ -19,7 +20,9 @@ typedef struct {int x,y,width,height;} TigRect;
 typedef struct {int type;struct {struct {int x,y,event;} mouse;struct {int state,button_handle;} button;} data;} TigMessage;
 '''+ 'enum {'+','.join(constants)+'};\n'+r'''
 static int mode,calls,closed,menu_open,top_window=10;
-static int inven_ui_drag_item_obj,inven_ui_mode,dword_68346C,dword_739F58,qword_682C78;
+static int inven_ui_drag_item_obj,inven_ui_mode,dword_68346C,dword_739F58,qword_682C78,inven_ui_pc_obj,qword_6813A8;
+static void modern_weapon_choice_input_begin(int owner,int other){(void)owner;(void)other;}
+static void modern_weapon_choice_input_end(int dragged){(void)dragged;}
 static int follower_ui_top_index,follower_ui_followers_count=1;
 static bool follower_ui_visible=true;
 static int follower_ui_windows[]={10,11};
