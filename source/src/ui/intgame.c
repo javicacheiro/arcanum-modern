@@ -1,5 +1,6 @@
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "ui/intgame.h"
 #include "ui/modern_ui.h"
 #include "game/path.h"
@@ -3798,7 +3799,9 @@ void intgame_hotkey_activate(Hotkey* hotkey)
                 || (obj_field_int32_get(v2, OBJ_F_ITEM_FLAGS) & OIF_USE_IS_THROW) != 0) {
                 switch (obj_field_int32_get(v2, OBJ_F_TYPE)) {
                 case OBJ_TYPE_WEAPON:
+                    modern_weapon_choice_input_begin(pc_obj, OBJ_HANDLE_NULL);
                     sub_550000(pc_obj, hotkey, ITEM_INV_LOC_WEAPON);
+                    modern_weapon_choice_input_end(inven_ui_drag_item_obj_get());
                     break;
                 case OBJ_TYPE_AMMO:
                 case OBJ_TYPE_GOLD:

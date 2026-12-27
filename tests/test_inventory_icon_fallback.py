@@ -97,6 +97,7 @@ static int64_t modern_inventory_at(int x, int y)
     return occupied && x == legacy_x + 16 && y == legacy_y + 16 ? ITEM_HANDLE : 0;
 }
 static int64_t inven_ui_drag_item_obj_get(void) { return 0; }
+static void weapon_mark(int64_t obj, SDL_FRect area) { (void)area; assert(obj == ITEM_HANDLE); }
 static bool inventory_match(int64_t obj) { return obj == ITEM_HANDLE; }
 enum { SALE_UNFILTERED, SALE_SHORT_ON_GOLD };
 static int modern_inventory_sale_status(int64_t obj) { assert(obj == ITEM_HANDLE); return SALE_UNFILTERED; }
