@@ -685,6 +685,8 @@ static void hud_panel(SDL_FRect rect)
     }
 }
 
+static float hover_panel_clear(SDL_FRect notice);
+
 /* Size short HUD hints from the visible glyphs, not a fixed-height plaque. */
 static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,float max_width)
 {
@@ -694,6 +696,7 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
     float y=anchor.y>canvas_h/2?anchor.y-height-6:anchor.y+anchor.h+6;
     SDL_FRect tip={fmaxf(8,fminf(canvas_w-width-8,center_x-width/2)),
         fmaxf(8,fminf(canvas_h-height-8,y)),width,height};
+    if(anchor.y>canvas_h/2)tip.y=hover_panel_clear(tip);
     hud_panel(tip);
     button_label(0,label,(SDL_FRect){tip.x+12,tip.y+10,tip.w-24,tip.h-20},true,GOLD);
 }

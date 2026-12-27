@@ -324,6 +324,7 @@ static SDL_FPoint tactical_point(int64_t loc)
 static void draw_tactical_preview(void)
 {
     draw_portrait_target();
+    tactical_quote_rect=(SDL_FRect){0};
     if(!tactical_has_preview || native_panel() || tactical_preview_over_hud())return;
     ModernCombatPreview* p=&tactical_preview;
     if(!p->actor || !obj_handle_is_valid(p->actor) || p->actor!=combat_input_actor())return;
@@ -406,7 +407,8 @@ static void draw_tactical_preview(void)
     SDL_FRect card=hover_panel_rect();
     if(card.h>0 && x<card.x+card.w && x+width>card.x && y<card.y+card.h && y+height>card.y)
         y=fmaxf(8,card.y-height-8);
-    fill((SDL_FRect){x,y,width,height},(SDL_Color){16,12,9,225});outline((SDL_FRect){x,y,width,height},p->affordable?green:red);
+    tactical_quote_rect=(SDL_FRect){x,y,width,height};
+    fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,p->affordable?green:red);
     text_compact(line,x+10,y+6,width-20,false,p->affordable?GOLD:red);
     if(*detail)text_compact(detail,x+10,y+6+step,width-20,false,p->affordable?MUTED:red);
     if(*health)text_compact(health,x+10,y+6+step*(1+(int)(*detail!=0)),width-20,false,GOLD);
