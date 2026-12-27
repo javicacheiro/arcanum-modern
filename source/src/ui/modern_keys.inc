@@ -68,7 +68,7 @@ static const char* key_symbol_name(const char* name)
     const char* words[][3]={{",","virgule","comma"},{".","point","period"},{"/","barre oblique","slash"},
         {";","point-virgule","semicolon"},{":","deux-points","colon"},{"!","point d’exclamation","exclamation mark"},
         {"'","apostrophe","apostrophe"},{"-","tiret","hyphen"}};
-    for(int i=0;i<(int)SDL_arraysize(words);i++)if(strcmp(name,words[i][0])==0) {
+    for(int i=0;i<(int)(sizeof(words)/sizeof(*words));i++)if(strcmp(name,words[i][0])==0) {
         snprintf(text,sizeof(text),"%s  (%s)",name,tr(words[i][1],words[i][2]));
         return text;
     }
