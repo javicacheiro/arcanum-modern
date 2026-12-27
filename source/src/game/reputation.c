@@ -1,6 +1,7 @@
 #include "game/reputation.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "game/critter.h"
 #include "game/mes.h"
@@ -47,6 +48,7 @@ typedef struct ReputationInfo {
 } ReputationInfo;
 
 static bool reputation_parse(const char* path, int start, int end);
+static bool reputation_parse_numbers(const char* str, int* a, int* b, int* c);
 
 /**
  * Array of message file names for reputation-based greetings.
@@ -206,40 +208,10 @@ bool reputation_parse(const char* path, int start, int end)
             tok = strtok(str, ",");
 
             // Parse three faction numbers from the first token.
-            err = true;
-            do {
-                if (tok == NULL) break;
-
-                reputations[rep_num_to_idx(num)].factions[0] = atoi(tok);
-                while (SDL_isspace(*tok)) {
-                    tok++;
-                }
-
-                while (SDL_isdigit(*tok)) {
-                    tok++;
-                }
-
-                if (*tok == '\0') {
-                    break;
-                }
-
-                reputations[rep_num_to_idx(num)].factions[1] = atoi(tok);
-                while (SDL_isspace(*tok)) {
-                    tok++;
-                }
-
-                while (SDL_isdigit(*tok)) {
-                    tok++;
-                }
-
-                if (*tok == '\0') {
-                    break;
-                }
-
-                reputations[rep_num_to_idx(num)].factions[2] = atoi(tok);
-
-                err = false;
-            } while (0);
+            err = !reputation_parse_numbers(tok,
+                &(reputations[rep_num_to_idx(num)].factions[0]),
+                &(reputations[rep_num_to_idx(num)].factions[1]),
+                &(reputations[rep_num_to_idx(num)].factions[2]));
 
             if (err) {
                 tig_debug_printf("Warning! Reputation %d is missing required faction values!\n", num);
@@ -258,38 +230,10 @@ bool reputation_parse(const char* path, int start, int end)
                     break;
                 }
 
-                err = true;
-                do {
-                    reputations[rep_num_to_idx(num)].effects[effect].adj = atoi(tok);
-                    while (SDL_isspace(*tok)) {
-                        tok++;
-                    }
-
-                    while (SDL_isdigit(*tok)) {
-                        tok++;
-                    }
-
-                    if (*tok == '\0') {
-                        break;
-                    }
-
-                    reputations[rep_num_to_idx(num)].effects[effect].origin = atoi(tok);
-                    while (SDL_isspace(*tok)) {
-                        tok++;
-                    }
-
-                    while (SDL_isdigit(*tok)) {
-                        tok++;
-                    }
-
-                    if (*tok == '\0') {
-                        break;
-                    }
-
-                    reputations[rep_num_to_idx(num)].effects[effect].faction = atoi(tok);
-
-                    err = false;
-                } while (0);
+                err = !reputation_parse_numbers(tok,
+                    &(reputations[rep_num_to_idx(num)].effects[effect].adj),
+                    &(reputations[rep_num_to_idx(num)].effects[effect].origin),
+                    &(reputations[rep_num_to_idx(num)].effects[effect].faction));
 
                 if (err) {
                     tig_debug_printf("Warning! Reputation %d has effect with less than 3 parameters\n", num);
@@ -308,6 +252,32 @@ bool reputation_parse(const char* path, int start, int end)
     }
 
     mes_unload(mes_file);
+    return true;
+}
+
+/**
+ * Reads three space-separated numbers, each with an optional sign.
+ *
+ * Returns `false` if there are fewer than three.
+ */
+bool reputation_parse_numbers(const char* str, int* a, int* b, int* c)
+{
+    int* values[3] = { a, b, c };
+    int index;
+    char* end;
+
+    if (str == NULL) {
+        return false;
+    }
+
+    for (index = 0; index < 3; index++) {
+        *values[index] = (int)strtol(str, &end, 10);
+        if (end == str) {
+            return false;
+        }
+        str = end;
+    }
+
     return true;
 }
 
@@ -569,7 +539,7 @@ int reputation_pick(int64_t pc_obj, int64_t npc_obj)
                 // hatred, positive adjustment - love, amiable, courteous).
                 if ((effect->adj < 0 && reaction_type > REACTION_NEUTRAL)
                     || (effect->adj > 0 && reaction_type < REACTION_NEUTRAL)) {
-                    dword_5FC8B8[selected_cnt++] = idx;
+                    dword_5FC8B8[selected_cnt++] = i;
                     break;
                 }
             }
