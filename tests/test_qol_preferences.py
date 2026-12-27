@@ -68,7 +68,7 @@ static const char* game_text(const char* t){return t;}
 static const char* menu_text(int i){(void)i;return "Game";}
 static const char* modern_intgame_text(int i){(void)i;return "Inventory";}
 static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
- (void)r;(void)t;(void)on;(void)e;if(action>=480 && action!=540 && action!=541)rows[row_count++]=action<500?action-480:action-658;
+ (void)r;(void)t;(void)on;(void)e;if(action>=3100)rows[row_count++]=action-3100;
 }
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
@@ -313,12 +313,12 @@ int main(void){
         key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
     }
     bepo=false;
-    /* Every row has its own action, clear of the native menu buttons at 500-510. */
+    /* Every row has its own action, clear of the other menu buttons. */
     for(int i=0;i<KB_COUNT;i++){
-        assert(key_action(i)<500 || key_action(i)>510);
+        assert((key_action(i)<400 || key_action(i)>699) && key_row_action(key_action(i)));
         key_edit=-1;assert(key_options_action(key_action(i)) && key_edit==i);
     }
-    assert(!key_options_action(500) && !key_options_action(501));
+    assert(!key_options_action(500) && !key_options_action(501) && !key_options_action(690));
     key_edit=-1;key_page=0;
     for(int i=0;i<20;i++)assert(key_options_action(420));
     int shown_rows[KEY_ROWS_PER_PAGE],shown_count;assert(key_page==key_layout(0,shown_rows,&shown_count)-1);

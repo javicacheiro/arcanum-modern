@@ -62,9 +62,10 @@ static int key_layout(int page,int* rows,int* count)
     }
     return current+1;
 }
-/* Native menu buttons start at 500, so the bindings after KB_HUD use a free range. */
-enum {KEY_ACTION=480,KEY_PARTY_ACTION=678};
-static int key_action(int i){return i<KB_PARTY_PREVIOUS?KEY_ACTION+i:KEY_PARTY_ACTION+i-KB_PARTY_PREVIOUS;}
+/* The menus fill 400-699, so the rows have a range of their own. */
+enum {KEY_ACTION=3100};
+static int key_action(int i){return KEY_ACTION+i;}
+static bool key_row_action(int action){return action>=KEY_ACTION && action<KEY_ACTION+KB_COUNT;}
 static int key_edit=-1,key_page,key_mouse_capture;
 static char key_status[256];
 static const char* tr(const char* fr,const char* en)
@@ -406,7 +407,7 @@ static bool key_options_action(int action)
     if(options_tab!=3)return false;
     if(action==460 || action==461){key_gamepad=action==461;key_edit=-1;return true;}
     if(key_gamepad && pad_options_action(action))return true;
-    for(int i=0;i<KB_COUNT;i++)if(action==key_action(i)){key_edit=i;key_status[0]=0;return true;}
+    if(key_row_action(action)){key_edit=action-KEY_ACTION;key_status[0]=0;return true;}
     if(action==540 || action==541){ /* Mouse wheel, Page Up and Page Down. */
         if(key_gamepad || key_edit>=0)return true;
         action-=121;
