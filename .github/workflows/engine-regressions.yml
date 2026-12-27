@@ -115,6 +115,7 @@ jobs:
           python3 tests/test_combat_exit.py
           python3 tests/test_object_combat_exit.py
           python3 tests/test_combat_auto_end.py
+          python3 tests/test_turn_starts_once.py
           python3 tests/test_companion_movement.py
           python3 tests/test_combat_diagnostics.py
       - name: Check key bindings and held attack keys

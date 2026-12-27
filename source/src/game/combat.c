@@ -3753,7 +3753,9 @@ void combat_turn_based_next_subturn(void)
             }
         }
         if (dword_5FC240 == NULL) {
+            // The new round starts its own first subturn.
             combat_turn_based_end_turn();
+            return;
         }
     }
 
