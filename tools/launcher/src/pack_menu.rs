@@ -146,6 +146,7 @@ impl App {
         // worker in the same critical section that checks readiness.
         let mut start = None;
         self.set(|view| {
+            let available = view.languages_available();
             let page = &mut view.pack;
             if page.working {
                 return;
@@ -156,12 +157,12 @@ impl App {
                 page.confirm = false;
                 return;
             }
-            if view.phase.has_offer() || view.phase.fatal() {
+            if !available && (view.phase.has_offer() || view.phase.fatal()) {
                 return;
             }
             page.open = true;
             page.picker_open = false;
-            if !view.ready && !self.preview {
+            if !available && !self.preview {
                 return;
             }
             page.working = true;
@@ -452,6 +453,7 @@ impl App {
         let mut start = None;
         let choice = command.strip_prefix("pick:").and_then(|s| s.split_once(':'));
         self.set(|v| {
+            let available = v.languages_available();
             let page = &mut v.pack;
             if command == "cancel-picker" && page.picker_pending {
                 if self.language_selection.compare_exchange(
@@ -472,7 +474,7 @@ impl App {
             if page.working {
                 return;
             }
-            if !v.ready || v.phase.has_offer() || v.phase.fatal() || self.preview {
+            if !available || self.preview {
                 return;
             }
             if choice.is_some() {

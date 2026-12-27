@@ -113,7 +113,7 @@ fn save_preferences(root: &Path, p: &Preferences) {
     }
 }
 
-/// The UI and worker share a single transition for each UAP offer.
+/// The UI and worker share a single transition for each offer.
 /// RestartPending belongs to the old process, Updated to its successor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Phase {
@@ -134,6 +134,7 @@ enum Phase {
     Awaiting(Offer),
     Preparing(Mode),
     PreparationFailed,
+    OfferUpdate,
     OfferFrenchPack,
     FrenchPackChoice(bool),
     FrenchPackFailed,
@@ -142,7 +143,7 @@ enum Phase {
 
 impl Phase {
     fn has_offer(self) -> bool {
-        self.offer().is_some() || self == Self::OfferFrenchPack
+        self.offer().is_some() || matches!(self, Self::OfferUpdate | Self::OfferFrenchPack)
     }
 
     fn preparation_failed(self) -> bool {

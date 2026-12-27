@@ -21,8 +21,15 @@ impl View {
             && !self.phase.fatal()
             && !self.phase.preparation_failed()
     }
+    /// The worker is idle while the update question is open.
+    pub fn languages_available(&self) -> bool {
+        self.phase == Phase::OfferUpdate
+            || (self.ready && !self.phase.has_offer() && !self.phase.fatal())
+    }
     pub fn play_label(&self, language: &str) -> String {
-        if self.phase.has_offer() {
+        if self.phase == Phase::OfferUpdate {
+            localized(language, "Plus tard", "Not now")
+        } else if self.phase.has_offer() {
             localized(
                 language,
                 "Continuer sans installer",
@@ -122,7 +129,21 @@ fn supported() -> bool {
 impl App {
     pub fn respond(&self, install: bool) {
         let mut view = self.state.lock().unwrap();
-        if view.phase == Phase::OfferFrenchPack {
+        if view.phase == Phase::OfferUpdate {
+            // Finish a language change before replacing the installation.
+            if view.pack.working {
+                return;
+            }
+            view.pack.open = false;
+            view.phase = if install {
+                // A skip requested just before the question must not cancel this answer.
+                self.cancel_update.store(false, Ordering::Release);
+                Phase::Downloading
+            } else {
+                Phase::Skipped
+            };
+            self.changed.notify_one();
+        } else if view.phase == Phase::OfferFrenchPack {
             view.phase = Phase::FrenchPackChoice(install);
             self.changed.notify_one();
         } else if let Phase::Awaiting(offer) = view.phase {
@@ -382,6 +403,33 @@ echo 'fixture helper log'
                 .contains("fixture helper log"));
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn update_question_names_both_versions() -> Result<()> {
+        let _labels = TEST_LABELS.lock().unwrap();
+        let tmp = tempdir()?;
+        let app = App::new(tmp.path().into(), vec![], false);
+        app.set(|v| {
+            v.phase = Phase::OfferUpdate;
+            v.tag = "v2.8.0".into();
+            v.installed = "2.7.1".into();
+            v.notes = release_text("Published notes").into();
+        });
+        let v = app.snapshot();
+        for (language, status, install, later) in [
+            ("en", "Update to version 2.8.0? Installed version: 2.7.1", "Install", "Not now"),
+            ("fr", "Mettre à jour vers la version 2.8.0 ? Version installée : 2.7.1", "Installer", "Plus tard"),
+            ("es", "¿Actualizar a la versión 2.8.0? Versión instalada 2.7.1", "Instalar", "Ahora no"),
+        ] {
+            assert_eq!(text::status_text(&v, language), status);
+            assert_eq!(v.secondary_label(language), install);
+            assert_eq!(v.play_label(language), later);
+            assert!(v.heading(language).ends_with("· v2.8.0"));
+            assert_eq!(v.notes(language), "Published notes");
+        }
+        assert!(!v.busy() && !v.auto_start());
         Ok(())
     }
 

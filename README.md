@@ -148,8 +148,9 @@ follow the [one-time launcher repair instructions](https://github.com/adraenor/a
 You can keep your existing game installation, saves and settings.
 
 The Windows setup and all platform ZIPs include the Renaissance launcher.
-Desktop shortcuts, the macOS application and the Play scripts open it. It downloads
-and installs newer stable releases before starting the game. Release notes are
+Desktop shortcuts, the macOS application and the Play scripts open it. When a newer
+stable release is available, it asks before downloading anything. Choose **Install**
+to update or **Not now** to keep your version until the next start. Release notes are
 displayed in a scrollable panel in their published language. The **News** tab
 preserves Markdown formatting. Drag a window edge or corner to enlarge the
 launcher. The panel shows more lines at the same text size.
