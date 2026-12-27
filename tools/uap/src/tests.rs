@@ -291,6 +291,60 @@ fn overlay_markers_and_decline_protocol() -> Result<()> {
 }
 
 #[test]
+fn refusal_applies_only_to_the_installed_edition() -> Result<()> {
+    let (root, c) = edition_fixture()?;
+    let game = root.path();
+    let decline = |lang: &str| -> Result<()> {
+        let work = game.join(format!("modern-ui/uap-{lang}"));
+        mkdir(&work)?;
+        Ok(fs::write(work.join("choice"), b"no\n")?)
+    };
+    assert!(!c.declined(game));
+    decline("en")?;
+    assert!(!c.declined(game));
+    put_language(game, "Level")?;
+    assert!(c.declined(game));
+    fs::remove_file(game.join("modern-ui/uap-en/choice"))?;
+    decline("fr")?;
+    assert!(!c.declined(game));
+    let (other, c) = edition_fixture()?;
+    fs::rename(game.join("modern-ui"), other.path().join("modern-ui"))?;
+    assert!(c.declined(other.path()));
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn declined_probe_does_not_read_the_archives() -> Result<()> {
+    let read = || -> Result<u64> {
+        let io = fs::read_to_string("/proc/thread-self/io")?;
+        let line = io.lines().find_map(|l| l.strip_prefix("rchar: "));
+        Ok(line.context("missing rchar")?.parse()?)
+    };
+    let c = Catalog::load()?;
+    for lang in ["fr", "en"] {
+        let root = tempdir()?;
+        let game = root.path();
+        mkdir(&game.join("modules"))?;
+        for (name, file) in &c.original {
+            let steam = c.steam_english_art.get(name).filter(|_| lang == "en");
+            // Sparse files have the released sizes without using disk space.
+            fs::File::create(game.join(name))?.set_len(steam.unwrap_or(file).size)?;
+        }
+        let work = game.join(format!("modern-ui/uap-{lang}"));
+        mkdir(&work)?;
+        fs::write(work.join("choice"), b"no\n")?;
+        let args = ["-game", game.to_str().unwrap(), "-mode", "probe"];
+        let args = Args::parse(args.into_iter().map(String::from))?.unwrap();
+        let before = read()?;
+        assert_eq!(run(args)?, 0);
+        let bytes = read()? - before;
+        assert!(bytes < 1 << 20, "{lang}: the probe read {bytes} bytes");
+    }
+    Ok(())
+}
+
+#[test]
 fn installed_game_edition() -> Result<()> {
     let Some(game) = std::env::var_os("UAP_TEST_GAME").filter(|p| !p.is_empty()) else {
         return Ok(());
