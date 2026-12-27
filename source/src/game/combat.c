@@ -802,10 +802,12 @@ bool sub_4B2870(int64_t attacker_obj, int64_t target_obj, int64_t target_loc, in
         }
     } else {
         if ((proj_flags & 0x20) != 0) {
+            // Walls and closed doors only: with `OBJ_TRAVERSAL_PROJECTILE` alone
+            // every living critter would block, see the chance below.
             object_calc_traversal_cost(proj_obj,
-                proj_obj,
+                proj_loc,
                 location_rot(proj_loc, cur_loc),
-                OBJ_TRAVERSAL_PORTAL_BLOCKS | OBJ_TRAVERSAL_IGNORE_CRITTERS | OBJ_TRAVERSAL_PROJECTILE,
+                OBJ_TRAVERSAL_PORTAL_BLOCKS | OBJ_TRAVERSAL_SKIP_OBJECTS | OBJ_TRAVERSAL_PROJECTILE,
                 &block_obj,
                 &block_obj_type,
                 NULL);
