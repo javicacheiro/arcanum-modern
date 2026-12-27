@@ -34,8 +34,7 @@ fn every_pixel_matches_direct_box_average() {
             assert_eq!(height, (h + step - 1) / step);
             assert_eq!(rows.len(), height * (3 * width + 1));
             for (row, line) in rows.chunks_exact(3 * width + 1).enumerate() {
-                assert_eq!(line[0], 1);
-                let mut rgb = [0u8; 3];
+                assert_eq!(line[0], 0); // PNG filter None
                 for col in 0..width {
                     let mut sum = [0u32; 3];
                     let mut count = 0;
@@ -49,8 +48,8 @@ fn every_pixel_matches_direct_box_average() {
                         }
                     }
                     for c in 0..3 {
-                        rgb[c] = rgb[c].wrapping_add(line[1 + col * 3 + c]);
-                        assert_eq!(rgb[c] as u32, (sum[c] + count / 2) / count);
+                        let value = u32::from(line[1 + col * 3 + c]);
+                        assert_eq!(value, (sum[c] + count / 2) / count);
                     }
                 }
             }
