@@ -130,6 +130,7 @@ char* modern_ui_character_sheet_title(void);
 /* Warning after a load restored default progression rules, in the game's encoding. */
 const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity);
 void modern_ui_save_label(bool quick, char* buffer, size_t capacity);
+void modern_ui_arrival_label(const char* place, bool first, char* buffer, size_t capacity);
 const char* modern_ui_progression_recovered_notice(char* buffer,size_t capacity);
 bool modern_ui_item_description(int64_t object,char* result,size_t capacity);
 /* Floating text: the classic font selects a glyph per byte. Returns the text
