@@ -59,6 +59,8 @@ static int modern_followers_get(int64_t* list,int n){assert(n>=party_count);for(
 static const char* actor_name(int64_t o){static char t[64];snprintf(t,sizeof(t),"%0*d",name_length,(int)o);return t;}
 static SDL_FRect button_text_bounds(int f,const char* t){(void)f;return (SDL_FRect){0,0,strlen(t)*glyph,20};}
 static void SDL_CaptureMouse(bool on){captured=on;}
+static float tips;
+static float pad_inventory_tips(float right,float y,bool draw){(void)right;(void)y;assert(!draw);return tips;}
 static int releases;static void sub_573730(void){releases++;}
 static void modern_inventory_give_held(int64_t to){given_to=to;held=0;}
 static void inventory_show_party_member(int64_t to){switched_to=to;}
@@ -102,6 +104,16 @@ int main(void)
         }
     }
     layout(4,1550,12);assert(inventory_party.names);layout(7,1172,18);assert(!inventory_party.names && inventory_party.count==8);
+    /* Controller tips take the right end: names go first, and nobody is covered. */
+    layout(3,1172,12);assert(inventory_party.names);
+    tips=580;layout(3,1172,12);assert(!inventory_party.names && inventory_party.count==4);
+    for(int people=1;people<=8;people++)for(int width=1172;width<=1550;width+=378) {
+        layout(people,width,12);
+        SDL_FRect last=inventory_party.tiles[inventory_party.count-1];
+        assert(inventory_party.count==people+1 && last.x+last.w+12<=inventory_party.right-tips);
+        assert(inventory_party.right<=inventory_rect.x+inventory_rect.w);
+    }
+    tips=0;
 
     /* A click switches; releasing elsewhere, or the right button, does not. */
     layout(4,1550,8);point(2);assert(send(SDL_EVENT_MOUSE_BUTTON_DOWN,1) && send(SDL_EVENT_MOUSE_BUTTON_UP,1));

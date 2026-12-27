@@ -5,6 +5,7 @@ enum { INVENTORY_PARTY_TILES = 129 };
 static struct {
     int count;
     bool names;
+    float right; /* Where the controller tips end. */
     int64_t members[INVENTORY_PARTY_TILES];
     SDL_FRect tiles[INVENTORY_PARTY_TILES];
     int64_t pressed, show, give; /* The last two wait for the next tick, */
@@ -18,8 +19,10 @@ static bool inventory_party_visible(void)
     return party_count > 0 && !mainmenu_ui_is_active() && hero && obj_handle_is_valid(hero);
 }
 
+static float pad_inventory_tips(float right,float y,bool draw);
+
 /* Every member's place in the strip above the panel. Portraits alone when the
- * names do not fit. */
+ * names do not fit beside the controller tips. */
 static void inventory_party_layout(SDL_FRect panel)
 {
     int64_t* members = inventory_party.members;
@@ -33,7 +36,9 @@ static void inventory_party_layout(SDL_FRect panel)
         widths[i] = fmaxf(108, ceilf(portrait + button_text_bounds(BUTTON_FONT, actor_name(members[i])).w + 28));
         total += widths[i] + gap;
     }
-    inventory_party.names = total <= room;
+    const float tips = pad_inventory_tips(0, 0, false);
+    inventory_party.right = panel.x + panel.w - 4;
+    inventory_party.names = total <= room - (tips > 0 ? tips + 12 : 0);
     float x = panel.x + 4, y = panel.y - height - 4;
     for (int i = 0; i < count; i++) {
         float width = inventory_party.names ? widths[i] : height;
