@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "game/critter.h"
+#include "game/gamelib.h"
 #include "game/mes.h"
 #include "game/obj.h"
 #include "game/player.h"
@@ -297,6 +298,11 @@ int reputation_reaction_adj(int64_t pc_obj, int64_t npc_obj)
     int faction;
     ReputationEffectInfo* effect;
 
+    // Optional: it changes the balance of games already in progress.
+    if (settings_get_value(&settings, MODERN_REPUTATIONS_KEY) == 0) {
+        return 0;
+    }
+
     // Make sure `pc_obj` is PC.
     if (obj_field_int32_get(pc_obj, OBJ_F_TYPE) != OBJ_TYPE_PC) {
         return 0;
@@ -501,6 +507,10 @@ int reputation_pick(int64_t pc_obj, int64_t npc_obj)
     int j;
     ReputationEffectInfo* effect;
     int selected_cnt;
+
+    if (settings_get_value(&settings, MODERN_REPUTATIONS_KEY) == 0) {
+        return 0;
+    }
 
     // Make sure `pc_obj` is PC.
     if (obj_field_int32_get(pc_obj, OBJ_F_TYPE) != OBJ_TYPE_PC) {

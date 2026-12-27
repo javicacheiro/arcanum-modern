@@ -57,7 +57,9 @@ static const char* rules[] = {
     "0 0 0, +7 9, ",
     "0 0 0",
 };
-static int warnings;
+static int warnings, settings, enabled = 1;
+#define MODERN_REPUTATIONS_KEY "modern reputations change reactions"
+static int settings_get_value(const int* store, const char* key) { assert(store == &settings && !strcmp(key, MODERN_REPUTATIONS_KEY)); return enabled; }
 static bool mes_load(const char* path, mes_file_handle_t* file) { *file = 1; return true; }
 static bool mes_unload(mes_file_handle_t file) { return true; }
 static bool mes_search(mes_file_handle_t file, MesFileEntry* entry)
@@ -126,6 +128,11 @@ int main(void)
     assert(greeting(1000, 1002, 0, 12, REACTION_COURTEOUS) == 1002 && picks == 2);
     assert(greeting(1000, 1002, 0, 12, REACTION_NEUTRAL) == 0);
     assert(greeting(0, 0, 0, 12, REACTION_LOVE) == 0);
+
+    /* Off, the reputations stay in the journal and nobody reacts to them. */
+    enabled = 0;
+    hold(1000, 1002, 0, 13);
+    assert(reputation_reaction_adj(PC, NPC) == 0 && greeting(1002, 0, 0, 13, REACTION_HATRED) == 0);
     puts("PASS: signed reputation effects, origin and faction limits, and greetings");
     return 0;
 }

@@ -2397,9 +2397,12 @@ bool modern_ui_confirm(const char* message)
 
 enum {
     OPTIONS_GAME_HELP_FOOTER = 27,
+    OPTIONS_GAME_ROW = 31,
     OPTIONS_BACK_WIDTH = 144,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
+    REPUTATIONS_LESS_ACTION = 676,
+    REPUTATIONS_MORE_ACTION = 677,
 };
 
 static float options_game_frame_height(float height, float top, float canvas_height)
@@ -2507,7 +2510,7 @@ static void draw_menu(void)
                 fill((SDL_FRect){bx,row+39,bw,3},(SDL_Color){76,57,37,255});
                 fill((SDL_FRect){bx,row+39,bw*option.value/option.maximum,3},GOLD);
             }
-            row+=options_tab==0?33:62;
+            row+=options_tab==0?OPTIONS_GAME_ROW:62;
             if(options_tab==0 && i==1) {
                 bool enabled=!tig_net_is_active();
                 for (int camp=0;camp<2;camp++) {
@@ -2515,17 +2518,24 @@ static void draw_menu(void)
                     option_choice(ox,row,ow,camp?tr("IA des alliés","Ally AI"):tr("IA des ennemis","Enemy AI"),
                         expert?tr("Expert","Expert"):tr("Classique","Classic"),684+camp*2,685+camp*2,
                         enabled && expert,enabled && !expert,enabled);
-                    row+=33;
+                    row+=OPTIONS_GAME_ROW;
                 }
                 ProgressionRules rules=modern_progression_rules(!modern_options_in_play());
                 const char* cap=rules.cap==50?"50":rules.cap==100?"100":tr("Sans limite","Uncapped");
                 option_choice(ox,row,ow,tr("Niveau maximum","Level cap"),cap,476,477,
                     enabled && rules.cap!=50,enabled && rules.cap!=0,enabled);
-                row+=33;
+                row+=OPTIONS_GAME_ROW;
                 snprintf(value,sizeof(value),"%d %%",rules.rate);
                 option_choice(ox,row,ow,tr("Gains d’expérience","XP gain"),value,478,479,
                     enabled && rules.rate>25,enabled && rules.rate<100,enabled);
-                row+=33;
+                row+=OPTIONS_GAME_ROW;
+                bool reputations=settings_get_value(&settings,MODERN_REPUTATIONS_KEY)!=0;
+                MesFileEntry entry={.num=reputations?1:0};
+                const char* state=reputations?tr("Oui","Yes"):tr("Non","No");
+                if(option_boolean_file!=MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file,&entry))state=game_text(entry.str);
+                option_choice(ox,row,ow,tr("Effet des réputations","Reputations affect reactions"),state,
+                    REPUTATIONS_LESS_ACTION,REPUTATIONS_MORE_ACTION,enabled,enabled,enabled);
+                row+=OPTIONS_GAME_ROW;
             }
         }
         if(options_tab==0){
@@ -2538,12 +2548,12 @@ static void draw_menu(void)
             float hx=ox+option_label_width(ow)+172;
             button_label(0,tr("Avant et après les combats, et avant les changements de zone.",
                 "Before and after combat, and before changing areas."),(SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
-            row+=33;
+            row+=OPTIONS_GAME_ROW;
             option_row(ox,row,ow,tr("Dossier des sauvegardes","Save directory"),true);
             option_button((SDL_FRect){ox+option_label_width(ow),row+1,155,30},448,tr("Modifier…","Change…"),false,!tig_net_is_active());
             button_label(0,*modern_save_directory_get()?tr("Personnalisé","Custom"):tr("Dossier du jeu","Game folder"),
                 (SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
-            row+=33;
+            row+=OPTIONS_GAME_ROW;
             option_section(ox,row+4,ow,tr("Compagnons","Companions"));
             row+=40;
             for(int i=0;i<2;i++){
@@ -2561,7 +2571,7 @@ static void draw_menu(void)
                 } else {
                     button_label(0,help,(SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
                 }
-                row+=33;
+                row+=OPTIONS_GAME_ROW;
             }
         }
     } else {
@@ -3100,6 +3110,12 @@ void modern_ui_menu_tick(void)
         if(type==MM_WINDOW_OPTIONS && options_tab<0 && !modern_graphics.deadline) {
             follow_camera=!follow_camera;
             save_settings();
+        }
+        break;
+    case REPUTATIONS_LESS_ACTION:case REPUTATIONS_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            settings_set_value(&settings,MODERN_REPUTATIONS_KEY,settings_get_value(&settings,MODERN_REPUTATIONS_KEY)==0);
+            settings_save(&settings);
         }
         break;
     case 476:case 477:case 478:case 479:
