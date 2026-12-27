@@ -3560,11 +3560,13 @@ void item_weapon_damage(int64_t weapon_obj, int64_t critter_obj, int damage_type
 // 0x466230
 int item_weapon_aoe_radius(int64_t obj)
 {
-    if (obj_field_int32_get(obj, OBJ_F_ITEM_SPELL_1) != 10000) {
+    int spell = obj_field_int32_get(obj, OBJ_F_ITEM_SPELL_1);
+
+    if (spell == 10000) {
         return 0;
     }
 
-    return sub_4502B0(mt_item_spell_to_magictech_spell(10000));
+    return sub_4502B0(mt_item_spell_to_magictech_spell(spell));
 }
 
 // 0x466260
