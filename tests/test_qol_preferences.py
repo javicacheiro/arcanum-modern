@@ -43,13 +43,22 @@ static int options_tab=3;static bool key_gamepad;
 static bool pad_options_action(int action){(void)action;return false;}
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
 static bool azerty,bepo;
+/* Letters on the physical QWERTY keys below; other characters are shown as a space. */
+static const int layout_keys[]={20,26,8,21,23,28,24,12,18,19,47,48,4,22,7,9,10,11,13,14,15,51,52,29,27,6,25,5,17,16,54,55,56};
+static const char colemak[]="qwfpgjluy;[]arstdhneio'zxcvbkm,./";
+static const char dvorak[]="',.pyfgcrl/=aoeuidhtns-;qjkxbmwvz";
+static const char full_bepo[]="b po ^vdljzwauie,ctsrnm yx.k'qghf";
+static const char* layout;
 static int SDL_GetScancodeFromKey(int key,void* mods){
  (void)mods;
+ if(layout)return layout_keys[strchr(layout,key)-layout];
  if(bepo){if(key=='z')return 47;if(key=='w')return 48;}
  if(azerty){if(key=='m')return 51;if(key=='a')key='q';else if(key=='q')key='a';else if(key=='z')key='w';else if(key=='w')key='z';}
  return key-'a'+SDL_SCANCODE_A;
 }
-static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
+static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;
+ if(layout){for(int i=0;layout[i];i++)if(layout_keys[i]==key)return layout[i];return 0;}
+ return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
 """
 # Each row must show its own label and use the action that its click handler accepts.
 label=keys[keys.index('static const char* key_label(int i)'):]
@@ -58,7 +67,7 @@ for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party
     assert line.endswith('"'+english+'");'),line
 assert '228,36},key_action(i),' in function(keys,'draw_key_options')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_save','key_allowed','key_load','key_assign','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_clear_shadowed','key_save','key_allowed','key_load','key_assign','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 int main(void){
@@ -157,6 +166,35 @@ int main(void){
         key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
     }
     bepo=false;
+    /* Movement keeps the physical WASD keys. A command letter there has no default,
+       and saved choices survive a restart. Files saved with the shared key load too. */
+    const struct {const char* keys;int lost[2];} layouts[]={
+        {colemak,{KB_COMBAT,-1}},{dvorak,{KB_END,-1}},{full_bepo,{KB_INVENTORY,KB_HUD}}};
+    for(int n=0;n<3;n++){
+        layout=layouts[n].keys;assert(strlen(layout)==sizeof(layout_keys)/sizeof(*layout_keys));
+        int free_key=SDL_GetScancodeFromKey('b',NULL);
+        remove("modern-ui/keys.ini");key_load();
+        for(int i=0;i<KB_COUNT;i++){
+            bool lost=i==layouts[n].lost[0] || i==layouts[n].lost[1];
+            assert(key_binding[i]==(lost?0:key_default(i)));
+        }
+        assert(key_assign(KB_MAP,free_key));
+        int saved[KB_COUNT];memcpy(saved,key_binding,sizeof(saved));
+        key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
+        for(int i=0;i<KB_COUNT;i++)fprintf(f,"%d=%d\n",i,i==KB_MAP?free_key:key_default(i));
+        fclose(f);key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        for(int preset=422;preset<=424;preset++){
+            assert(key_options_action(preset));
+            memcpy(saved,key_binding,sizeof(saved));
+            for(int i=0;i<KB_COUNT;i++)for(int j=0;j<i;j++)assert(!saved[i] || saved[i]!=saved[j]);
+            key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
+        }
+        /* The QWERTY preset moves by letter, so no command is lost on Colemak. */
+        assert(key_options_action(423));
+        if(layout==colemak)assert(key_binding[KB_COMBAT]==key_default(KB_COMBAT));
+    }
+    layout=NULL;
     /* Every row has its own action, clear of the native menu buttons at 500-510. */
     for(int i=0;i<KB_COUNT;i++){
         assert(key_action(i)<500 || key_action(i)>510);
