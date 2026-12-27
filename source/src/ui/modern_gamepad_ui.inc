@@ -207,6 +207,8 @@ static int pad_value_pair(int action)
                 return EDGE_SCROLL_LESS_ACTION;
             }
         } else if(options_tab==0 && action>=684 && action<=687)return action&~1;
+        else if(options_tab==0 && (action==COMBAT_END_LESS_ACTION || action==COMBAT_END_MORE_ACTION))
+            return COMBAT_END_LESS_ACTION;
         else if(options_tab==0 && action>=476 && action<=479) {
             return action<=477?476:478;
         } else if(options_tab<3 && action>=430 && action<446)return 430+(action-430)/2*2;

@@ -21,7 +21,8 @@
 
 /* A fight that drew the party into combat mode also takes it out again.
  * Combat mode chosen by the player stays until they leave it, and so does
- * one without any opponent, such as breaking down a door. */
+ * one without any opponent, such as breaking down a door. With the option off,
+ * the fight is still followed so that turning it on later can end it. */
 static bool end_manual;
 static bool end_fought;
 static bool end_settled;
@@ -152,7 +153,8 @@ void modern_combat_end_tick(void)
         end_settled = false;
         return;
     }
-    if (!end_fought || !critter_is_active(pc) || intgame_mode_get() != INTGAME_MODE_MAIN
+    if (!settings_get_value(&settings, MODERN_COMBAT_END_KEY)
+        || !end_fought || !critter_is_active(pc) || intgame_mode_get() != INTGAME_MODE_MAIN
         || (turns && combat_end_busy(combat_turn_based_whos_turn_get()))
         || combat_end_party_fighting(pc) || !combat_can_exit_combat_mode(pc)) {
         end_settled = false;

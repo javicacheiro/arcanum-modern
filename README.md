@@ -252,7 +252,8 @@ when their turn comes, even with **Auto allies** on. Your save remembers both se
 A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
-entered combat mode yourself, it stays on until you leave it.
+entered combat mode yourself, it stays on until you leave it. To always leave combat
+yourself, turn off **Combat ends automatically** in **Options → Game**.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch

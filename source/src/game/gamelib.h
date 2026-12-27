@@ -15,6 +15,7 @@
 #define FOLLOWER_SKILLS_KEY "follower skills"
 #define MODERN_ENEMY_AI_KEY "modern enemy ai"
 #define MODERN_ALLY_AI_KEY "modern ally ai"
+#define MODERN_COMBAT_END_KEY "modern combat ends automatically"
 #define MODERN_AI_PROMPT_KEY "modern expert ai prompt version"
 #define MODERN_FOLLOWER_AUTO_PICKUP_KEY "modern follower auto pickup"
 #define MODERN_UNLIMITED_FOLLOWERS_KEY "modern unlimited followers"

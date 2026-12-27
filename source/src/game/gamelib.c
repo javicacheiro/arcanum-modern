@@ -340,6 +340,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, DIFFICULTY_KEY, "1", difficulty_changed);
     settings_register(&settings, MODERN_ENEMY_AI_KEY, "0", NULL);
     settings_register(&settings, MODERN_ALLY_AI_KEY, "0", NULL);
+    settings_register(&settings, MODERN_COMBAT_END_KEY, "1", NULL);
     settings_register(&settings, MODERN_AI_PROMPT_KEY, "0", NULL);
     settings_register(&settings, MODERN_FOLLOWER_AUTO_PICKUP_KEY, "1", NULL);
     settings_register(&settings, MODERN_UNLIMITED_FOLLOWERS_KEY, "0", NULL);
