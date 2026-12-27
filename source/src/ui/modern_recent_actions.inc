@@ -22,11 +22,11 @@ static const char* recent_action_shortage(int64_t hero,Hotkey* hk,int* fatigue)
 
 static void draw_recent_actions(bool available)
 {
-    /* Above and below the spells button, clear of every other control. */
-    const float rows[]={26,294};
+    /* At the bottom left, as in the original: beside the combat button. */
+    const float rows[]={18,102};
     int64_t hero=player_get_local_pc_obj();
     for(int i=0;i<2;i++) {
-        SDL_FRect r=bottom_bar_rect(1682,rows[i],90,96);
+        SDL_FRect r=bottom_bar_rect(314,rows[i],80,80);
         Hotkey* hk=modern_recent_action_get(i);
         int fatigue;
         bool usable=available && hk && hero==combat_input_actor() && !*recent_action_shortage(hero,hk,&fatigue);

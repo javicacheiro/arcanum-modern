@@ -189,7 +189,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat)
         text_draw(BUTTON_FONT,key,face.x+4,yy+1,(SDL_Color){0,0,0,255});
         text_draw(BUTTON_FONT,key,face.x+3,yy,GOLD);
     }
-    top_bar_native_button(bottom_bar_rect(226,36,134,136),combat?1103:7,470,true,available);
+    top_bar_native_button(bottom_bar_rect(166,36,134,136),combat?1103:7,470,true,available);
     top_bar_native_button(bottom_bar_rect(1774,36,134,136),5,472,true,available);
     top_bar_native_button(bottom_bar_rect(1657,138,134,136),6,473,true,available);
     if(combat) {
