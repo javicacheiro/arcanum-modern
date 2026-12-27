@@ -132,7 +132,7 @@ int main(void){
  assert(modern_hotkey_get(0)->data==7);
  assert(modern_hotkey_get(1)->item_obj.obj==140);
  actor=103;assert(modern_hotkey_get(0)->data==2);
- actor=102;item_owner=103;assert(modern_hotkey_get(1)->type==HOTKEY_NONE);
+ actor=102;item_owner=103;assert(!modern_hotkey_get(1));
  known=false;assert(modern_hotkey_get(0)->type==HOTKEY_NONE);known=true;
  assert(!modern_hotkey_get(-1) && !modern_hotkey_get(20));
  actor=0;assert(!modern_hotkey_get(0));
@@ -154,7 +154,24 @@ int main(void){
  assert(modern_hotkey_assign(0,HOTKEY_ITEM,0,40));
  modern_hotkey_activate(0);modern_hotkey_activate(1);modern_hotkey_activate(0);
  assert(modern_hotkey_get(0)->item_obj.obj==40 && modern_hotkey_get(1)->item_obj.obj==41);
- item_owner=2;assert(modern_hotkey_get(1)->type==HOTKEY_NONE);
+ /* Given away, an item leaves an empty slot that does nothing. It comes back
+    to that slot, even after a save, or once its object can be found again. */
+ item_owner=2;assert(!modern_hotkey_get(1));activated=0;modern_hotkey_activate(1);assert(!activated);
+ assert(companion_hotkeys_save() && companion_hotkeys_load() && !modern_hotkey_get(1));
+ item_owner=1;assert(modern_hotkey_get(1)->type==HOTKEY_ITEM && modern_hotkey_get(1)->item_obj.obj==41);
+ item_exists=false;assert(!modern_hotkey_get(1));
+ item_exists=true;assert(modern_hotkey_get(1)->item_obj.obj==41);
+ /* The slot was given to something else meanwhile: that stays. */
+ item_owner=2;assert(!modern_hotkey_get(1));
+ assert(modern_hotkey_assign(1,HOTKEY_SKILL,3,0) && modern_hotkey_get(1)==&hero[1]);
+ item_owner=1;assert(modern_hotkey_get(1)==&hero[1] && hero[1].data==3);
+ assert(modern_hotkey_assign(1,HOTKEY_ITEM,0,41));item_owner=2;assert(!modern_hotkey_get(1));
+ hero[1].type=HOTKEY_SPELL;hero[1].data=7;assert(modern_hotkey_get(1)==&hero[1]);hero[1].type=HOTKEY_NONE;
+ item_owner=1;assert(modern_hotkey_get(1)->item_obj.obj==41);
+ /* A spell cast from an item follows the item in the same way. */
+ assert(modern_hotkey_assign(4,HOTKEY_ITEM_SPELL,42,40));
+ item_owner=2;assert(!modern_hotkey_get(4));
+ item_owner=1;assert(modern_hotkey_get(4)->type==HOTKEY_ITEM_SPELL && modern_hotkey_get(4)->data==42);
  item_owner=1;item_type=OBJ_TYPE_SCROLL;
  for(int i=0;i<4;i++)inventory[i]=40+i;
  length=4;
@@ -185,7 +202,7 @@ int main(void){
  assert(!companion_hotkeys_load()&&companion_hotkey_count==0&&refusal_count==2);
  simulated_read_number=0;
  assert(companion_hotkeys_load()&&refusal_count==2);
- puts("PASS: separate hero/companion banks, actor activation, persistent bindings, changed handles, removed items/spells and old saves");
+ puts("PASS: separate hero/companion banks, actor activation, persistent bindings, changed handles, returning items, removed spells and old saves");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-party-hotkeys-') as directory:
