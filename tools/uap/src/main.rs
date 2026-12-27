@@ -73,6 +73,18 @@ impl Catalog {
         Ok(())
     }
 
+    // File sizes are enough to honour a saved refusal: only the French edition
+    // has every original size. Hashing the archives reads about a gigabyte.
+    fn declined(&self, game: &Path) -> bool {
+        let french = self.original.iter().all(|(name, want)| {
+            find_case(game, name)
+                .ok()
+                .and_then(|path| fs::metadata(path).ok())
+                .is_some_and(|meta| meta.len() == want.size)
+        });
+        overlay_declined(game, if french { "fr" } else { "en" })
+    }
+
     fn edition(&self, game: &Path) -> Result<&'static str> {
         self.check_layout(game)?;
         if self.check_originals(game).is_ok() {
@@ -121,6 +133,10 @@ fn overlay_version(language: &str) -> String {
 fn overlay_ready(game: &Path, language: &str) -> bool {
     fs::read_to_string(game.join(format!("modern-ui/uap-{language}/active/ready")))
         .is_ok_and(|s| s == overlay_version(language) + "\n")
+}
+
+fn overlay_declined(game: &Path, language: &str) -> bool {
+    fs::read(game.join(format!("modern-ui/uap-{language}/choice"))).is_ok_and(|b| b == b"no\n")
 }
 
 fn prepare(game: &Path, work: &Work, c: &Catalog, language: &str, args: &Args) -> Result<()> {
@@ -321,6 +337,7 @@ fn run(args: Args) -> Result<u8> {
             Base::inspect(&game, None, &c)?.decline(&game)?;
             return Ok(0);
         }
+        Some(Mode::Probe) if requested == "auto" && c.declined(&game) => return Ok(0),
         _ if requested != "auto" => requested,
         _ => match c.edition(&game) {
             Ok(edition) => edition,
@@ -331,7 +348,7 @@ fn run(args: Args) -> Result<u8> {
         },
     };
     let work = Work(game.join(format!("modern-ui/uap-{language}")));
-    if mode == Some(Mode::Probe) && fs::read(work.0.join("choice")).is_ok_and(|b| b == b"no\n") {
+    if mode == Some(Mode::Probe) && overlay_declined(&game, language) {
         return Ok(0);
     }
     mkdir(&work.0)?;
