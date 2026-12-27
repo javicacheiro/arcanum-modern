@@ -193,6 +193,9 @@ int main(void){
   ModernSaveUsage usage;modern_save_usage(&usage);
   GameSaveList saves;gamelib_savelist_create(&saves);
   assert(usage.saves==saves.count && usage.bytes==10ull*file_count && usage.largest==40);gamelib_savelist_destroy(&saves);
+  /* A slot can keep a header from an earlier name: still one save. */
+  unsigned int before=usage.saves;add_file("save\\Slot0012Renamed.gsi");modern_save_usage(&usage);
+  assert(find_file("save\\Slot0012Manual.gsi")>=0 && usage.saves==before && usage.bytes==10ull*file_count && usage.largest==50);file_count--;
  }
  file_count=0;gamelib_save("SlotAZZY","Tail");gamelib_save("SlotAZZZ","Tail");modern_autosave_before_map_change();modern_autosave_before_map_change();assert(autosaves()==3);assert(find_file("save\\SlotAZZYTail.gsi")<0);assert(find_file("save\\SlotAZZZTail.gsi")>=0);assert_complete();
  puts("PASS: independent quick, periodic and event rotation, played-time clock, disk usage, wrap, manual preservation, save/rename failures, safe-state guards, immediate pre-combat save, deferred combat and load/reset cancellation");

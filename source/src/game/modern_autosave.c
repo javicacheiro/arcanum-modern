@@ -113,13 +113,17 @@ void modern_save_usage(ModernSaveUsage* usage)
         usage->bytes += files.entries[index].size;
         if (extension == NULL) continue;
         if (SDL_strcasecmp(extension, ".gsi") != 0) continue;
-        /* A save is every file sharing its eight-character slot name. */
+        /* A save is every file sharing its eight-character slot name. A slot
+         * can hold several headers: count it at the first one. */
         uint64_t bytes = 0;
+        bool counted = false;
         for (unsigned int other = 0; other < files.count; other++) {
-            if (SDL_strncasecmp(files.entries[other].path, files.entries[index].path, 8) == 0) {
-                bytes += files.entries[other].size;
-            }
+            const char* suffix = strrchr(files.entries[other].path, '.');
+            if (SDL_strncasecmp(files.entries[other].path, files.entries[index].path, 8) != 0) continue;
+            bytes += files.entries[other].size;
+            if (other < index && suffix != NULL && SDL_strcasecmp(suffix, ".gsi") == 0) counted = true;
         }
+        if (counted) continue;
         usage->saves++;
         if (bytes > usage->largest) usage->largest = bytes;
     }
