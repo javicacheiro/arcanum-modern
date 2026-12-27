@@ -80,9 +80,18 @@ static void object_examine_display(int64_t o,int64_t v,char* out,size_t n){(void
 static void from_game(const char* s,char* d,size_t n){snprintf(d,n,"%s",s);}
 static const char* character_text(int id){return id==12?"Damage":id==106?"Health":id==107?"Fatigue":id==15?"Poison":"?";}
 static struct {SDL_FRect rect;int action;bool enabled;} buttons[16];static int button_count;
+static float text_measure(int f,const char* s);
+/* No label of the log may be cut short; single symbols are drawn as icons. */
+static void fits(const char* s,float width){if(strlen(s)>2)assert(text_measure(0,s)<=width+.01f);}
 static void button(SDL_FRect r,int action,const char* label,int icon,bool active,bool available)
-{(void)label;(void)icon;(void)active;buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
-static bool button_label(int f,const char* s,SDL_FRect r,bool c,SDL_Color k){(void)f;(void)s;(void)c;(void)k;assert(r.w>60);return true;}
+{(void)icon;(void)active;fits(label,r.w-16);buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
+static float render_scale=1.5f,smallest_label;
+static void* renderer;
+static void SDL_GetRenderScale(void* r,float* x,float* y){(void)r;*x=*y=render_scale;}
+static void SDL_SetRenderScale(void* r,float x,float y){(void)r;assert(x==y && x>0);render_scale=x;}
+static SDL_Color menu_control_color(SDL_FRect r,bool selected,bool available){(void)r;(void)selected;(void)available;return GOLD;}
+static bool button_label(int f,const char* s,SDL_FRect r,bool c,SDL_Color k)
+{(void)f;(void)c;(void)k;assert(r.w>20);fits(s,r.w);smallest_label=fminf(smallest_label,render_scale/1.5f);return true;}
 static void top_bar_control(SDL_FRect r,int action,bool available){button(r,action,"",-1,false,available);}
 static void hud_panel(SDL_FRect r){assert(r.w>0);}
 static struct {float x,y,w,h;} marks[256];static int mark_count,rules;static float rule_y;
@@ -94,7 +103,7 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;drawn[drawn_count].c=c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
 ''' + log_states + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
-static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_tactical_log();}
+static void draw(void){smallest_label=1;button_count=drawn_count=mark_count=rules=0;draw_tactical_log();}
 static SDL_FRect find(int action){
     for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
     return (SDL_FRect){0};
@@ -259,13 +268,15 @@ static void conversation(void){
 static void filters(void){
     /* The filters fit side by side in the smallest panel, long translations and large text included. */
     const char* longest[]={"Alles anzeigen","Unterhaltungen","Kampfhandlungen"};
-    for(int size=0;size<2;size++)for(int scale=75;scale<=150;scale+=25) {
-        fresh();turn_based=true;canvas_w=1200;scale_text(scale);
+    const float canvases[]={1200,1492,1600}; /* Above the bar, the narrowest beside it, and 16:9. */
+    for(int size=0;size<2;size++)for(int scale=75;scale<=150;scale+=25)for(int screen=0;screen<3;screen++) {
+        fresh();turn_based=true;canvas_w=canvases[screen];scale_text(scale);
         if(size)for(int i=0;i<3;i++)labels[i]=longest[i];
         draw();SDL_FRect r=tactical_log_rect(),a=find(1115),b=find(1116),c=find(1117);
         assert(a.x>=r.x+9 && b.x>=a.x+a.w+4 && c.x>=b.x+b.w+4 && c.x+c.w<=r.x+r.w-9);
         assert(a.w>40 && b.w>a.w-1 && a.y>=find(1106).y+find(1106).h && a.h>=24);
-        if(!size && scale==100)assert(b.w>=text_measure(0,labels[1])+22);
+        assert(render_scale==1.5f && c.x+c.w>=r.x+r.w-11);
+        if(!size && scale<=100 && !screen)assert(smallest_label==1 && b.w>=text_measure(0,labels[1])+22);
     }
     labels[0]="All";labels[1]="Conversations";labels[2]="Combat";
 }

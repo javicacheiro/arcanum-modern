@@ -200,6 +200,7 @@ static int button_scale = 100;
 static float text_size(void) { return 20*text_scale/100.0f; }
 static float text_line_height(void) { return 27*text_scale/100.0f; }
 static bool follow_camera;
+static bool view_sliding; /* The middle button is pulling the world view. */
 static ModernPadState gamepad;
 static bool pad_pause_request;
 static bool save_directory_open;
@@ -269,6 +270,8 @@ static float tactical_log_hint_x(SDL_FRect tip,float x,float y);
 static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
+static int64_t party_aimed(void);
+static SDL_FRect party_hint;
 static int hit(float x,float y);
 static void draw_tactical_spells(void);
 static bool selector_item_binding(int action,int64_t* item,int* spell);
@@ -721,6 +724,8 @@ static void hud_panel(SDL_FRect rect)
     }
 }
 
+static float hover_panel_clear(SDL_FRect notice);
+
 /* Size short HUD hints from the visible glyphs, not a fixed-height plaque. */
 static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,float max_width)
 {
@@ -731,6 +736,7 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
     SDL_FRect tip={fmaxf(8,fminf(canvas_w-width-8,center_x-width/2)),
         fmaxf(8,fminf(canvas_h-height-8,y)),width,height};
     tip.x=tactical_log_hint_x(tip,center_x,anchor.y);
+    if(anchor.y>canvas_h/2)tip.y=hover_panel_clear(tip);
     hud_panel(tip);
     button_label(0,label,(SDL_FRect){tip.x+12,tip.y+6,tip.w-24,tip.h-12},true,GOLD);
 }
@@ -3282,7 +3288,7 @@ static void draw_maintained_spells(void)
         hud_panel(maintained_rect);
         button_label_fit(0,title,(SDL_FRect){x+14,y+8,title_width,26},false,GOLD);
         char count[40];snprintf(count,sizeof(count),"%d / %d",maintained_count,capacity);
-        text_draw(0,count,x+14,y+36,MUTED);
+        hud_number(count,(SDL_FRect){x+14,y+35,button_text_bounds(0,count).w,24},MUTED);
     }
     bool ready=combat_input_ready(actor) && intgame_mode_get()!=INTGAME_MODE_DIALOG;
     int hovered=-1;SDL_FRect hover={0};
@@ -3706,6 +3712,8 @@ static void world_button_press(const SDL_Event* event,bool consumed)
     world_buttons=consumed?world_buttons&~button:world_buttons|button;
 }
 
+#include "modern_view_slide.inc"
+
 static bool handle_event(SDL_Event* event)
 {
     if(modern_pad_event(&gamepad,event))return true;
@@ -3730,7 +3738,7 @@ static bool handle_event(SDL_Event* event)
         return true;
     }
     bool command_release = event->type == SDL_EVENT_KEY_UP && valid_key && key_command_held[key];
-    bool consumed = camera_consumed || key_screenshot_event(event) || (!command_release && handle_ui_event(event));
+    bool consumed = camera_consumed || view_slide_event(event) || key_screenshot_event(event) || (!command_release && handle_ui_event(event));
     if (!consumed && keyboard) consumed = key_command_event(event);
     if (consumed && event->type == SDL_EVENT_KEY_DOWN && valid_key) captured_keys[key] = true;
     world_button_press(event, consumed);

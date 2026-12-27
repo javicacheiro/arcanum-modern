@@ -29,7 +29,7 @@ static SDL_FRect memo_map_rect = { 100, 100, 800, 400 };
 static MapMemo memo_draft;
 static int memo_quick_button, memo_edit = -1, map_memo_count, mods, button_at = -1;
 static float memo_quick_x, memo_quick_y, mouse_x, mouse_y;
-static bool memo_placing, map_pressed;
+static bool memo_placing, map_pressed, map_dragged;
 static char message_text[128];
 static Uint64 message_time;
 static const char* tr(const char* fr, const char* en) { (void)fr; return en; }
@@ -44,8 +44,10 @@ static bool send(int type, int button, float x, float y)
 { mouse_x = x; mouse_y = y; SDL_Event e = { type, { button } }; return memo_quick_event(&e); }
 static bool click(int button, float x, float y)
 {
-    bool down = send(SDL_EVENT_MOUSE_BUTTON_DOWN, button, x, y);
-    assert(send(SDL_EVENT_MOUSE_BUTTON_UP, button, x + 2, y) == down && !memo_quick_button);
+    /* The middle button is shared with panning, which must see it too. */
+    bool taken = send(SDL_EVENT_MOUSE_BUTTON_DOWN, button, x, y);
+    assert(send(SDL_EVENT_MOUSE_BUTTON_UP, button, x + 2, y) == taken && !memo_quick_button);
+    assert(button != SDL_BUTTON_MIDDLE || !taken);
     bool opened = memo_edit == 64; memo_edit = -1;
     return opened;
 }
@@ -61,8 +63,11 @@ int main(void)
     mods = SDL_KMOD_SHIFT; assert(!click(SDL_BUTTON_LEFT, 300, 200) && !click(SDL_BUTTON_RIGHT, 300, 200));
     mods = SDL_KMOD_CTRL; assert(!send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_RIGHT, 300, 200)); mods = 0;
     /* A drag is not a click; other buttons wait for the release. */
-    assert(send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_MIDDLE, 300, 200) && send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 300, 200));
-    assert(!send(SDL_EVENT_MOUSE_MOTION, 0, 340, 200) && send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 340, 200) && memo_edit < 0);
+    assert(!send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_MIDDLE, 300, 200) && send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 300, 200));
+    assert(!send(SDL_EVENT_MOUSE_MOTION, 0, 340, 200) && !send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 340, 200) && memo_edit < 0);
+    /* Neither is a drag that comes back to where it started. */
+    send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_MIDDLE, 300, 200); map_dragged = true;
+    send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 300, 200); assert(memo_edit < 0 && !memo_quick_button); map_dragged = false;
     /* Outside the map, over a control or a note, while panning, moving or editing. */
     assert(!click(SDL_BUTTON_MIDDLE, 50, 200));
     button_at = 2203; assert(!click(SDL_BUTTON_MIDDLE, 300, 200)); button_at = -1;

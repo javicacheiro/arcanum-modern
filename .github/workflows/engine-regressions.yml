@@ -84,6 +84,9 @@ jobs:
       - name: Check edge scrolling speed, limits and persistence
         if: ${{ !cancelled() }}
         run: python3 tests/test_edge_scroll_speed.py
+      - name: Check that the middle button slides the world view and the maps
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_view_slide.py
       - name: Check that a hidden controller pointer does not pan the camera
         if: ${{ !cancelled() }}
         run: python3 tests/test_gamepad_edge_pan.py
@@ -271,6 +274,7 @@ jobs:
           python3 tests/test_inventory_requirements.py
           python3 tests/test_inventory_sort_order.py
           python3 tests/test_inventory_item_fit.py
+          python3 tests/test_inventory_refusal_cleared.py
           python3 tests/test_inventory_transfer_all.py
           python3 tests/test_general_stores.py
           python3 tests/test_panel_preferences.py

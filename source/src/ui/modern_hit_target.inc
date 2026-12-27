@@ -14,8 +14,13 @@ static struct {
     Uint64 seen,approached,drawn;
     float distance;
     bool fresh,behind; /* The panel opened under the pointer: the world behind it still counts. */
+    /* Where the panel was when its character died under a click meant for it. */
+    SDL_FRect vacated;
+    Uint64 vacated_at;
 } hover_hold;
 static bool hit_hint_visible;
+static SDL_FRect hit_hint_rect,tactical_quote_rect;
+static bool tactical_has_preview;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
 static bool portrait_target_selected(void);
 
@@ -26,8 +31,12 @@ int64_t modern_hover_hold(int64_t picked)
     if(hud_fixed_region(mouse_x,mouse_y) && !modern_portrait_target())picked=OBJ_HANDLE_NULL;
     if(hover_hold.object && (gamepad.active || native_panel() || !obj_handle_is_valid(hover_hold.object)
         || !objid_is_equal(hover_hold.id,obj_get_id(hover_hold.object))
-        || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect)))))
+        || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect))))) {
+        if(now-hover_hold.drawn<HOVER_SHOWN && inside(hover_hold.panel,mouse_x,mouse_y)) {
+            hover_hold.vacated=hover_hold.panel;hover_hold.vacated_at=now;
+        }
         hover_hold.object=OBJ_HANDLE_NULL;
+    }
     bool open=hover_hold.object && now-hover_hold.drawn<HOVER_SHOWN;
     SDL_FRect p=hover_hold.panel;
     float dx=fmaxf(0,fmaxf(p.x-mouse_x,mouse_x-p.x-p.w)),dy=fmaxf(0,fmaxf(p.y-mouse_y,mouse_y-p.y-p.h));
@@ -63,8 +72,9 @@ static void hover_panel_drawn(SDL_FRect rect)
  * click: the pointer can have moved since the last frame. */
 static bool hover_panel_covers(float x,float y)
 {
-    if(gamepad.active || !hover_hold.object || SDL_GetTicks()-hover_hold.drawn>=HOVER_SHOWN
-        || intgame_mode_get()==INTGAME_MODE_DIALOG || !inside(hover_hold.panel,x,y))return false;
+    if(gamepad.active || intgame_mode_get()==INTGAME_MODE_DIALOG)return false;
+    if(SDL_GetTicks()-hover_hold.vacated_at<HOVER_SHOWN && inside(hover_hold.vacated,x,y))return true;
+    if(!hover_hold.object || SDL_GetTicks()-hover_hold.drawn>=HOVER_SHOWN || !inside(hover_hold.panel,x,y))return false;
     int64_t character=modern_click_character((int)(x*hrp_iso_window_width_get()/canvas_w),(int)(y*hrp_iso_window_height_get()/canvas_h));
     if(!character)return true;
     /* The panel of a portrait target stays open, so whoever is behind it must remain in reach. */
@@ -75,6 +85,17 @@ static bool hover_panel_covers(float x,float y)
 static SDL_FRect hover_panel_rect(void)
 {
     return SDL_GetTicks()-hover_hold.drawn<100?hover_hold.panel:(SDL_FRect){0};
+}
+
+/* Lift a notice above whatever it would cover: the panel, the explanation of a
+ * symbol, which stands on the panel, or the quote of an action. */
+static float hover_panel_clear(SDL_FRect notice)
+{
+    const SDL_FRect shown[]={hover_panel_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
+        tactical_has_preview?tactical_quote_rect:(SDL_FRect){0}};
+    for(int i=0;i<3;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
+        && notice.y<shown[i].y+shown[i].h && notice.y+notice.h>shown[i].y)notice.y=fmaxf(8,shown[i].y-notice.h-6);
+    return notice.y;
 }
 
 static const char* hit_penalty_name(int kind)
@@ -212,5 +233,5 @@ static void draw_hit_hint(const struct ModernHit* hit,int hovered,SDL_FRect pane
     SDL_FRect box={fmaxf(panel.x,fminf(panel.x+panel.w-width,mouse_x-width/2)),fmaxf(8,panel.y-height-4),width,height};
     hud_panel(box);
     text_paragraph(0,text_line_height(),text,(SDL_FRect){box.x+14,box.y+10,width-28,height-20},0,GOLD,false);
-    hit_hint_visible=true;
+    hit_hint_visible=true;hit_hint_rect=box;
 }

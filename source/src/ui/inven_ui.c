@@ -3809,6 +3809,7 @@ void sub_5788C0(int64_t item_obj, int64_t target_obj, int new_inventory_location
                 item_insert(item_obj, parent_obj, old_inventory_location);
             } else {
                 item_insert(item_obj, target_obj, new_inventory_location);
+                modern_ui_item_moved();
             }
             critter_encumbrance_recalc_feedback_enable();
         } else {
@@ -4100,7 +4101,7 @@ bool sub_578EA0(Packet81* pkt)
                 }
             } else if ((flags & 0x02) != 0) {
                 if (!tig_net_is_active() || tig_net_is_host()) {
-                    item_drop(v2);
+                    error = !item_drop(v2);
                 }
                 if (v6 != OBJ_HANDLE_NULL) {
                     int sound_id = sfx_item_sound(v2, v3, OBJ_HANDLE_NULL, ITEM_SOUND_DROP);
@@ -4162,6 +4163,10 @@ bool sub_578EA0(Packet81* pkt)
         } else {
             gsound_play_sfx(8158, 1);
         }
+    }
+
+    if (!error) {
+        modern_ui_item_moved();
     }
 
     // 85
@@ -4548,8 +4553,9 @@ bool modern_inventory_gamepad_equip(int64_t item)
         worn ? from : slot, reason);
     if (reason != ITEM_CANNOT_OK) {
         inven_ui_refused(refused, owner, reason);
-    } else if (!carried) {
-        gsound_play_sfx(sfx_item_sound(item, owner, OBJ_HANDLE_NULL, ITEM_SOUND_DROP), 1);
+    } else {
+        modern_ui_item_moved();
+        if (!carried) gsound_play_sfx(sfx_item_sound(item, owner, OBJ_HANDLE_NULL, ITEM_SOUND_DROP), 1);
     }
     if (inven_ui_created) {
         item_inventory_slots_get(inven_ui_pc_obj, dword_68111C);

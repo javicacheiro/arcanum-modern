@@ -9368,6 +9368,8 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
         p->range = range;
         needs_path = range <= 1 && location_dist(from, p->location) > 1;
         p->in_range = range <= 1 || location_dist(from, p->location) <= range;
+        /* The click's own answer: heavy cover refuses an attack as an obstacle does. */
+        bool refused = !needs_path && p->in_range && !attack_in_range(p->actor, p->target);
         if (obj_type_is_critter(target_type)) {
             SkillInvocation si; skill_invocation_init(&si);
             sub_4440E0(p->actor, &si.source); sub_4440E0(p->target, &si.target); sub_4440E0(weapon, &si.item);
@@ -9381,14 +9383,10 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
                 int penalty = sub_461620(weapon, p->actor, p->target);
                 if (penalty > 0) effectiveness -= effectiveness * penalty / 100;
             }
-            p->blocked = (si.flags & SKILL_INVOCATION_BLOCKED_SHOT) != 0;
+            p->blocked = refused || (si.flags & SKILL_INVOCATION_BLOCKED_SHOT) != 0;
             /* The current-position hit chance is only meaningful once in range. */
             if (!needs_path) p->chance = effectiveness < 0 || !p->in_range || p->blocked ? 0 : effectiveness;
-        } else if (range > 1) {
-            int64_t blocking_obj;
-            sub_4ADE00(p->actor, p->location, &blocking_obj);
-            p->blocked = blocking_obj != OBJ_HANDLE_NULL && blocking_obj != p->target;
-        }
+        } else p->blocked = refused;
         p->reachable = p->in_range && !p->blocked;
     } else {
         if (p->target) return false;

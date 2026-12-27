@@ -95,7 +95,7 @@ static void draw_party(void)
             float tip_y=hr.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
@@ -145,7 +145,7 @@ static void draw_party(void)
             float tip_y=r.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
@@ -247,6 +247,14 @@ static int64_t party_button_object(int action)
     if(action>=2600 && action<2600+party_count)return party_members[action-2600];
     if(action>=2800 && action<2800+party_count)return party_members[action-2800];
     return party_menu_obj;
+}
+
+/* Whoever a click on the portrait under the pointer would target. */
+static int64_t party_aimed(void)
+{
+    if(gamepad.active || !party_targeting() || party_menu_obj || !party_region(mouse_x,mouse_y))return OBJ_HANDLE_NULL;
+    int action=hit(mouse_x,mouse_y);
+    return action==2730?player_get_local_pc_obj():action>=1800 && action<1928?party_button_object(action):OBJ_HANDLE_NULL;
 }
 
 static void party_open_commands(int64_t obj,float y)

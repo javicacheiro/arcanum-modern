@@ -100,6 +100,7 @@ static void SDL_RenderLines(void* r,const SDL_FPoint* p,int n){(void)r;
 static void pad_draw_silhouette(int64_t o,TigRect r,float x,float y,SDL_Color c){(void)r;(void)x;(void)y;assert(c.r>200);silhouette=o;outlines++;}
 static bool pad_combat_preview(ModernCombatPreview* p){p->target=-1;return true;}
 static int64_t under=-1; /* -1: nothing a click would act on, 0: ground. */
+static int64_t tactical_aimed;
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=under;return under>=0;}
 static bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t t){(void)x;(void)y;p->target=t;return true;}
 """ + module + r"""

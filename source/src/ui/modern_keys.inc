@@ -214,7 +214,7 @@ static const char* key_fixed_name(int i)
     case KF_HIGHLIGHT:return tr("Alt gauche","Left Alt");
     case KF_TYPE_ORDER:return tr("Entrée","Enter");
     case KF_PORTRAIT:return tr("Clic droit (portrait)","Right-click portrait");
-    case KF_PAN:return tr("Flèches","Arrow keys");
+    case KF_PAN:return tr("Flèches / Glisser molette","Arrow keys / Middle drag");
     case KF_ZOOM:return tr("Molette","Mouse wheel");
     case KF_BANK:return tr("Maj","Shift");
     case KF_ASSIGN:return tr("Survol + touche","Hover + slot key");

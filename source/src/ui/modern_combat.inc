@@ -251,16 +251,22 @@ static void tactical_log_show(int filter)
     log_count_rows();save_settings();
 }
 
-/* Widths follow the labels, so that long ones take room from short ones. */
+/* Widths follow the labels. When large text does not fit, the three labels
+ * shrink together instead of being cut. */
 static void draw_tactical_log_filters(SDL_FRect r)
 {
     const char* labels[]={tr("Tous","All"),tr("Conversations","Conversations"),tr("Combat","Combat")};
-    float widths[3],total=0,gap=5,x=r.x;
-    for(int i=0;i<3;i++)total+=widths[i]=text_measure(BUTTON_FONT,labels[i])+22;
-    float room=r.w-2*gap,share=total<room?1:room/total,spare=total<room?(room-total)/3:0;
+    float widths[3],total=0,gap=5,padding=22,x=r.x,sx,sy;
+    for(int i=0;i<3;i++)total+=widths[i]=text_measure(BUTTON_FONT,labels[i]);
+    float room=r.w-2*gap-3*padding,scale=fminf(1,room/fmaxf(1,total)),spare=(room-total*scale)/3;
+    SDL_GetRenderScale(renderer,&sx,&sy);
     for(int i=0;i<3;i++) {
-        SDL_FRect b={x,r.y,widths[i]*share+spare,r.h};
-        button(b,1115+i,labels[i],-1,tactical_log_filter==i,true);
+        SDL_FRect b={x,r.y,widths[i]*scale+padding+spare,r.h};
+        button(b,1115+i,"",-1,tactical_log_filter==i,true);
+        SDL_SetRenderScale(renderer,sx*scale,sy*scale);
+        button_label(BUTTON_FONT,labels[i],(SDL_FRect){(b.x+8)/scale,(b.y+3)/scale,(b.w-16)/scale,(b.h-6)/scale},
+            true,menu_control_color(b,tactical_log_filter==i,true));
+        SDL_SetRenderScale(renderer,sx,sy);
         x+=b.w+gap;
     }
 }
@@ -426,10 +432,13 @@ static bool tactical_region(float x,float y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y)
         || tactical_log_region(x,y);
 }
+/* The buttons are listed again while a frame is drawn: whose portrait is aimed
+ * at is settled before that. */
+static int64_t tactical_aimed;
 static bool tactical_preview_over_hud(void)
 {
     /* A stick click locks the target independently of the last cursor position. */
-    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected();
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected() && !tactical_aimed;
 }
 static void tactical_tick(void)
 {
@@ -462,10 +471,12 @@ static void tactical_tick(void)
     tactical_was_active=true;
     tactical_camera_tick();
     portrait_target_sync();
+    tactical_aimed=party_aimed();
     if(SDL_GetTicks()-tactical_preview_time>=80){
         tactical_preview_time=SDL_GetTicks();
         tactical_has_preview=!modern_combat_input_blocked() && !native_panel() && !native_menu() && !tactical_preview_over_hud()
-            && (gamepad.active?pad_combat_preview(&tactical_preview):portrait_target_preview(&tactical_preview));
+            && (gamepad.active?pad_combat_preview(&tactical_preview):tactical_aimed?modern_combat_preview_at(&tactical_preview,0,0,tactical_aimed)
+                :portrait_target_preview(&tactical_preview));
     }
 }
 static SDL_FPoint tactical_point(int64_t loc)
@@ -476,6 +487,7 @@ static SDL_FPoint tactical_point(int64_t loc)
 static void draw_tactical_preview(void)
 {
     draw_portrait_target();
+    tactical_quote_rect=(SDL_FRect){0};
     if(!tactical_has_preview || native_panel() || tactical_preview_over_hud())return;
     ModernCombatPreview* p=&tactical_preview;
     if(!p->actor || !obj_handle_is_valid(p->actor) || p->actor!=combat_input_actor())return;
@@ -553,6 +565,10 @@ static void draw_tactical_preview(void)
         float sx=canvas_w/hrp_iso_window_width_get(),sy=canvas_h/hrp_iso_window_height_get();
         if(target.x*sx<x+width && (target.x+target.width)*sx>x && (target.y+target.height)*sy>y && target.y*sy<y+height)
             y=(target.y+target.height)*sy+8;
+    } else if(tactical_aimed) {
+        /* Under the description of the portrait, or over it near the bottom bar. */
+        x=fminf(canvas_w-width-12,party_hint.x);y=party_hint.y+party_hint.h+8;
+        if(y+height>bottom_bar_rect(0,0,0,0).y-12)y=party_hint.y-height-8;
     }
     /* Keep action cost/chance feedback clear of the character inspection card. */
     SDL_FRect card=hover_panel_rect();
@@ -563,7 +579,8 @@ static void draw_tactical_preview(void)
         y=fmaxf(8,world_hover_rect.y-height-8);
     SDL_FRect log=tactical_log_rect();
     if(log.w>0 && x+width>log.x && y+height>log.y)x=fmaxf(12,log.x-width-8);
-    fill((SDL_FRect){x,y,width,height},(SDL_Color){16,12,9,225});outline((SDL_FRect){x,y,width,height},p->affordable?green:red);
+    tactical_quote_rect=(SDL_FRect){x,y,width,height};
+    fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,p->affordable?green:red);
     text_compact(line,x+10,y+6,width-20,false,p->affordable?GOLD:red);
     if(*detail)text_compact(detail,x+10,y+6+step,width-20,false,p->affordable?MUTED:red);
     if(*health)text_compact(health,x+10,y+6+step*(1+(int)(*detail!=0)),width-20,false,GOLD);
@@ -626,13 +643,22 @@ static void draw_tactical_order_hint(void)
     }
 }
 
+/* The turn bar has a fixed size: larger reading text keeps the normal size here. */
+static void draw_tactical_order_name(const char* name,float x,float y,float width,SDL_Color color)
+{
+    float scale=fminf(1,100.0f/text_scale),sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
+    SDL_SetRenderScale(renderer,sx*scale,sy*scale);
+    text_compact(name,x/scale,y/scale,width/scale,false,color);
+    SDL_SetRenderScale(renderer,sx,sy);
+}
+
 static void draw_tactical_hud(void)
 {
     float tx=(canvas_w-930)/2;hud_frame((SDL_FRect){tx,10,930,66},false);
     char round[40];snprintf(round,sizeof(round),"%s %d",tactical_text(TC_ROUND),combat_turn_based_turn_get());
     fill((SDL_FRect){tx+29,18,77,22},(SDL_Color){18,12,8,255});
     outline((SDL_FRect){tx+29,18,77,22},MUTED);
-    text_compact(round,tx+32,19,71,true,(SDL_Color){247,230,194,255});
+    hud_number(round,(SDL_FRect){tx+32,19,71,20},(SDL_Color){247,230,194,255});
     button((SDL_FRect){tx+31,43,31,25},1101,"<",-1,false,tactical_page>0);
     button((SDL_FRect){tx+71,43,31,25},1102,">",-1,false,(tactical_page+1)*10<tactical_count);
     for(int j=0;j<10;j++){
@@ -647,7 +673,7 @@ static void draw_tactical_hud(void)
         if(combat_shared_turn_available(obj))fill((SDL_FRect){x+2,70,70,3},GOLD);
         tactical_portrait(obj,(SDL_FRect){x+4,19,31,40});
         char name[1024];object_examine_display(obj,player_get_local_pc_obj(),name,sizeof(name));
-        text_compact(game_text(name),x+38,20,32,false,menu_control_color(rect,selected,true));
+        draw_tactical_order_name(game_text(name),x+38,20,32,menu_control_color(rect,selected,true));
         int hp=object_hp_max(obj);float fraction=hp>0?(float)object_hp_current(obj)/hp:0;
         fill((SDL_FRect){x+38,49,30*fmaxf(0,fminf(1,fraction)),4},(player_is_local_pc_obj(obj) || player_is_local_pc_obj(critter_pc_leader_get(obj)))?(SDL_Color){107,176,116,255}:(SDL_Color){190,74,57,255});
     }

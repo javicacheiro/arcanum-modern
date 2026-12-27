@@ -96,6 +96,16 @@ static void quick_stock_refresh(int64_t actor, Hotkey* hotkey, QuickStock* stock
 
 static bool companion_hotkey_assign(int64_t actor, int index, int type, int data, int64_t item);
 
+/* An item given away leaves its slot empty, not forgotten: like a restocked
+   consumable, it comes back to the slot unless something else took it. */
+static bool hotkey_item_away(int64_t actor, const Hotkey* hotkey)
+{
+    int64_t owner;
+    if (hotkey->type != HOTKEY_ITEM && hotkey->type != HOTKEY_ITEM_SPELL) return false;
+    int64_t item = obj_pool_perm_lookup(hotkey->item_obj.field_8.objid);
+    return !item || !item_parent(item, &owner) || owner != actor;
+}
+
 Hotkey* modern_hotkey_get(int index)
 {
     int64_t actor = combat_input_actor();
@@ -103,7 +113,9 @@ Hotkey* modern_hotkey_get(int index)
     CompanionHotkeys* bank = companion_hotkey_bank(actor, false);
     if (player_is_local_pc_obj(actor) && index < 10) {
         Hotkey* native = sub_57F240(index);
-        if (!bank || bank->slots[index].type == HOTKEY_NONE) {
+        if (!bank || bank->slots[index].type == HOTKEY_NONE
+            || (native->type != HOTKEY_NONE && !bank->stock[index].prototype
+                && hotkey_item_away(actor, &bank->slots[index]))) {
             /* Mirror old physical slots before native removal notifications
                clear them. Leave the actual item where the save put it. */
             if (native->type != HOTKEY_ITEM && native->type != HOTKEY_ITEM_SPELL) return native;
@@ -120,6 +132,7 @@ Hotkey* modern_hotkey_get(int index)
         quick_stock_refresh(actor, hotkey, stock);
         return hotkey;
     }
+    if (hotkey_item_away(actor, hotkey)) return NULL;
     if(hotkey->type==HOTKEY_ITEM_SPELL) {
         int64_t item=obj_pool_perm_lookup(hotkey->item_obj.field_8.objid);
         if(!hotkey_item_spell_valid(actor,item,hotkey->data))sub_57E5A0(hotkey);
@@ -130,14 +143,10 @@ Hotkey* modern_hotkey_get(int index)
         }
     }
     if (hotkey->type == HOTKEY_ITEM) {
-        int64_t item = obj_pool_perm_lookup(hotkey->item_obj.field_8.objid), owner;
-        if (!item || !item_parent(item, &owner) || owner != actor) {
-            sub_57E5A0(hotkey);
-        } else {
-            sub_4440E0(item, &hotkey->item_obj);
-            hotkey->art_id = sub_554BE0(item);
-            hotkey->count = -1;
-        }
+        int64_t item = obj_pool_perm_lookup(hotkey->item_obj.field_8.objid);
+        sub_4440E0(item, &hotkey->item_obj);
+        hotkey->art_id = sub_554BE0(item);
+        hotkey->count = -1;
     } else if (hotkey->type == HOTKEY_SPELL && !spell_is_known(actor, hotkey->data)) {
         sub_57E5A0(hotkey);
     }

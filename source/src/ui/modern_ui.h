@@ -87,6 +87,9 @@ bool modern_ui_covers_pointer(void);
 bool modern_follow_camera_active(void);
 bool modern_gamepad_pointer_parked(void);
 void modern_follow_camera_tick(void);
+void modern_view_slide_tick(void);
+bool modern_view_slide_active(void);
+bool modern_view_slide_blocks_edge(bool at_edge);
 void modern_follow_actor_render_offset(int64_t obj, int* dx, int* dy);
 void modern_free_camera_keep_visible(int64_t actor);
 void modern_item_spell_activate(int64_t actor,int64_t item,int spell);
@@ -247,6 +250,7 @@ void modern_inventory_scroll(int direction);
 const char* modern_inventory_text(int number);
 /* Explains a refusal beside the pointer. The engine message is sent separately. */
 void modern_ui_item_refused(int64_t item,int64_t critter,int reason);
+void modern_ui_item_moved(void);
 typedef struct ModernMap {
     int mode, x, y, width, height, offset_x, offset_y, map;
     int townmap, origin_x, origin_y;

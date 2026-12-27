@@ -324,7 +324,22 @@ int main(void)
     now+=600;assert(covers(0) && modern_hover_hold(0)==3); /* One slow frame does not open the way to the ground. */
     now+=1000;assert(!covers(0));
     aim();at(800,555,0,16);at(800,600,0,16);assert(covers(0));gamepad.active=true;assert(!covers(0));
-    aim();at(800,555,0,16);at(800,600,0,16);dead[3]=true;assert(!at(800,600,0,16) && !covers(0));
+    aim();at(800,555,0,16);at(800,600,0,16);dead[3]=true;assert(!at(800,600,0,16) && covers(0));
+    /* It died under the pointer: the clicks meant for its panel are still caught for a
+       moment, whoever stands behind, but not beside the panel and not for long. */
+    at(800,600,4,500);assert(covers(0) && covers(4));
+    mouse_y=555;assert(!covers(0));mouse_y=600;
+    hover_hold.object=0;now=hover_hold.vacated_at+999;assert(covers(0));mode=INTGAME_MODE_DIALOG;assert(!covers(0));mode=INTGAME_MODE_MAIN;
+    now+=1;assert(!covers(0) && !covers(4));
+    aim();gone[3]=true;assert(!at(800,320,0,16));mouse_y=600;assert(!covers(0)); /* The pointer was elsewhere. */
+    /* A notice clears the panel, the explanation standing on it and the quote, in turn. */
+    aim();tactical_has_preview=false;const SDL_FRect notice={740,665,120,40};
+    assert(hover_panel_clear(notice)==card.y-46);
+    hit_hint_visible=true;hit_hint_rect=(SDL_FRect){500,496,400,60};assert(hover_panel_clear(notice)==450);
+    hit_hint_visible=false;tactical_has_preview=true;tactical_quote_rect=(SDL_FRect){600,490,400,60};assert(hover_panel_clear(notice)==444);
+    tactical_quote_rect=(SDL_FRect){20,490,400,60};assert(hover_panel_clear(notice)==card.y-46);
+    now+=1000;assert(hover_panel_clear(notice)==665);tactical_quote_rect=(SDL_FRect){600,640,400,60};assert(hover_panel_clear(notice)==594);
+    tactical_has_preview=false;
 
     /* Every condition: a name, an amount when there is one, and an explanation in two languages. */
     struct ModernHit hit={.shown=true,.chance=0,.aim=50,.armor=6,.actor=1,.count=8,.strength=9,.minimum_strength=13,
@@ -366,6 +381,9 @@ int main(void)
 # --- Clicks and the preview around the panel, with the production event code. ---
 modern, combat = read("ui/modern_ui.c"), read("ui/modern_combat.inc")
 region = function(modern, "static bool hud_region(float x,float y)")
+hint = function(modern, "static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,float max_width)")
+assert hint.index("tip.y=hover_panel_clear(tip);") < hint.index("hud_panel(tip);")
+assert quote.index("tactical_quote_rect=(SDL_FRect){0};") < quote.index("return;") < quote.index("tactical_quote_rect=(SDL_FRect){x,y,width,height};")
 assert "hover_panel_covers" not in function(modern, "static bool hud_fixed_region(float x,float y)")
 handler = function(modern, "static bool handle_ui_event(SDL_Event* event)")
 buttons = handler[handler.index("    if(event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP) {\n        mouse_x="):]
@@ -398,6 +416,7 @@ static bool hud_fixed_region(float x,float y){(void)x;(void)y;return bar;}
 static bool hover_panel_covers(float x,float y){(void)x;(void)y;return panel;}
 static bool pad_target_locked(void){return locked;}
 static bool portrait_target_selected(void){return portrait;}
+static int64_t tactical_aimed;
 static void portrait_target_clear(void){cleared++;}
 static int64_t combat_input_actor(void){return 1;}
 static bool tactical_active(void){return true;}

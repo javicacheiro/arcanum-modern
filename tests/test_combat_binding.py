@@ -52,6 +52,7 @@ static bool tactical_active(void){return active;}
 static int combat_input_actor(void){return 42;}
 static bool tig_movie_is_playing(void){return false;}
 static bool tactical_camera_event(SDL_Event* e){(void)e;return false;}
+static bool view_slide_event(SDL_Event* e){(void)e;return false;}
 static void hotbar_event(SDL_Event* e){(void)e;}
 static int log_toggles;
 static void tactical_log_toggle(void){log_toggles++;}

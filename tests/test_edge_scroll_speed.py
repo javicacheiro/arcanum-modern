@@ -55,6 +55,8 @@ STUB = r'''
 #define SDL_strcasecmp strcasecmp
 #define SDL_isspace(c) isspace((unsigned char)(c))
 #define SDL_itoa(v, s, r) snprintf(s, sizeof(s), "%d", v)
+#define SDL_min(a, b) ((a) < (b) ? (a) : (b))
+#define SDL_max(a, b) ((a) > (b) ? (a) : (b))
 #define SDL_clamp(x, a, b) (((x) < (a)) ? (a) : (((x) > (b)) ? (b) : (x)))
 #define OBJ_HANDLE_NULL 0
 #define OID_TYPE_NULL 0
@@ -181,6 +183,8 @@ enum { SDL_SCANCODE_UP, SDL_SCANCODE_LEFT, SDL_SCANCODE_DOWN, SDL_SCANCODE_RIGHT
     SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D };
 static bool modern_combat_input_blocked(void) { return combat; }
 static bool modern_follow_camera_active(void) { return follow; }
+static bool modern_view_slide_active(void) { return false; }
+static bool modern_view_slide_blocks_edge(bool at_edge) { (void)at_edge; return false; }
 static bool tig_get_active(void) { return active; }
 static bool modern_gamepad_pointer_parked(void) { return parked; }
 static void tig_mouse_get_state(TigMouseState* state) { *state = mouse; }
