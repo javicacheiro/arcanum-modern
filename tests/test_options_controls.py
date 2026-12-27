@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 s=(Path(__file__).resolve().parents[1]/'source/src/ui/cyclic_ui.c').read_text()
@@ -51,5 +52,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-options-test-') as d:
  c=Path(d)/'test.c';exe=Path(d)/'test';c.write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c11','-Wall','-Wextra',str(c),'-o',str(exe)],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c11','-Wall','-Wextra',str(c),'-o',str(exe)],check=True)
  subprocess.run([str(exe)],check=True)

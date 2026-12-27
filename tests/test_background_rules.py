@@ -1,5 +1,6 @@
 """Exercise native rule parsing, immutable resources and live effect calculations."""
 import os
+import shlex
 from pathlib import Path
 import re
 import subprocess
@@ -124,5 +125,5 @@ enums='\n'.join(enum(*pair) for pair in [('stat.h','Stat'),('skill.h','BasicSkil
 source=source.replace('ENUMS',enums).replace('\nHEADER\n','\n'+header+'\n').replace('\nMETADATA\n','\n'+metadata+'\n').replace('\nRULES\n','\n'+rules+'\n').replace('\nMATH\n','\n'+math+'\n')
 with tempfile.TemporaryDirectory(prefix='renaissance-native-rules-') as tmp:
     code=Path(tmp)/'test.c';binary=Path(tmp)/'test';code.write_text(source,encoding='utf-8');(Path(tmp)/'modern-ui').mkdir()
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror','-fsanitize=undefined',str(code),'-o',str(binary)],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror','-fsanitize=undefined',str(code),'-o',str(binary)],check=True)
     subprocess.run([str(binary)],cwd=tmp,check=True)

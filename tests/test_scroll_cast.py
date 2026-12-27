@@ -1,6 +1,7 @@
 """Compile the real item-spell entry point and check consumable routing."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 source = (Path(__file__).resolve().parents[1] / 'source/src/ui/modern_hotkeys.inc').read_text()
@@ -32,5 +33,5 @@ int main(void){
 with tempfile.TemporaryDirectory() as directory:
     path=Path(directory)
     (path/'test.c').write_text(harness+function+checks)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c11',str(path/'test.c'),'-o',str(path/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c11',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)

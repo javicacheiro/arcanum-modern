@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='arcanum-display-') as directory:
     (work / 'SDL3').mkdir()
     (work / 'SDL3/SDL_stdinc.h').write_text('#include <strings.h>\n#define SDL_strcasecmp strcasecmp\n')
     (work / 'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', str(work),
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', '-I', str(work),
                     '-I', str(root / 'source/src'), str(work / 'test.c'),
                     str(root / 'source/src/game/highres_config.c'), '-lm', '-o', str(work / 'test')], check=True)
     subprocess.run([str(work / 'test')], cwd=work, check=True)

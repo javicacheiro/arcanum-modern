@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check VFS deletion across missing repositories and case-sensitive save paths."""
 from pathlib import Path
-import os, subprocess, tempfile
+import os, shlex, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'source/first_party/tig/src/file.c').read_text()
 a=s.index('int tig_file_remove_native(const char* file_name)\n{');body=s[a:s.index('\n}',a)+2]
@@ -36,5 +36,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-delete-') as folder:
  p=Path(folder);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

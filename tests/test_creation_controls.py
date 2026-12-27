@@ -2,6 +2,7 @@
 """Exercise real creation adapters and translated-text wrapping with engine doubles."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -84,6 +85,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-creation-test-') as temp:
     source = Path(temp) / 'test.c'
     exe = Path(temp) / 'test'
     source.write_text(harness)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-Wall', '-Wextra',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', '-Wall', '-Wextra',
                     str(source), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

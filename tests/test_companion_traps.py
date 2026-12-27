@@ -6,6 +6,7 @@ The real pathfinding and movement checks are in tools/check-companion-traps.c.
 from pathlib import Path
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
@@ -71,6 +72,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-companion-traps-') as directory
     path = Path(directory)
     (path / 'check.c').write_text(prelude + function('trap_is_spotted')
                                 + function('trap_party_avoids_location') + checks)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Werror', str(path / 'check.c'), '-o', str(path / 'check')], check=True)
     subprocess.run([str(path / 'check')], check=True)

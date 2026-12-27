@@ -2,6 +2,7 @@
 """Check real wheel routing, bounds and resize transitions with a simulated display."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -117,5 +118,5 @@ with tempfile.TemporaryDirectory(prefix='arcanum-zoom-test-') as directory:
     c = Path(directory) / 'test.c'
     exe = Path(directory) / 'test'
     c.write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c11','-Wall','-Wextra',str(c),'-lm','-o',str(exe)],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c11','-Wall','-Wextra',str(c),'-lm','-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

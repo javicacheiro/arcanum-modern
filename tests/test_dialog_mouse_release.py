@@ -2,6 +2,7 @@
 """Exercise actual mouse repeat/capture code across a conversation transition."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -99,6 +100,6 @@ with tempfile.TemporaryDirectory(prefix="arcanum-dialog-mouse-") as folder:
     source = Path(folder) / "test.c"
     binary = Path(folder) / "test"
     source.write_text(code)
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c17", "-Wall", "-Wextra", "-Werror",
+    subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=c17", "-Wall", "-Wextra", "-Werror",
                     str(source), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
