@@ -9257,6 +9257,13 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
         if (!sub_5518C0(x,y)) return false;
         if (!intgame_combat_pick(x,y,&td,TGT_OBJECT|TGT_OBJ_NO_T_WALL|TGT_TILE)) return false;
     }
+    /* An order passes through the party and the dead to what is behind them. */
+    bool through = !target && !td.is_loc && intgame_mode_get() == INTGAME_MODE_MAIN && !tig_kb_get_modifier(SDL_KMOD_ALT)
+        && combat_critter_is_combat_mode_active(player_get_local_pc_obj())
+        && obj_type_is_critter(obj_field_int32_get(td.obj, OBJ_F_TYPE))
+        && (td.obj == p->actor || critter_is_dead(td.obj) || player_is_local_pc_obj(td.obj)
+            || player_is_local_pc_obj(critter_pc_leader_get(td.obj)));
+    if (through && !target_pick_at_screen_xy_ex(x, y, &td, INTGAME_ATTACK_TGT | TGT_TILE, intgame_fullscreen)) return false;
     p->target = td.is_loc ? OBJ_HANDLE_NULL : td.obj;
     if (p->target == p->actor && intgame_mode_get() == INTGAME_MODE_MAIN) return false;
     if (p->target && intgame_mode_get() == INTGAME_MODE_MAIN && !tig_kb_get_modifier(SDL_KMOD_ALT)
@@ -9325,13 +9332,21 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             if (!needs_path) p->chance = effectiveness < 0 || !p->in_range || p->blocked ? 0 : effectiveness;
         } else p->blocked = refused;
         p->reachable = p->in_range && !p->blocked;
+    } else if (p->target) {
+        /* Using or picking up: the approach is spent too. */
+        bool item = obj_type_is_item(target_type);
+        if (tig_kb_get_modifier(SDL_KMOD_ALT) || (!item && !anim_has_interaction_path(p->target))) return false;
+        p->kind = 3; p->cost = item ? 1 : 2; p->reachable = true; needs_path = !item || from != p->location;
     } else {
-        if (p->target) return false;
         p->kind = 0; p->reachable = true; needs_path = from != p->location;
     }
     if (needs_path) {
         AnimPath path;
-        p->reachable = anim_preview_full_path(p->actor, p->location, p->target, &path);
+        if (p->kind == 3 && anim_has_interaction_path(p->target))
+            p->reachable = anim_quote_interaction_path(p->actor, p->target, &path);
+        /* An item is picked up from its own tile, not from beside it. */
+        else if (p->kind == 3) p->reachable = anim_preview_full_path(p->actor, p->location, OBJ_HANDLE_NULL, &path);
+        else p->reachable = anim_preview_full_path(p->actor, p->location, p->target, &path);
         if (p->reachable) {
             p->path[p->count++] = from;
             int64_t loc = from;
@@ -9342,6 +9357,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             p->cost += path.max * p->step_cost;
         }
     }
+    if (through && p->location == from) return false;
     int steps = p->count > 0 ? p->count - 1 : 0;
     int action_cost = p->cost - steps * p->step_cost;
     p->fatigue = false;

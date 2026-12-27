@@ -62,6 +62,7 @@ bool attack_in_range(int64_t source_obj, int64_t target_obj);
 bool anim_preview_full_path(int64_t obj, int64_t to, int64_t attack_target, AnimPath* path);
 bool anim_has_interaction_path(int64_t target);
 bool anim_preview_interaction_path(int64_t actor, int64_t target, AnimPath* path);
+bool anim_quote_interaction_path(int64_t actor, int64_t target, AnimPath* path);
 
 bool anim_init(GameInitInfo* init_info);
 void anim_exit(void);

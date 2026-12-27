@@ -145,7 +145,7 @@ static bool decide(Decision* p,bool* route){
     bool needs_path=false;int64_t from=100,weapon=10;int target_type=0;(void)target_type;
 '''
 start = ui.index('        int range = weapon ? item_weapon_range(weapon, p->actor) : 1;', ui.index('bool modern_combat_preview_at('))
-code += ui[start:ui.index('    } else {\n        if (p->target) return false;', start)]
+code += ui[start:ui.index('    } else if (p->target) {\n', start)]
 code += r'''    *route=needs_path;return p->reachable;
 }
 static Goal goal;
