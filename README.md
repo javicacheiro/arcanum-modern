@@ -251,9 +251,11 @@ also right-click the ground. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
-allies with consecutive turns and action points left. In a crowd, click an
-enemy’s portrait there to mark them with a red ring, then click it again to attack
-them or use the selected spell, skill or item. **End turn** (the green arrow)
+allies with consecutive turns and action points left. In a crowd, point at an
+enemy’s portrait there to see who they are, with a red ring around them, the cost
+of attacking and your chance to hit. Click the portrait to attack them or use the
+selected spell, skill or item. If they are off screen, the click brings them into
+view instead; right-click always does only that. **End turn** (the green arrow)
 affects only the selected character. Two buttons in the combat panel are lit when on:
 **manual companions** (off lets the combat AI play them) and **turn-based combat**
 (off is real time, also **Space**). In real time, the other companions act on their
