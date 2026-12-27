@@ -211,6 +211,7 @@ static int pad_value_pair(int action)
             return RUNNING_SPEED_LESS_ACTION;
         else if(options_tab==0 && (action==COMBAT_END_LESS_ACTION || action==COMBAT_END_MORE_ACTION))
             return COMBAT_END_LESS_ACTION;
+        else if(options_tab==0 && (action==REPUTATIONS_LESS_ACTION || action==REPUTATIONS_MORE_ACTION))return REPUTATIONS_LESS_ACTION;
         else if(options_tab==0 && action>=476 && action<=479) {
             return action<=477?476:478;
         } else if(options_tab==OPTIONS_SAVES_TAB && action>=QUICK_SAVES_ACTION && action<=PERIODIC_SAVES_ACTION+1) {

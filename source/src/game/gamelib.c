@@ -346,6 +346,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, MODERN_AI_PROMPT_KEY, "0", NULL);
     settings_register(&settings, MODERN_FOLLOWER_AUTO_PICKUP_KEY, "1", NULL);
     settings_register(&settings, MODERN_UNLIMITED_FOLLOWERS_KEY, "0", NULL);
+    settings_register(&settings, MODERN_REPUTATIONS_KEY, "0", NULL);
     settings_register(&settings, MODERN_AUTOSAVE_KEY, "1", modern_autosave_reset);
     settings_register(&settings, MODERN_QUICK_SAVES_KEY, "10", NULL);
     settings_register(&settings, MODERN_PERIODIC_MINUTES_KEY, "10", NULL);
