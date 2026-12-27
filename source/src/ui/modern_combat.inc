@@ -243,16 +243,22 @@ static void tactical_log_show(int filter)
     log_count_rows();save_settings();
 }
 
-/* Widths follow the labels, so that long ones take room from short ones. */
+/* Widths follow the labels. When large text does not fit, the three labels
+ * shrink together instead of being cut. */
 static void draw_tactical_log_filters(SDL_FRect r)
 {
     const char* labels[]={tr("Tous","All"),tr("Conversations","Conversations"),tr("Combat","Combat")};
-    float widths[3],total=0,gap=5,x=r.x;
-    for(int i=0;i<3;i++)total+=widths[i]=text_measure(BUTTON_FONT,labels[i])+22;
-    float room=r.w-2*gap,share=total<room?1:room/total,spare=total<room?(room-total)/3:0;
+    float widths[3],total=0,gap=5,padding=22,x=r.x,sx,sy;
+    for(int i=0;i<3;i++)total+=widths[i]=text_measure(BUTTON_FONT,labels[i]);
+    float room=r.w-2*gap-3*padding,scale=fminf(1,room/fmaxf(1,total)),spare=(room-total*scale)/3;
+    SDL_GetRenderScale(renderer,&sx,&sy);
     for(int i=0;i<3;i++) {
-        SDL_FRect b={x,r.y,widths[i]*share+spare,r.h};
-        button(b,1115+i,labels[i],-1,tactical_log_filter==i,true);
+        SDL_FRect b={x,r.y,widths[i]*scale+padding+spare,r.h};
+        button(b,1115+i,"",-1,tactical_log_filter==i,true);
+        SDL_SetRenderScale(renderer,sx*scale,sy*scale);
+        button_label(BUTTON_FONT,labels[i],(SDL_FRect){(b.x+8)/scale,(b.y+3)/scale,(b.w-16)/scale,(b.h-6)/scale},
+            true,menu_control_color(b,tactical_log_filter==i,true));
+        SDL_SetRenderScale(renderer,sx,sy);
         x+=b.w+gap;
     }
 }
