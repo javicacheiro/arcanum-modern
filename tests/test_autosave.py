@@ -149,7 +149,7 @@ int main(void){
   assert(file_count==before && save_failure_messages==messages+1);assert_complete();
   quick_saves=2;assert(modern_quick_save() && kind_count('Q')==2);
   quick_saves=0;assert(modern_saves_kept(MODERN_QUICK_SAVES_KEY)==1);
-  quick_saves=999;assert(modern_saves_kept(MODERN_QUICK_SAVES_KEY)==20);
+  quick_saves=999;assert(modern_saves_kept(MODERN_QUICK_SAVES_KEY)==MODERN_SAVES_KEPT_MAX && MODERN_SAVES_KEPT_MAX==50);
   quick_saves=5;autosave_enabled=0;assert(modern_quick_save() && kind_count('Q')==3);autosave_enabled=1;
   strcpy(newest,"SlotQ00ALabel");assert(modern_autosave_is_slot(newest));assert(modern_autosave_is_slot("SlotP001Label"));
   assert(!modern_autosave_is_slot(NULL));

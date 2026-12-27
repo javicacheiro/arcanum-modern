@@ -365,8 +365,8 @@ the original saves stay available.
 Autosaves run when the game permits saving; dialogue, menus and some transitions
 can defer or skip them. In **Options → Saves**, choose how many quick saves (F7)
 to keep, how often to save while you play, and how many of those periodic saves
-to keep. Each kind rotates separately: by default 5 quick saves, 4 periodic saves
-15 minutes apart and 3 autosaves. Only time spent playing counts, and a periodic
+to keep. Each kind rotates separately: by default 10 quick saves, 12 periodic saves
+10 minutes apart and 3 autosaves, up to 50 of the first two kinds. Only time spent playing counts, and a periodic
 save waits until combat and dialogue are over. The page also shows how much disk
 space the campaign's saves use. F8 loads your latest quick save (F7),
 never an automatic one; the load menu lists them all.
