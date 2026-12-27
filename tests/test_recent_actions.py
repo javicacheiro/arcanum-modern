@@ -33,6 +33,7 @@ tracker = "".join(function(native, name) for name in (
     "void sub_57E5A0(Hotkey* hotkey)", "void hotkey_ui_reset_recent_actions(void)",
     "void sub_57EFA0(int type, int data, int64_t item_obj)",
     "bool hotkey_ui_save(TigFile* stream)", "bool hotkey_ui_load(GameLoadInfo* load_info)",
+    "static bool recent_action_has_slot(int type, int data)",
     "void modern_recent_action_record(int64_t actor, int type, int data)",
     "Hotkey* modern_recent_action_get(int index)", "bool modern_recent_action_activate(int index)"))
 selector = function(combat, "static bool selector_spell_ap(int64_t actor)") \
@@ -86,8 +87,12 @@ static int points=10,fatigue=50,sounds,painted,dimmed;
 
 /* The last quick slot of the second bank. */
 enum {COMPANION_HOTKEY_SLOTS=20};
-static Hotkey quick;
-static Hotkey* modern_hotkey_get(int i){assert(i>=0&&i<COMPANION_HOTKEY_SLOTS);return i==19?&quick:NULL;}
+typedef struct { Hotkey slots[COMPANION_HOTKEY_SLOTS]; } CompanionHotkeys;
+static CompanionHotkeys hero_bank;static Hotkey native_slots[10];static bool no_bank;
+#define quick hero_bank.slots[19]
+/* Always the hero's bank, even while a companion is selected. */
+static CompanionHotkeys* companion_hotkey_bank(int64_t obj,bool create){assert(obj==1&&!create);return no_bank?NULL:&hero_bank;}
+static Hotkey* sub_57F240(int i){assert(i>=0&&i<10);return &native_slots[i];}
 static int sub_557B50(int index){return index?0:1;}
 static int sub_579F70(int skill){return 200+skill;}
 static int spell_icon(int spell){return 300+spell;}
@@ -228,6 +233,33 @@ static void activation(void)
     }
     turn_based=false;
 }
+static Hotkey* got(int index,int type,int data)
+{
+    Hotkey* hk=modern_recent_action_get(index);
+    assert(hk?hk->type==type && hk->data==data:type==0);
+    return hk;
+}
+/* A quick slot given after the use hides the button, and the other moves up. */
+static void slotted(void)
+{
+    hotkey_ui_reset_recent_actions();sub_57EFA0(HOTKEY_SPELL,7,0);sub_57EFA0(HOTKEY_SKILL,2,0);
+    Hotkey* places[]={&quick,&hero_bank.slots[4],&native_slots[4]};
+    for(int i=0;i<3;i++)for(int selected=1;selected<3;selected++) {
+        no_bank=i==2;actor=selected;
+        *places[i]=(Hotkey){.type=HOTKEY_SKILL,.data=2};got(0,HOTKEY_SPELL,7);got(1,0,0);
+        activated=0;assert(modern_recent_action_activate(0)==(selected==1));
+        if(selected==1)assert(activated==1307);
+        assert(!modern_recent_action_activate(1));
+        *places[i]=(Hotkey){.type=HOTKEY_SPELL,.data=7};got(0,HOTKEY_SKILL,2);got(1,0,0);
+        /* Nothing is lost: the buttons return when the slot is emptied. */
+        *places[i]=(Hotkey){0};got(0,HOTKEY_SKILL,2);got(1,HOTKEY_SPELL,7);
+    }
+    no_bank=false;actor=1;
+    quick=(Hotkey){.type=HOTKEY_SPELL,.data=7};native_slots[0]=(Hotkey){.type=HOTKEY_SKILL,.data=2};got(0,0,0);got(1,0,0);
+    /* An item in the hero's slot covers the original one behind it. */
+    hero_bank.slots[0]=(Hotkey){.type=HOTKEY_ITEM_SPELL,.data=2};got(0,HOTKEY_SKILL,2);got(1,0,0);
+    memset(&hero_bank,0,sizeof(hero_bank));memset(native_slots,0,sizeof(native_slots));
+}
 static void display(void)
 {
     canvas_w=1600;canvas_h=900;
@@ -243,8 +275,8 @@ static void display(void)
     draw(true,true,false,2,1);hint(953,"Heal  ·  Fatigue 12  ·  Insufficient fatigue");fatigue=50;
     /* A forgotten spell, then a cleared entry. */
     sub_57EFA0(HOTKEY_SPELL,30,0);draw(true,false,true,2,1);
-    sub_57E5A0(&stru_683518[0]);draw(true,false,true,1,0);hint(952,"");
-    assert(!modern_recent_action_activate(0));
+    sub_57E5A0(&stru_683518[0]);draw(true,true,false,1,0);hint(952,"Harm [Shift + A]  ·  Fatigue 8");hint(953,"");
+    assert(!modern_recent_action_activate(1));
     char label[8];assert(!recent_action_hint(951,label,sizeof(label)) && !recent_action_hint(954,label,sizeof(label)));
 }
 static void layout(void)
@@ -275,6 +307,7 @@ int main(void)
     hotkey_ui_reset_recent_actions();sub_57EFA0(HOTKEY_SPELL,3,0);
     canvas_h=900;
     layout();
+    slotted();
     puts("PASS: recent actions, loads, hero ownership, costs and fixed layout");
 }
 '''

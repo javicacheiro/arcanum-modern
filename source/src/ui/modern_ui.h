@@ -146,6 +146,7 @@ char* modern_ui_character_sheet_title(void);
 /* Warning after a load restored default progression rules, in the game's encoding. */
 const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity);
 void modern_ui_save_label(bool quick, char* buffer, size_t capacity);
+void modern_ui_arrival_label(const char* place, bool first, char* buffer, size_t capacity);
 const char* modern_ui_progression_recovered_notice(char* buffer,size_t capacity);
 bool modern_ui_item_description(int64_t object,char* result,size_t capacity);
 /* Floating text: the classic font selects a glyph per byte. Returns the text
@@ -248,6 +249,21 @@ int modern_inventory_sort(void);
 void modern_inventory_sort_set(int order);
 void modern_inventory_scroll(int direction);
 const char* modern_inventory_text(int number);
+/* The item menu: what the shown character can do with one of their items. */
+typedef enum ModernItemAction {
+    ITEM_ACTION_NONE, ITEM_ACTION_EQUIP, ITEM_ACTION_TAKE_OFF, ITEM_ACTION_READ, ITEM_ACTION_USE
+} ModernItemAction;
+/* Reasons without a sentence of their own in the game. They never collide with
+ * the engine's positive ITEM_CANNOT_* values. */
+enum { ITEM_GIVE_REFUSED = -1, ITEM_GIVE_COMBAT = -2 };
+ModernItemAction modern_inventory_item_action(int64_t item);
+void modern_inventory_item_act(int64_t item);
+int modern_inventory_give_blocked(int64_t item);
+int modern_inventory_give_reason(int64_t item,int64_t to,int quantity);
+void modern_inventory_give(int64_t item,int64_t to);
+void modern_inventory_give_held(int64_t to);
+int modern_inventory_drop_reason(int64_t item);
+void modern_inventory_drop(int64_t item);
 /* Explains a refusal beside the pointer. The engine message is sent separately. */
 void modern_ui_item_refused(int64_t item,int64_t critter,int reason);
 void modern_ui_item_moved(void);

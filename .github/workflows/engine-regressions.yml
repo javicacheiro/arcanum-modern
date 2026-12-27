@@ -73,6 +73,8 @@ jobs:
           ctest --test-dir build/world-update-state --output-on-failure
       - name: Check Expert turn-based and real-time planning
         run: python3 tests/test_expert_ai.py
+      - name: Check the weapons chosen for companions
+        run: python3 tests/test_companion_weapon_choice.py
       - name: Check controller steering, keyboard handoff and HUD visibility
         if: ${{ !cancelled() }}
         run: |
@@ -100,6 +102,7 @@ jobs:
           python3 tests/test_combat_click.py
           python3 tests/test_force_attack.py
           python3 tests/test_combat_overlap.py
+          python3 tests/test_combat_cost_quote.py
           python3 tests/test_combat_hover.py
           python3 tests/test_hit_target.py
           python3 tests/test_backstab.py
@@ -249,6 +252,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_save_menu.py
+          python3 tests/test_arrival_saves.py
           python3 tests/test_save_header_strings.py
           python3 tests/test_party_grouping.py
           python3 tests/test_follower_references.py
@@ -278,6 +282,9 @@ jobs:
           python3 tests/test_inventory_sort_order.py
           python3 tests/test_inventory_item_fit.py
           python3 tests/test_inventory_refusal_cleared.py
+          python3 tests/test_inventory_give.py
+          python3 tests/test_inventory_item_menu.py
+          python3 tests/test_inventory_party_row.py
           python3 tests/test_inventory_transfer_all.py
           python3 tests/test_general_stores.py
           python3 tests/test_panel_preferences.py

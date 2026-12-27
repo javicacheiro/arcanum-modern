@@ -87,6 +87,8 @@ static int64_t obj_pool_perm_lookup(ObjectID id){return id.type==OID_TYPE_NULL?0
 static int64_t sub_529520(void){return 0;}
 static bool tig_net_is_active(void){return false;}
 static bool tig_net_is_host(void){return false;}
+static void modern_weapon_choice_input_begin(int64_t a,int64_t b){assert(a);(void)b;}
+static void modern_weapon_choice_input_end(int64_t i){(void)i;}
 static void tig_net_send_app_all(void* p,size_t n){assert(p&&n);}
 static void tig_debug_printf(const char* t,...){assert(t);}
 static void object_examine(int64_t a,int64_t b,char* t){assert(a&&b&&t);}
@@ -107,6 +109,7 @@ static void dialog_copy_npc_not_enough_money_msg(int64_t a,int64_t b,char* t){(v
 static void redraw_inven(bool full){(void)full;}
 static void inventory_refresh_sales(void){}
 static void modern_pad_log(const char* e,int a,int b){(void)a;(void)b;assert(e);}
+static bool inventory_give_amount(int n){assert(n>=0);return false;}
 static void sub_578B80(int a1);
 static bool sub_578EA0(Packet81* pkt);
 ''' + "".join(map(function, ("sub_5788C0", "sub_578B80", "sub_578EA0", "modern_inventory_gamepad_equip"))) + r'''

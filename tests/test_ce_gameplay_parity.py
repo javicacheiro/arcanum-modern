@@ -190,6 +190,11 @@ code += r"""
 static int weapons[2]={1,2};
 static int blocked_weapon;
 #define modern_weapon_usable(actor,item) ((item)!=blocked_weapon)
+/* No weapon chosen by the player: see test_companion_weapon_choice.py. */
+typedef enum { MODERN_WEAPON_AUTOMATIC, MODERN_WEAPON_KEEP, MODERN_WEAPON_ANY_RANGED } ModernWeaponOrder;
+#define modern_weapon_choice(critter,target,weapon) (*(weapon)=0,MODERN_WEAPON_AUTOMATIC)
+#define modern_weapon_choice_wield(critter,weapon) false
+#define modern_weapon_is_ranged(weapon) false
 static int equipped;
 typedef int DamageType;
 enum { ITEM_INV_LOC_WEAPON, ITEM_CANNOT_OK, BASIC_SKILL_MELEE, DAMAGE_TYPE_COUNT=5 };

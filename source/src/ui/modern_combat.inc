@@ -512,8 +512,11 @@ static void draw_tactical_preview(void)
     }
     /* The explanation of a symbol takes the place of the action quote. */
     if(hit_hint_visible)return;
-    char line[512];
-    const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):game_text(spell_name(modern_spell_selected()));
+    char line[1200];
+    char object[1024];
+    if(p->kind==3)object_examine_display(p->target,player_get_local_pc_obj(),object,sizeof(object));
+    const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):p->kind==3?game_text(object)
+        :game_text(spell_name(modern_spell_selected()));
     /* Movement is a quote: the original animation stack can charge a partial
      * first/last tile differently from the geometric path. */
     snprintf(line,sizeof(line),"%s  ·  %s %s%d %s",action,game_text(modern_intgame_text(15)),p->count>1?"~ ":"",p->cost,tactical_text(TC_AP));
@@ -615,7 +618,7 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
         int pa=combat_action_points_get(),maximum=SDL_max(5,stat_level_get(actor,STAT_SPEED));
         char points[96];snprintf(points,sizeof(points),"%s  %d / %d",tactical_text(TC_AP),pa,maximum);
         button_label(1,points,(SDL_FRect){x,info.y+step,width*.46f,step},false,GOLD);
-        bool preview=tactical_has_preview && tactical_preview.actor==actor && !native_panel() && !tactical_preview_over_hud();
+        bool preview=tactical_has_preview && tactical_preview.reachable && tactical_preview.actor==actor && !native_panel() && !tactical_preview_over_hud();
         int after=preview?pa-tactical_preview.cost:pa;
         char status[128]="";
         if(!ready)SDL_strlcpy(status,!combat_player_controls(actor) && player_is_local_pc_obj(critter_pc_leader_get(actor))

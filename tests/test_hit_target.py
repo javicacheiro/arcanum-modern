@@ -196,10 +196,10 @@ int main(void)
 panel = read("ui/modern_hit_target.inc")
 bottom = read("ui/modern_bottom_bar.inc")
 hover = function(bottom, "static bool draw_bottom_hover(SDL_FRect content)")
-assert hover.index("modern_hover_details()") < hover.index("!hover_hold.object") < hover.index("hover_panel_drawn(frame);")
+assert hover.index("modern_hover_details()") < hover.index("!hover_hold.object") < hover.index("hover_panel_drawn(frame,detail->hit.shown);")
 assert "extra_icons" not in header + intgame + bottom + read("ui/modern_panels.inc")
 quote = function(read("ui/modern_combat.inc"), "static void draw_tactical_preview(void)")
-assert quote.index("SDL_RenderLine") < quote.index("if(hit_hint_visible)return;") < quote.index("char line[512];")
+assert quote.index("SDL_RenderLine") < quote.index("if(hit_hint_visible)return;") < quote.index("char line[1200];")
 examine = function(intgame, "void intgame_examine_critter(int64_t pc_obj, int64_t critter_obj, char* str)")
 assert examine.index("modern_details_capture = NULL;") < examine.index("sub_554830(") < examine.index("modern_details_capture = capture;")
 
@@ -262,7 +262,8 @@ static void hud_panel(SDL_FRect r){box=r;}
                     "static bool health_actor_visible(int64_t o,TigRect* r){(void)r;return !hidden && !gone[o];}") + r"""
 static bool covers(int64_t under){reached=under;return hover_panel_covers(mouse_x,mouse_y);}
 static const SDL_FRect card={440,560,744,170};
-static void drawn(void){hover_panel_drawn(card);}
+static bool explained=true;
+static void drawn(void){hover_panel_drawn(card,explained);}
 static int64_t at(float x,float y,int64_t picked,int wait)
 {
     /* Frames keep coming while the pointer waits. */
@@ -342,6 +343,12 @@ int main(void)
     now+=1000;assert(hover_panel_clear(notice)==665);tactical_quote_rect=(SDL_FRect){600,640,400,60};assert(hover_panel_clear(notice)==594);
     tactical_has_preview=false;
 
+    /* A panel without symbols (a companion, the hero) gives the ground back at once. */
+    aim();explained=false;assert(at(800,300,3,16)==3);
+    for(int y=310;y<560;y+=10)assert(!at(800,y,0,16));
+    assert(!at(800,600,0,16) && !covers(0) && at(800,600,4,16)==4);
+    explained=true;
+
     /* Every condition: a name, an amount when there is one, and an explanation in two languages. */
     struct ModernHit hit={.shown=true,.chance=0,.aim=50,.armor=6,.actor=1,.count=8,.strength=9,.minimum_strength=13,
         .distance=12,.range=10,.clear_distance=4,.interference=40,.injuries=OCF_BLINDED|OCF_CRIPPLED_ARMS_BOTH};
@@ -400,7 +407,7 @@ condition = condition[condition.index("(") + 1:condition.index(") {")]
 assert content.index(condition) < content.index("combat_action_points_get()") < content.index("tr(\"Après :\",\"After:\")")
 above = [line for line in hover.splitlines() if "hover_panel_above" in line]
 assert len(above) == 2 and hover.index(above[0]) < hover.index("return false;")
-assert hover.index("if(needed>content.h) {") < hover.index(above[1]) < hover.index("hover_panel_drawn(frame);")
+assert hover.index("if(needed>content.h || tactical_active()) {") < hover.index(above[1]) < hover.index("hover_panel_drawn(frame,")
 
 compile_and_run("clicks on and around the panel", prelude + r"""
 typedef unsigned Uint32;

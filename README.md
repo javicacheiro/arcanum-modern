@@ -46,6 +46,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
   transitions
 - Quick saves that keep a history instead of overwriting each other, and periodic
   saves while you play, with adjustable counts and interval
+- Arrival saves that keep your first and latest visit to every town, mine or ruin.
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
 - Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
 - Local-map travel at 1×, 2×, 4× or 8× walking speed, with companions keeping pace.
@@ -246,7 +247,8 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press its key, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
-| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click the portrait |
+| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click a portrait |
+| Item menu: equip, read, use, send or drop | Right-click an item in your own inventory |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it in combat | Left-click / Alt + left-click |
 | Attack a companion in combat | Alt + left-click |
@@ -262,20 +264,30 @@ gaps, and a nearly full inventory falls back to sorting by size.
 
 **Recent actions.** The two buttons beside the combat button repeat your hero's
 last two choices from the spells and skills panels, the latest one above. They stay
-in place in and out of combat. Quick slots, choices that already have one, and
-spells cast from items do not change them. While a companion is selected, they are disabled.
+in place in and out of combat. Actions with a quick slot are left out, and spells
+cast from items do not count. While a companion is selected, they are disabled.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
 When trading, select **Sellable** to see which items the merchant accepts.
 Items marked **!** cost more gold than the merchant has.
-Outside combat, press Tab or click the portrait to go through your party's
-inventories. The search and filter stay in place. Put down any item you are
+Outside combat, press Tab or click a portrait above the window to go through your
+party's inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
 The character sheet works the same way and stays on the open tab. Points already
 spent are kept, as when you close it. To change your hero's portrait while you
 have companions, click **...** on it.
+
+Right-click an item to equip, take off, read or use it, send it to another party
+member, or drop it. The main action opens under the pointer, so a second click
+runs it. A greyed name cannot take the item, and the reason is shown beside it.
+Items cannot be sent during combat. In trades, containers and shared inventories,
+right-click still moves the item.
+
+You can also drag an item onto a portrait above the window to give it to that
+person. The bar under each name shows their load. Anyone who cannot take the item
+is greyed. When the names do not fit, point at a portrait to read one.
 
 A triangle on an item means a penalty for the character shown, such as too little
 strength for a weapon. A barred red circle means that character cannot use it, for
@@ -289,6 +301,13 @@ without changing selection. To return to your hero, click their portrait at
 the top left or click the selected companion again. Outside combat, you can
 also right-click the ground. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
+
+**Companion weapons.** Equip a companion's weapon yourself and they keep it, even
+when they carry a stronger one. Choose one weapon for close combat and one for
+long range: they switch between the two as enemies approach or move away. If a chosen
+weapon breaks or runs out of ammunition, they use another until it is ready again.
+A padlock marks chosen weapons in the inventory. Click it, or take the weapon off,
+to let the companion decide again.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
 allies with consecutive turns and action points left. In a crowd, point at an
@@ -443,7 +462,15 @@ to keep, how often to save while you play, and how many of those periodic saves
 to keep. Each kind rotates separately: by default 10 quick saves, 12 periodic saves
 10 minutes apart and 3 autosaves, up to 50 of the first two kinds. Only time spent playing counts, and a periodic
 save waits until combat and dialogue are over. The page also shows how much disk
-space the campaign's saves use. F8 loads your latest quick save (F7),
+space the campaign's saves use.
+
+The game also saves when you reach a place on your map, such as a town, mine or
+ruin. Each character keeps two of these per place: the first arrival, never
+replaced, and the latest one. Other saves do not replace them. Delete those you
+no longer need in the load menu, or turn off **Arrival saves** in
+**Options → Saves**.
+
+F8 loads your latest quick save (F7),
 never an automatic one; the load menu lists them all.
 
 Notebook files are independent of saves: loading an older save does not restore

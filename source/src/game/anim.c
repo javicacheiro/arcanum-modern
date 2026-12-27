@@ -1,5 +1,6 @@
 #include "game/anim.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "ui/follower_ui.h"
 #include "ui/modern_ui.h"
 #include "ui/wmap_ui.h"
@@ -7225,6 +7226,7 @@ bool sub_4294A0(AnimRunInfo* run_info)
         && !attack_still_valid(actor, target)) return false;
 
     if (!modern_weapon_usable(actor, combat_critter_weapon(actor))) return false;
+    if (modern_weapon_choice_interrupts(actor, target)) return false;
     bool valid = sub_4294F0(actor, target);
     if (!combat_turn_based_is_active()) return valid;
     if (actor && actor == combat_input_actor()) {
@@ -13147,7 +13149,8 @@ bool AGbeginAnimAttack(AnimRunInfo* run_info)
 static bool attack_repeat_allowed(AnimRunInfo* run_info, int64_t obj, int64_t target)
 {
     int* remaining = &run_info->cur_stack_data->params[AGDATA_SCRATCH_VAL6].data;
-    if (*remaining == 0) return true;
+    /* A companion would otherwise keep firing without a look at the distance. */
+    if (*remaining == 0) return !modern_weapon_choice_interrupts(obj, target);
     if (*remaining <= 1 || !attack_still_valid(obj, target)) return false;
     (*remaining)--;
     return true;

@@ -83,6 +83,8 @@ set(SRCS
     "src/game/ai.c"
     "src/game/modern_combat_ai.c"
     "src/game/modern_weapons.c"
+    "src/game/modern_weapon_choice.c"
+    "src/game/modern_weapon_choice.h"
     "src/game/modern_combat_ai.h"
     "src/game/ai.h"
     "src/game/anim_private.c"

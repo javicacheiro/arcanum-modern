@@ -26,7 +26,7 @@ static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCO
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_SPACE|KEY_SHIFT,KEY_MOUSE|SDL_BUTTON_MIDDLE};
 /* Shortcuts that cannot be reassigned, listed for reference. */
 enum {KF_FIRST=200,KF_IN_PLACE=KF_FIRST,KF_CANCEL,KF_SKILL_SELF,KF_SPELL_SELF,KF_DRAG,KF_HIGHLIGHT,KF_TYPE_ORDER,KF_PORTRAIT,
-    KF_RUN,KF_PAN,KF_ZOOM,KF_BANK,KF_ASSIGN,KF_STACK,KF_NOTE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,KF_CLOSE,KF_PAUSE,KF_END};
+    KF_RUN,KF_PAN,KF_ZOOM,KF_BANK,KF_ASSIGN,KF_STACK,KF_ITEM_MENU,KF_NOTE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,KF_CLOSE,KF_PAUSE,KF_END};
 enum {KG_FIRST=300,KG_MENUS=KG_FIRST,KG_COMBAT,KG_ACTIONS,KG_PARTY,KG_MOVE,KG_SLOTS,KG_INVENTORY,KG_PANELS,KG_GAME};
 /* Display order is independent of the persisted binding IDs. Each KG_ heading starts a group. */
 enum {KEY_ROWS_PER_PAGE=10};
@@ -37,7 +37,7 @@ static const int key_rows[]={
     KG_PARTY,KB_ORDER_WALK,KB_ORDER_ATTACK,KB_ORDER_CLOSE,KB_ORDER_SPREAD,KB_ORDER_BACK_OFF,KB_ORDER_FOLLOW,KF_TYPE_ORDER,KF_PORTRAIT,
     KG_MOVE,KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_RUN,KF_RUN,KB_CENTER,KF_PAN,KF_ZOOM,
     KG_SLOTS,KB_SLOT_1,KB_SLOT_2,KB_SLOT_3,KB_SLOT_4,KB_SLOT_5,KB_SLOT_6,KB_SLOT_7,KB_SLOT_8,KB_SLOT_9,KB_SLOT_10,KF_BANK,KF_ASSIGN,KB_LAST,
-    KG_INVENTORY,KB_SORT,KB_NEXT,KB_PREVIOUS,KF_STACK,
+    KG_INVENTORY,KB_SORT,KB_NEXT,KB_PREVIOUS,KF_STACK,KF_ITEM_MENU,
     KG_PANELS,KF_CLOSE,KF_NOTE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,
     KG_GAME,KB_QUICK_SAVE,KB_QUICK_LOAD,KB_OPTIONS,KF_PAUSE,KB_SCREENSHOT,KB_HUD,KB_INTERFACE,KB_BARS};
 /* Fills one page and returns the number of pages. A group moves to the next page
@@ -204,13 +204,13 @@ static const char* key_fixed_label(int i)
     const char* fr[]={"Attaquer sans se déplacer","Annuler le ciblage ou quitter le combat",
         "Utiliser soi-même une compétence","Lancer un sort sur soi","Tirer un corps ou un objet","Mettre les objets en évidence (maintenir)",
         "Écrire un ordre (interface classique)","Ordres d’un compagnon","Courir ou marcher, à l’inverse du choix par défaut","Déplacer la vue","Zoomer",
-        "Deuxième barre de raccourcis (maintenir)","Affecter un raccourci","Transférer une pile","Écrire une note sur la carte",
+        "Deuxième barre de raccourcis (maintenir)","Affecter un raccourci","Transférer une pile","Menu d’un objet","Écrire une note sur la carte",
         "Supprimer un point du trajet","Tourner les pages ou défiler","Choisir une réponse","Saisir une quantité (interface classique)",
         "Fermer un panneau","Menu de pause"};
     const char* en[]={"Attack without moving","Cancel targeting or leave combat",
         "Use a skill yourself","Cast a spell on yourself","Drag a body or an item","Highlight objects (hold)",
         "Type a party order (classic interface)","Orders for one companion","Run or walk, opposite of the default","Move the view","Zoom",
-        "Second quick-slot bar (hold)","Assign a quick slot","Transfer a stack","Write a note on a map",
+        "Second quick-slot bar (hold)","Assign a quick slot","Transfer a stack","Item menu","Write a note on a map",
         "Delete a route point","Turn pages or scroll","Choose a dialogue answer","Enter a quantity (classic interface)",
         "Close a panel","Pause menu"};
     return tr(fr[i-KF_FIRST],en[i-KF_FIRST]);
@@ -220,7 +220,7 @@ static const char* key_fixed_name(int i)
     static char name[128];
     switch(i) {
     case KF_IN_PLACE:case KF_SPELL_SELF:case KF_STACK:return tr("Maj + clic","Shift + click");
-    case KF_CANCEL:case KF_ROUTE:return tr("Clic droit","Right-click");
+    case KF_CANCEL:case KF_ROUTE:case KF_ITEM_MENU:return tr("Clic droit","Right-click");
     case KF_SKILL_SELF:case KF_RUN:return tr("Ctrl + clic","Ctrl + click");
     case KF_DRAG: /* Follows the key assigned to KB_ALT. */
         if(!key_binding[KB_ALT])return tr("Aucune","None");

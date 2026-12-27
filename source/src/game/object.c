@@ -1,4 +1,5 @@
 #include "game/modern_compat.h"
+#include "game/modern_weapon_choice.h"
 #include "game/object.h"
 #include "ui/modern_ui.h"
 
@@ -3868,6 +3869,8 @@ void object_drop(int64_t obj, int64_t loc)
     if ((flags & OF_DESTROYED) != 0) {
         return;
     }
+
+    modern_weapon_choice_moved(obj, OBJ_HANDLE_NULL);
 
     flags &= ~OF_INVENTORY;
     obj_field_int32_set(obj, OBJ_F_FLAGS, flags);

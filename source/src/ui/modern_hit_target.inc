@@ -13,6 +13,7 @@ static struct {
     SDL_FRect panel;
     Uint64 seen,approached,drawn;
     float distance;
+    bool explained; /* Without symbols there is nothing to reach: the ground keeps its clicks. */
     bool fresh,behind; /* The panel opened under the pointer: the world behind it still counts. */
     /* Where the panel was when its character died under a click meant for it. */
     SDL_FRect vacated;
@@ -47,7 +48,7 @@ int64_t modern_hover_hold(int64_t picked)
     float distance=sqrtf(dx*dx+dy*dy);
     if(open && distance<hover_hold.distance-.5f)hover_hold.approached=now;
     hover_hold.distance=distance;
-    if(open && picked!=hover_hold.object) {
+    if(open && hover_hold.explained && picked!=hover_hold.object) {
         bool over=inside(p,mouse_x,mouse_y);
         if(over && (!hover_hold.behind || !picked)) {
             hover_hold.seen=now;return hover_hold.object;
@@ -66,8 +67,9 @@ int64_t modern_hover_hold(int64_t picked)
     return picked;
 }
 
-static void hover_panel_drawn(SDL_FRect rect)
+static void hover_panel_drawn(SDL_FRect rect,bool explained)
 {
+    hover_hold.explained=explained;
     if(hover_hold.fresh)hover_hold.behind=inside(rect,mouse_x,mouse_y);
     hover_hold.fresh=false;hover_hold.panel=rect;hover_hold.drawn=SDL_GetTicks();
 }

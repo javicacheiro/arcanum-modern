@@ -35,6 +35,12 @@ static bool inventory_switch_member(bool next,bool temporary);
 static void inventory_member_tick(int panel);
 static void sheet_switch_member(bool next);
 static void sheet_member_tick(int panel);
+static void inventory_party_layout(SDL_FRect panel);
+static bool inventory_party_visible(void);
+static bool inventory_party_event(SDL_Event* event);
+static void inventory_party_tick(void);
+static void draw_inventory_party(const ModernInventory* inv);
+static void draw_inventory_party_hint(const ModernInventory* inv);
 static void inventory_search_focus(bool on)
 {
     inventory_searching=on;if(on)SDL_StartTextInput(window);else SDL_StopTextInput(window);
@@ -289,6 +295,9 @@ static const char* actor_name(int64_t obj)
     return game_text(text);
 }
 #include "modern_item_fit.inc"
+#include "modern_weapon_mark.inc"
+
+static bool item_menu_open(int64_t item);
 
 static void inventory_grid(int64_t viewer,SDL_FRect r,int legacy_x,int legacy_y,int rows,int scroll)
 {
@@ -353,6 +362,7 @@ static void inventory_grid(int64_t viewer,SDL_FRect r,int legacy_x,int legacy_y,
             fill((SDL_FRect){mark.x+6,mark.y+12,2,2},GOLD);
         }
         draw_item_fit(obj,viewer,footprint);
+        weapon_mark(obj,footprint);
     }
     SDL_SetRenderClipRect(renderer,NULL);
 }
@@ -387,6 +397,7 @@ static void equipment_slots(int64_t viewer,SDL_FRect r,int side,int mode)
             }
             draw_art_id(obj_field_int32_get(obj,art_field),slot,true);
             draw_item_fit(obj,viewer,slot);
+            weapon_mark(obj,slot);
         } else if(inside(slot,mouse_x,mouse_y) || inven_ui_drag_item_obj_get())outline(slot,MUTED);
     }
 }
@@ -702,9 +713,11 @@ static const char* inventory_toggle_label(bool showing_equipment)
 static void draw_inventory(void)
 {
     ModernInventory inv;if(!modern_inventory_state(&inv))return;
-    panel_backdrop();inventory_hover=0;
+    panel_backdrop();inventory_hover=0;weapon_mark_count=0;
     bool single=inv.mode==INVEN_UI_MODE_INVENTORY || inv.mode>=INVEN_UI_MODE_NPC_IDENTIFY;
     float w=fminf(1550,canvas_w-28),x=(canvas_w-w)/2,y=(canvas_h-834)/2+18;
+    bool party=inv.mode==INVEN_UI_MODE_INVENTORY && inventory_party_visible();
+    if(party){y+=10;inventory_party_layout((SDL_FRect){x,y,w,834});}
     float s=(w-48)/1502, left=x+24, cw=518*s, right=left+532*s;
     bool compact=s<.9f || button_scale>110;
     float bag=fminf((single?470:420)*s,compact?(single?435:385):470);
@@ -713,6 +726,7 @@ static void draw_inventory(void)
     float footer=766;
     inventory_rect=(SDL_FRect){x,y,w,834};
     frame(inventory_rect);
+    if(party)draw_inventory_party(&inv);
     binding_dock=(SDL_FRect){x+w*.28f,y+footer,w*.44f,48};
     SDL_FRect feedback={left,y+698,detail-left-15,58};
     if(inv.transfer_all){feedback.x+=cw+12;feedback.w-=cw+12;}
@@ -880,10 +894,12 @@ static void draw_inventory(void)
     }
     if(inv.merchant && inside(sale_button,mouse_x,mouse_y))
         hud_control_hint(tr("« ! » signifie que le marchand manque d’or.","“!” means the merchant is short on gold."),sale_button,sale_button.x+sale_button.w/2,510);
+    weapon_mark_hint();
     /* NPC service quotes share the engine feedback used by barter. */
     const char* quote=feedback_source==1?game_text(inv.feedback):feedback_source==2?message_text:NULL;
     int feedback_rows=quote?menu_paragraph(quote,feedback,0,GOLD):0;
     inventory_feedback_log(inv.mode,feedback_source,feedback_rows,feedback,actions_bottom);
+    if(party)draw_inventory_party_hint(&inv);
     if(refused)draw_item_refusal();
     int64_t drag=inven_ui_drag_item_obj_get();
     if(drag)draw_art_id(obj_field_int32_get(drag,OBJ_F_ITEM_INV_AID),(SDL_FRect){mouse_x+12,mouse_y+12,72,88},true);
@@ -1805,6 +1821,7 @@ static bool panels_action(int action)
         sheet_switch_member(action==2410);
         return true;
     }
+    if(p==2 && weapon_mark_action(action))return true;
     if(p==2 && action==2409){
         inventory_search_focus(false);
         modern_inventory_toggle_sales();
@@ -1924,6 +1941,7 @@ static void panels_tick(void)
         }
     }
     panel_event_count=0;
+    inventory_party_tick();
     binding_tick();
 }
 /* The answer chosen by a number key, or -1. The number pad counts while Num Lock
@@ -2070,6 +2088,8 @@ static bool panels_event(SDL_Event* event)
         }
     }
     if(p==2 && inventory_search_event(event))return true;
+    if(p==2 && inventory_party_event(event))return true;
+    if(p==2 && weapon_mark_event(event))return true;
     /* Keep this mouse shortcut out of the controller's focus order. Capture
      * the release even if the pointer has moved onto an inventory item. */
     if((p==1 || p==2) && (event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP)
@@ -2153,6 +2173,7 @@ static bool panels_event(SDL_Event* event)
             if(p==3 && !motion && event->button.button==SDL_BUTTON_MIDDLE)return true;
             int e=motion?TIG_MESSAGE_MOUSE_MOVE:event->type==SDL_EVENT_MOUSE_BUTTON_DOWN?TIG_MESSAGE_MOUSE_LEFT_BUTTON_DOWN:
                 event->button.button==SDL_BUTTON_RIGHT?TIG_MESSAGE_MOUSE_RIGHT_BUTTON_UP:TIG_MESSAGE_MOUSE_LEFT_BUTTON_UP;
+            if(p==2 && e==TIG_MESSAGE_MOUSE_RIGHT_BUTTON_UP && item_menu_open(modern_inventory_at(xx,yy)))return true;
             if(motion || event->button.button==SDL_BUTTON_LEFT || event->type==SDL_EVENT_MOUSE_BUTTON_UP)panel_mouse_queue(r->kind,xx,yy,e);
             return true;
         }

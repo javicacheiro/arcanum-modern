@@ -67,6 +67,7 @@ static int64_t obj_field_int64_get(int64_t obj,int f){assert(f==OBJ_F_LOCATION);
 #define combat_critter_weapon(a) 10
 static bool weapon_blocked;
 #define modern_weapon_usable(a,w) (!weapon_blocked)
+#define modern_weapon_choice_interrupts(a,t) false
 #define item_weapon_range(w,a) weapon_range
 #define combat_attack_cost(a) 4
 typedef struct {int flags,dam[1];} CombatContext;
@@ -145,7 +146,7 @@ static bool decide(Decision* p,bool* route){
     bool needs_path=false;int64_t from=100,weapon=10;int target_type=0;(void)target_type;
 '''
 start = ui.index('        int range = weapon ? item_weapon_range(weapon, p->actor) : 1;', ui.index('bool modern_combat_preview_at('))
-code += ui[start:ui.index('    } else {\n        if (p->target) return false;', start)]
+code += ui[start:ui.index('    } else if (p->target) {\n', start)]
 code += r'''    *route=needs_path;return p->reachable;
 }
 static Goal goal;

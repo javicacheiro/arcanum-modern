@@ -1,5 +1,6 @@
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "game/item.h"
 
 #include "game/anim.h"
@@ -2962,6 +2963,13 @@ void item_wield_best(int64_t critter_obj, int inventory_location, int64_t target
     int64_t best_ranged_weapon_obj;
     int64_t item_obj;
 
+    ModernWeaponOrder order = MODERN_WEAPON_AUTOMATIC;
+    if (inventory_location == ITEM_INV_LOC_WEAPON) {
+        int64_t chosen_obj;
+        order = modern_weapon_choice(critter_obj, target_obj, &chosen_obj);
+        if (order == MODERN_WEAPON_KEEP && modern_weapon_choice_wield(critter_obj, chosen_obj)) return;
+    }
+
     cnt = obj_field_int32_get(critter_obj, OBJ_F_CRITTER_INVENTORY_NUM);
     equipped_item_obj = item_wield_get(critter_obj, inventory_location);
     best_item_worth = INT_MIN;
@@ -2989,6 +2997,7 @@ void item_wield_best(int64_t critter_obj, int inventory_location, int64_t target
         if (sub_464D20(item_obj, inventory_location, critter_obj) == ITEM_CANNOT_OK) {
             if (inventory_location == ITEM_INV_LOC_WEAPON) {
                 if (!modern_weapon_usable(critter_obj, item_obj)) continue;
+                if (order == MODERN_WEAPON_ANY_RANGED && !modern_weapon_is_ranged(item_obj)) continue;
                 int ammo_type = item_weapon_ammo_type(item_obj);
                 if (ammo_type == 10000 || modern_npc_intrinsic_ammo(critter_obj, item_obj)
                     || obj_field_int32_get(item_obj, OBJ_F_WEAPON_AMMO_CONSUMPTION) <= item_ammo_quantity_get(critter_obj, ammo_type)) {
@@ -3851,6 +3860,7 @@ void item_insert(int64_t item_obj, int64_t parent_obj, int inventory_location)
     obj_field_handle_set(item_obj, OBJ_F_ITEM_PARENT, parent_obj);
 
     mt_item_notify_pickup(item_obj, parent_obj);
+    modern_weapon_choice_moved(item_obj, parent_obj);
 
     if (IS_WEAR_INV_LOC(inventory_location)) {
         item_equipped(item_obj, parent_obj, inventory_location);

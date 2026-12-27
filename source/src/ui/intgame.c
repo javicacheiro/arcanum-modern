@@ -1,6 +1,7 @@
 #include "game/modern_combat_end.h"
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "ui/intgame.h"
 #include "ui/modern_ui.h"
 #include "game/path.h"
@@ -167,6 +168,7 @@ static int find_interface_window_index(int x, int y);
 static void sub_5517F0(void);
 static bool sub_5518C0(int x, int y);
 static void intgame_force_attack_cursor_sync(int64_t actor);
+static bool intgame_force_attack_repeated(bool repeat);
 static void sub_551910(TigMessage* msg);
 static void sub_551A10(int64_t obj);
 static void intgame_force_fullscreen(void);
@@ -2741,6 +2743,7 @@ void intgame_process_event(TigMessage* msg)
         case TIG_MESSAGE_MOUSE:
             switch (msg->data.mouse.event) {
             case TIG_MESSAGE_MOUSE_LEFT_BUTTON_DOWN:
+                if (intgame_force_attack_repeated(msg->data.mouse.repeat)) break;
                 modern_map_route_cancel_tracking();
                 if (combat_turn_based_is_active() && !combat_input_ready(pc_obj)) break;
                 if (sub_5517A0(msg)
@@ -3350,6 +3353,15 @@ static bool intgame_force_attack_hovered(int64_t actor)
         && !modern_ui_covers_pointer();
 }
 
+/* A held button repeats its click. Combat is on by then, where Shift means standing
+ * still, so a repeat would replace the approach: one press is one forced attack. */
+static bool intgame_force_attack_pressed;
+static bool intgame_force_attack_repeated(bool repeat)
+{
+    if (!repeat) intgame_force_attack_pressed = false;
+    return intgame_force_attack_pressed;
+}
+
 /* The classic interface has no cursor sync of its own. */
 static void intgame_force_attack_cursor_sync(int64_t actor)
 {
@@ -3432,7 +3444,10 @@ void sub_54ED30(TargetDescriptor* td)
             && !combat_critter_is_combat_mode_active(pc_obj)
             && combat_attacks_party(td->obj, pc_obj));
         // Shift can be the force key, so it must not also hold the attacker in place.
-        if (forced) in_place = false;
+        if (forced) {
+            in_place = false;
+            intgame_force_attack_pressed = true;
+        }
         if (engage) {
             combat_critter_activate_combat_mode(pc_obj);
         }
@@ -3862,7 +3877,9 @@ void intgame_hotkey_activate(Hotkey* hotkey)
                 || (obj_field_int32_get(v2, OBJ_F_ITEM_FLAGS) & OIF_USE_IS_THROW) != 0) {
                 switch (obj_field_int32_get(v2, OBJ_F_TYPE)) {
                 case OBJ_TYPE_WEAPON:
+                    modern_weapon_choice_input_begin(pc_obj, OBJ_HANDLE_NULL);
                     sub_550000(pc_obj, hotkey, ITEM_INV_LOC_WEAPON);
+                    modern_weapon_choice_input_end(inven_ui_drag_item_obj_get());
                     break;
                 case OBJ_TYPE_AMMO:
                 case OBJ_TYPE_GOLD:
@@ -9321,6 +9338,13 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
         if (!sub_5518C0(x,y)) return false;
         if (!intgame_combat_pick(x,y,&td,TGT_OBJECT|TGT_OBJ_NO_T_WALL|TGT_TILE)) return false;
     }
+    /* An order passes through the party and the dead to what is behind them. */
+    bool through = !target && !td.is_loc && intgame_mode_get() == INTGAME_MODE_MAIN && !modern_alt_key(false)
+        && combat_critter_is_combat_mode_active(player_get_local_pc_obj())
+        && obj_type_is_critter(obj_field_int32_get(td.obj, OBJ_F_TYPE))
+        && (td.obj == p->actor || critter_is_dead(td.obj) || player_is_local_pc_obj(td.obj)
+            || player_is_local_pc_obj(critter_pc_leader_get(td.obj)));
+    if (through && !target_pick_at_screen_xy_ex(x, y, &td, INTGAME_ATTACK_TGT | TGT_TILE, intgame_fullscreen)) return false;
     p->target = td.is_loc ? OBJ_HANDLE_NULL : td.obj;
     if (p->target == p->actor && intgame_mode_get() == INTGAME_MODE_MAIN) return false;
     if (p->target && intgame_mode_get() == INTGAME_MODE_MAIN && !modern_alt_key(false)
@@ -9388,13 +9412,21 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             if (!needs_path) p->chance = effectiveness < 0 || !p->in_range || p->blocked ? 0 : effectiveness;
         } else p->blocked = refused;
         p->reachable = p->in_range && !p->blocked;
+    } else if (p->target) {
+        /* Using or picking up: the approach is spent too. */
+        bool item = obj_type_is_item(target_type);
+        if (modern_alt_key(false) || (!item && !anim_has_interaction_path(p->target))) return false;
+        p->kind = 3; p->cost = item ? 1 : 2; p->reachable = true; needs_path = !item || from != p->location;
     } else {
-        if (p->target) return false;
         p->kind = 0; p->reachable = true; needs_path = from != p->location;
     }
     if (needs_path) {
         AnimPath path;
-        p->reachable = anim_preview_full_path(p->actor, p->location, p->target, &path);
+        if (p->kind == 3 && anim_has_interaction_path(p->target))
+            p->reachable = anim_quote_interaction_path(p->actor, p->target, &path);
+        /* An item is picked up from its own tile, not from beside it. */
+        else if (p->kind == 3) p->reachable = anim_preview_full_path(p->actor, p->location, OBJ_HANDLE_NULL, &path);
+        else p->reachable = anim_preview_full_path(p->actor, p->location, p->target, &path);
         if (p->reachable) {
             p->path[p->count++] = from;
             int64_t loc = from;
@@ -9405,6 +9437,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             p->cost += path.max * p->step_cost;
         }
     }
+    if (through && p->location == from) return false;
     int steps = p->count > 0 ? p->count - 1 : 0;
     int action_cost = p->cost - steps * p->step_cost;
     p->fatigue = false;

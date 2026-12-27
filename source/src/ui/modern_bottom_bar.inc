@@ -170,7 +170,8 @@ static bool draw_bottom_hover(SDL_FRect content)
         needed=fmaxf(89,needed+extra_height);
     }
     SDL_FRect frame=content;
-    if(needed>content.h) {
+    /* During turns the bar keeps the action points of whoever acts. */
+    if(needed>content.h || tactical_active()) {
         content.w=panel_width;
         content.x=panel_x;
         content.h=fmaxf(60,needed);
@@ -178,7 +179,7 @@ static bool draw_bottom_hover(SDL_FRect content)
         frame=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
         hud_panel(frame);hover_panel_above=true;
     }
-    hover_panel_drawn(frame);
+    hover_panel_drawn(frame,detail->hit.shown);
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});
     else if(detail->icon>=0)draw_art(detail->icon,(SDL_FRect){content.x,content.y+2,48,48},true);
     if(picture){content.x+=58;content.w-=58;}

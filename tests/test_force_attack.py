@@ -17,6 +17,10 @@ click = source[start:source.index("\n}", source.index("void sub_54ED30(TargetDes
 click += body("static void intgame_refresh_cursor_internal(bool force)")
 # A click on the ground never reaches sub_54ED30.
 ground = source.index("&& !tig_kb_get_modifier(SDL_KMOD_SHIFT)) {", source.index("void intgame_process_event(TigMessage* msg)\n{"))
+repeat = "if (intgame_force_attack_repeated(msg->data.mouse.repeat)) break;"
+assert source.count(repeat) == 1
+press = source.index("case TIG_MESSAGE_MOUSE_LEFT_BUTTON_DOWN:\n                " + repeat)
+assert press < source.index("sub_54ED30(&td);", press) < source.index("case TIG_MESSAGE_MOUSE_LEFT_BUTTON_UP:", press)
 ground = source[source.rindex("} else if (", 0, ground)+7:source.index("} else if (!dword_64C6D8) {", ground)]
 
 def function(file, signature):
@@ -179,6 +183,25 @@ static void check(bool combat, bool attacking, int expected, int engagement) {
     sub_54ED30(&target);
     assert(goal==expected && logged==engagement);
 }
+/* The world's button messages: a held button repeats its press. */
+static void press(bool repeated) {
+    TargetDescriptor target={false,2};
+    if(!intgame_force_attack_repeated(repeated))sub_54ED30(&target);
+}
+static void held_button(void) {
+    force_key=true; modifiers=SDL_KMOD_SHIFT; realtime=true;
+    armed=blocked=false; logged=added=0; goal=NONE;
+    press(false); assert(goal==AG_ATTACK && logged==3 && !standing && added==1);
+    for(int i=0;i<5;i++)press(true);
+    assert(goal==AG_ATTACK && !standing && added==1);
+    /* Releasing the key first does not turn the rest of the press into orders. */
+    modifiers=0; force_key=false; press(true); assert(added==1);
+    /* The next press is an ordinary combat click again, and so are its repeats. */
+    modifiers=SDL_KMOD_SHIFT; force_key=true;
+    press(false); assert(goal==AG_ATTEMPT_ATTACK && standing && added==2);
+    press(true); assert(added==3);
+    force_key=realtime=false; modifiers=0;
+}
 /* Left Shift is the default force key, so its modifier is set as well. */
 static void force_attack(void) {
     force_key=true; modifiers=SDL_KMOD_SHIFT;
@@ -257,6 +280,7 @@ static void force_cursor(void) {
 }
 int main(void) {
     force_attack();
+    held_button();
     force_cursor();
 }
 '''

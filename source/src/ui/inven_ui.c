@@ -13,6 +13,7 @@
 #include "game/hrp.h"
 #include "game/item.h"
 #include "game/mes.h"
+#include "game/modern_weapon_choice.h"
 #include "game/mp_utils.h"
 #include "game/multiplayer.h"
 #include "game/obj.h"
@@ -71,6 +72,7 @@ static_assert(sizeof(S5754C0) == 0x30, "wrong size");
 
 static bool sub_572340(void);
 static bool inven_ui_message_filter(TigMessage* msg);
+static bool inven_ui_handle_message(TigMessage* msg);
 static void sub_574FD0(bool next);
 static bool sub_575100(bool* a1);
 static bool sub_575180(bool* a1);
@@ -243,6 +245,7 @@ static mes_file_handle_t inven_ui_mes_file;
 static bool dword_6810FC;
 static bool filter_sales;
 static void inventory_refresh_sales(void);
+static bool inventory_give_amount(int quantity);
 
 // 0x681100
 static tig_button_handle_t inven_ui_cycle_left_btn;
@@ -1950,6 +1953,14 @@ static inline bool inven_ui_message_filter_handle_mouse_rbutton_up(int x, int y,
 //
 // 0x573850
 bool inven_ui_message_filter(TigMessage* msg)
+{
+    modern_weapon_choice_input_begin(inven_ui_pc_obj, qword_6813A8);
+    bool handled = inven_ui_handle_message(msg);
+    modern_weapon_choice_input_end(inven_ui_drag_item_obj);
+    return handled;
+}
+
+static bool inven_ui_handle_message(TigMessage* msg)
 {
     // The quantity picker owns this transaction. Inventory input must not
     // mutate its source stack before it is confirmed or cancelled (CE #64).
@@ -3864,6 +3875,10 @@ void sub_578B80(int a1)
 {
     Packet81* pkt;
 
+    if (inventory_give_amount(a1)) {
+        return;
+    }
+
     pkt = (Packet81*)MALLOC(sizeof(*pkt));
     pkt->type = 81;
     pkt->field_5C = dword_739F84;
@@ -4546,9 +4561,11 @@ bool modern_inventory_gamepad_equip(int64_t item)
             refused = previous;
         }
     }
+    modern_weapon_choice_input_begin(owner, OBJ_HANDLE_NULL);
     if (reason == ITEM_CANNOT_OK && !(worn ? sub_464C80(item) : item_wield_set(item, slot))) {
         reason = ITEM_CANNOT_NO_ROOM;
     }
+    modern_weapon_choice_input_end(inven_ui_drag_item_obj);
     modern_pad_log(worn ? "inventory-unequip" : carried ? "inventory-equip-held" : "inventory-equip",
         worn ? from : slot, reason);
     if (reason != ITEM_CANNOT_OK) {
@@ -4563,6 +4580,8 @@ bool modern_inventory_gamepad_equip(int64_t item)
     }
     return true;
 }
+
+#include "modern_inventory_give.inc"
 
 /* One controller press picks up; the next places. The legacy drag flag must
  * not remain held when switching back to a physical mouse. */

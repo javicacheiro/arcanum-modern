@@ -109,11 +109,12 @@ int main(void)
     }
     /* Opponents still go front to back. */
     under(WOLF, ALLY, OTHER_WOLF); assert(click() == WOLF && panel() == WOLF && quote() == WOLF);
-    /* Alone, party members can be inspected but not attacked. */
-    under(ALLY, 0, 0); assert(!click() && panel() == ALLY && quote() == -1);
-    under(HERO, 0, 0); assert(!click() && panel() == HERO && quote() == -1);
-    /* A door or a body behind a companion does not replace them. */
-    under(ALLY, DOOR, 0); assert(panel() == ALLY);
+    /* Alone, party members can be inspected but not attacked: the click walks to
+     * the ground behind them, so its cost is quoted. */
+    under(ALLY, 0, 0); assert(!click() && panel() == ALLY && quote() == 0);
+    under(HERO, 0, 0); assert(!click() && panel() == HERO && quote() == 0);
+    /* A door or a body behind a companion does not replace them, but the click uses the door. */
+    under(ALLY, DOOR, 0); assert(panel() == ALLY && click() == DOOR && quote() == DOOR);
     under(ALLY, BODY, 0); assert(panel() == ALLY);
     /* Alt targets whoever is in front, companions included. */
     under(ALLY, WOLF, 0); alt = true; assert(click() == ALLY && ring() == ALLY && panel() == ALLY && quote() == ALLY); alt = false;
