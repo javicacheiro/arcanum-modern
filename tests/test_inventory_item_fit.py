@@ -254,6 +254,11 @@ int main(void)
     inven_ui_refused(BOW,HERO,ITEM_CANNOT_NO_FREE_HAND);
     for(int i=0;i<89;i++){ticks+=100;assert(item_refusal_visible(HERO));}ticks+=100;assert(!item_refusal_visible(HERO));
     inven_ui_refused(BOW,HERO,ITEM_CANNOT_NO_FREE_HAND);assert(item_refusal_visible(HERO));ticks+=600;assert(!item_refusal_visible(HERO));
+    /* A successful move clears it at once, here and in the message area, but no later message. */
+    inven_ui_refused(BOW,HERO,ITEM_CANNOT_NO_FREE_HAND);assert(item_refusal_visible(HERO) && *message_text);
+    modern_ui_item_moved();assert(!item_refusal_visible(HERO) && !*message_text);
+    inven_ui_refused(BOW,HERO,ITEM_CANNOT_NO_FREE_HAND);ticks+=50;strcpy(message_text,"Later.");message_time=ticks;
+    modern_ui_item_moved();assert(!item_refusal_visible(HERO) && !strcmp(message_text,"Later."));
     /* An item given up by a chest, and an unknown scroll, use the game's sentence alone. */
     inven_ui_refused(MAIL,CHEST,ITEM_CANNOT_NO_ROOM);assert(!strcmp(item_refusal.text,"Refused."));
     inven_ui_pc_obj=VIRGIL;assert(inven_ui_scroll_refused(SCROLL) && !strcmp(item_refusal.text,"Needs 5."));

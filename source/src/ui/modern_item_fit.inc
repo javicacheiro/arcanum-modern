@@ -189,7 +189,14 @@ void modern_ui_item_refused(int64_t item,int64_t critter,int reason)
     SDL_strlcpy(message_text,item_refusal.text,sizeof(message_text));message_time=item_refusal.shown=item_refusal.time;
 }
 
-/* Until another item is picked up, the inventory closes or shows someone else,
+/* A successful move answers the refusal before it, in both places. */
+void modern_ui_item_moved(void)
+{
+    if(item_refusal.shown && message_time==item_refusal.shown)message_text[0]=0;
+    item_refusal.time=0;
+}
+
+/* Until another item is moved or picked up, the inventory closes or shows someone else,
  * and long enough to read a translation. */
 static bool item_refusal_visible(int64_t viewer)
 {
