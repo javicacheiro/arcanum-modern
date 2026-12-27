@@ -316,6 +316,34 @@ fn migrated(s: &Store) -> Result<()> {
 }
 
 #[test]
+fn leftover_previous_pack_does_not_block_updates_or_return() -> Result<()> {
+    let (_root, s) = fixture("en", false);
+    let mut m = custom(&s);
+    let files = [("interface.tsv", "Level\tNivel")];
+    s.install(&archive(&m, &files), None)?;
+    let old = s.dir.join("zz.previous");
+    // The interrupted deletion can leave a complete or a partial copy.
+    let leftover = |complete: bool| {
+        if complete {
+            put(&old, "pack.json", fs::read(s.dir.join("zz/pack.json")).unwrap());
+        }
+        put(&old, "interface.tsv", files[0].1);
+    };
+    for (version, complete) in [("1.0.7", true), ("1.0.8", false)] {
+        leftover(complete);
+        m.version = version.into();
+        s.install(&archive(&m, &files), None)?;
+        assert_eq!(s.local("zz")?.meta.version, version);
+        assert!(!old.exists());
+    }
+    leftover(true);
+    s.remove("zz")?;
+    assert!(s.local("zz").is_err());
+    assert!(!old.exists() && !s.dir.join("zz").exists());
+    Ok(())
+}
+
+#[test]
 fn spanish_migration() -> Result<()> {
     for mode in [
         "download",
