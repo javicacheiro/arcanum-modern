@@ -18,7 +18,7 @@
 #include "game/sector.h"
 #include "game/teleport.h"
 #include "game/ui.h"
-
+#include "game/wallcheck.h"
 #include "ui/dialog_ui.h"
 #include "ui/intgame.h"
 #include "ui/mainmenu_ui.h"
@@ -199,6 +199,14 @@ static bool autosave_safe(void)
         && !combat_critter_is_combat_mode_active(pc);
 }
 
+/* Combat can start inside a sector iterator. Wait until it has unwound
+ * instead of starting a partial map flush or releasing someone else's lock. */
+static bool autosave_sectors_ready(void)
+{
+    wallcheck_flush();
+    return sector_save_ready();
+}
+
 static void autosave_remove_stage(void)
 {
     TigFileList files;
@@ -314,6 +322,14 @@ static bool autosave_describe(AutosaveKind kind, const char* name, char* descrip
     return true;
 }
 
+static bool autosave_move(const char* source, const char* destination)
+{
+    if (tig_file_rename(source, destination) == 0) return true;
+    gamelib_save_log("save_retry", "autosave_rename");
+    SDL_Delay(25);
+    return tig_file_rename(source, destination) == 0;
+}
+
 static bool autosave_write(AutosaveKind kind)
 {
     GameSaveList saves;
@@ -361,12 +377,12 @@ static bool autosave_write(AutosaveKind kind)
     for (unsigned int index = 0; index < sizeof(autosave_extensions) / sizeof(autosave_extensions[0]); index++) {
         snprintf(source, sizeof(source), "save\\%s%s", autosave_stage, autosave_extensions[index]);
         snprintf(destination, sizeof(destination), "save\\%s%s", name, autosave_extensions[index]);
-        if (tig_file_rename(source, destination) != 0) goto done;
+        if (!autosave_move(source, destination)) goto done;
     }
     // Publishing the metadata last keeps incomplete archives out of the load menu.
     snprintf(source, sizeof(source), "save\\%s%s.gsi", autosave_stage, description);
     snprintf(destination, sizeof(destination), "save\\%s%s.gsi", name, description);
-    if (tig_file_rename(source, destination) != 0) goto done;
+    if (!autosave_move(source, destination)) goto done;
     success = true;
     autosave_prune(kind, generation);
 
@@ -461,7 +477,7 @@ static void periodic_tick(void)
     else if (periodic_idle < PERIODIC_IDLE_MAX) periodic_idle += step;
     if (periodic_idle < PERIODIC_IDLE_MAX && periodic_elapsed < interval) periodic_elapsed += step;
 
-    if (periodic_elapsed < interval || autosave_pending || !autosave_safe()) return;
+    if (periodic_elapsed < interval || autosave_pending || !autosave_safe() || !autosave_sectors_ready()) return;
     gamelib_save_log("autosave_request", "periodic");
     // After a failure wait before trying again instead of saving every frame.
     periodic_elapsed = autosave_write(AUTOSAVE_PERIODIC) ? 0 : interval - PERIODIC_RETRY;
@@ -578,7 +594,7 @@ static void arrival_tick(void)
     arrival_observe();
     if (!settings_get_value(&settings, MODERN_ARRIVAL_SAVES_KEY)) arrival_cancel("arrival_off");
     if (!arrival_pending || !arrival_inside || tig_timer_elapsed(arrival_waiting_from) < arrival_wait
-        || !autosave_safe()) return;
+        || !autosave_safe() || !autosave_sectors_ready()) return;
     if (arrival_save()) {
         arrival_pending = false;
     } else if (++arrival_failures >= ARRIVAL_ATTEMPTS) {
@@ -597,12 +613,23 @@ void modern_autosave_after_combat(void)
     tig_timer_now(&autosave_requested_at);
 }
 
+static void autosave_try_write(void)
+{
+    if (!autosave_sectors_ready()) {
+        if (!autosave_pending) gamelib_save_log("autosave_deferred", "sector_busy");
+        autosave_pending = true;
+        tig_timer_now(&autosave_requested_at);
+        return;
+    }
+    autosave_pending = false;
+    autosave_write(AUTOSAVE_EVENT);
+}
+
 void modern_autosave_before_combat(void)
 {
     gamelib_save_log("autosave_request", "before_combat");
     if (settings_get_value(&settings, MODERN_AUTOSAVE_KEY) && autosave_safe()) {
-        autosave_pending = false;
-        autosave_write(AUTOSAVE_EVENT);
+        autosave_try_write();
     } else {
         gamelib_save_log("autosave_skipped", "unsafe_state");
     }
@@ -612,8 +639,7 @@ void modern_autosave_before_map_change(void)
 {
     gamelib_save_log("autosave_request", "before_map_change");
     if (settings_get_value(&settings, MODERN_AUTOSAVE_KEY) && autosave_safe()) {
-        autosave_pending = false;
-        autosave_write(AUTOSAVE_EVENT);
+        autosave_try_write();
     } else {
         gamelib_save_log("autosave_skipped", "unsafe_state");
     }
@@ -623,8 +649,7 @@ void modern_autosave_tick(void)
 {
     if (!settings_get_value(&settings, MODERN_AUTOSAVE_KEY) || modern_tutorial_active()) autosave_pending = false;
     if (autosave_pending && tig_timer_elapsed(autosave_requested_at) >= 1000 && autosave_safe()) {
-        autosave_pending = false;
-        autosave_write(AUTOSAVE_EVENT);
+        autosave_try_write();
     }
     arrival_tick();
     periodic_tick();

@@ -27,6 +27,8 @@ typedef struct {int num;char* str;} MesFileEntry;
 static char files[256][TIG_MAX_PATH];
 static int file_count,write_count,rename_count,fail_rename,fail_save;
 static int save_failure_messages;
+static bool persistent=true;
+static void SDL_Delay(int ms){assert(ms==25);}
 static void mainmenu_ui_feedback_saving_failed(void){save_failure_messages++;}
 static bool tutorial,network;
 static bool tig_net_is_active(void){return network;}
@@ -58,7 +60,7 @@ static size_t tig_file_fwrite(const void* data,size_t size,size_t count,TigFile*
 static size_t tig_file_fread(void* data,size_t size,size_t count,TigFile* file){assert(size==32 && count==1 && file->end);Tail* tail=find_tail(file->path);if(tail)memcpy(data,tail->data,32);else memset(data,'x',32);return 1;}
 static int tig_file_fclose(TigFile* file){(void)file;return fail_tail_close;}
 static int tig_file_remove(const char* name){Tail* tail=find_tail(name);if(tail)*tail=tails[--tail_count];int i=find_file(name);if(i<0)return 1;memmove(files+i,files+i+1,(--file_count-i)*sizeof(files[0]));return 0;}
-static int tig_file_rename(const char* old,const char* name){if(++rename_count==fail_rename)return 1;int i=find_file(old);assert(i>=0);assert(find_file(name)<0);Tail* tail=find_tail(old);if(tail)strcpy(tail->path,name);strcpy(files[i],name);return 0;}
+static int tig_file_rename(const char* old,const char* name){++rename_count;if(fail_rename && (rename_count==fail_rename || (persistent && rename_count>fail_rename)))return 1;int i=find_file(old);assert(i>=0);assert(find_file(name)<0);Tail* tail=find_tail(old);if(tail)strcpy(tail->path,name);strcpy(files[i],name);return 0;}
 static void tig_file_list_create(TigFileList* list,const char* pattern){size_t n=strlen(pattern)-1;list->count=0;list->entries=calloc(256,sizeof(*list->entries));for(int i=0;i<file_count;i++)if(!strncmp(pattern,files[i],n)){list->entries[list->count].size=10;strcpy(list->entries[list->count++].path,files[i]+5);}}
 static void tig_file_list_destroy(TigFileList* list){free(list->entries);}
 static void gamelib_savelist_create(GameSaveList* list){list->count=0;list->names=calloc(256,sizeof(char*));for(int i=0;i<file_count;i++){size_t n=strlen(files[i]);if(!strncmp(files[i],"save\\Slot",9)&&n>4&&!strcmp(files[i]+n-4,".gsi")){list->names[list->count]=strdup(files[i]+5);list->names[list->count++][n-9]=0;}}}
@@ -115,7 +117,13 @@ static bool critter_is_unconscious(int64_t obj){(void)obj;return unconscious;}
 static bool combat_critter_is_combat_mode_active(int64_t obj){(void)obj;return armed;}
 static void tig_timer_now(unsigned* time){*time=now;}
 static unsigned tig_timer_elapsed(unsigned time){return now-time;}
-static void gamelib_save_log(const char* event,const char* detail){(void)event;(void)detail;}
+static bool busy;
+static int deferred,wall_flushes;
+static void wallcheck_flush(void){wall_flushes++;}
+static bool sector_save_ready(void){assert(wall_flushes>0);wall_flushes--;return !busy;}
+static void gamelib_save_log(const char* event,const char* detail){
+ if(!strcmp(event,"autosave_deferred")){assert(!strcmp(detail,"sector_busy"));deferred++;}
+}
 static void tig_debug_printf(const char* fmt,...){(void)fmt;}
 '''
 defines = '#define _POSIX_C_SOURCE 200809L\n#include <stddef.h>\n#include <stdint.h>\n#include <stdbool.h>\n' + '\n'.join(re.findall(r'^#define MODERN_.*$', header, re.M)) + '\n' + re.search(r'typedef struct ModernSaveUsage.*?ModernSaveUsage;', header, re.S).group() + '\n'

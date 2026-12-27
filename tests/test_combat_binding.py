@@ -23,7 +23,7 @@ code = r'''
 #include <string.h>
 typedef int SDL_Scancode;
 enum {SDL_BUTTON_MIDDLE=2};
-enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_TAB=43, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
+enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_TAB=43, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_LEFTBRACKET=47, SDL_SCANCODE_RIGHTBRACKET=48, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
     SDL_SCANCODE_F1=58, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4, SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
     SDL_SCANCODE_HOME=74, SDL_SCANCODE_LSHIFT=225, SDL_SCANCODE_LALT=226, SDL_SCANCODE_RSHIFT=229, SDL_SCANCODE_COUNT=512, SDLK_F=1009};
 enum {SDL_KMOD_SHIFT=3, SDL_KMOD_CTRL=192, SDL_KMOD_ALT=768, SDL_KMOD_GUI=3072};
@@ -327,6 +327,29 @@ int main(void){
     assert(!press(SDL_SCANCODE_COMMA,0));
     assert(!press(SDL_SCANCODE_PERIOD,0));
     assert(!press(SDL_SCANCODE_SLASH,0));
+    /* Party selection: physical keys, one action per press, never from a panel or text field. */
+    assert(press(SDL_SCANCODE_LEFTBRACKET,0) && pending_action==1113);
+    assert(press(SDL_SCANCODE_RIGHTBRACKET,0) && pending_action==1114);
+    SDL_Event hold={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_RIGHTBRACKET,0,false}};
+    assert(handle_event(&hold));pending_action=-1;hold.key.repeat=true;
+    assert(handle_event(&hold) && pending_action==-1);
+    hold.type=SDL_EVENT_KEY_UP;assert(handle_event(&hold) && pending_action==-1);
+    for(int id=KB_PARTY_PREVIOUS;id<=KB_PARTY_NEXT;id++){
+        int key=key_binding[id];
+        panel=true;assert(press(key,0) && pending_action==-1);panel=false;
+        mode=INTGAME_MODE_DIALOG;assert(press(key,0) && pending_action==-1);mode=0;
+        typing=true;assert(!press(key,0) && pending_action==-1);typing=false;
+        /* With a modifier, the engine's developer shortcuts on the bracket keys still get the event. */
+        assert(!press(key,SDL_KMOD_CTRL) && !press(key,SDL_KMOD_ALT) && !press(key,SDL_KMOD_SHIFT));
+        /* Those shortcuts act on release. */
+        SDL_Event release={.type=SDL_EVENT_KEY_UP,.key={key,SDL_KMOD_CTRL,false}};
+        assert(!handle_event(&release) && pending_action==-1);
+    }
+    key_binding[KB_PARTY_NEXT]=SDL_SCANCODE_N;key_binding[KB_PARTY_PREVIOUS]=SDL_SCANCODE_N|KEY_SHIFT;
+    assert(press(SDL_SCANCODE_N,0) && pending_action==1114);
+    assert(press(SDL_SCANCODE_N,SDL_KMOD_SHIFT) && pending_action==1113);
+    assert(!press(SDL_SCANCODE_RIGHTBRACKET,0) && pending_action==-1);
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
     active=true;
     assert(press(SDL_SCANCODE_U,0) && hud_hidden && pending_action==-1);
     assert(press(SDL_SCANCODE_U,0) && !hud_hidden && pending_action==-1);

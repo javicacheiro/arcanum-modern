@@ -19,12 +19,13 @@ def cut(source, start, end):
     return source[begin:source.index(end, begin)]
 
 
+strip = cut((ui / 'modern_combat_panel.inc').read_text(), 'static SDL_FRect combat_points_rect(void)', 'static SDL_FRect combat_end_turn_rect(void)')
 log_states = cut(modern, 'enum { LOG_NONE', '\ntypedef struct NativeFont')
 menu_paragraph = '{return menu_paragraph_aligned(text,rect,offset,color,false);}\n'
 paragraph = 'static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,' + cut(modern, 'bool align_center)\n{\n    int row=0', menu_paragraph) + menu_paragraph
 lines = '\n'.join(line for line in modern.splitlines() if line.startswith('static float text_line_height('))
 storage = '\n'.join(cut(combat, line, ';') + ';' for line in ('static bool tactical_log_reading', 'static Uint64 tactical_log_combat_time'))
-entries = (ui / 'modern_log.inc').read_text() + cut(combat, '/* The history belongs to one game session. */', 'void modern_combat_rejected(')
+entries = (ui / 'modern_log.inc').read_text() + cut(combat, '/* The history belongs to one game session. */', '/* The last order the engine refused')
 panel = cut(combat, '/* The last blows stay readable', 'static void tactical_portraits_clear(')
 bar_rect = '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + cut(
     bar, 'static SDL_FRect bottom_bar_rect(', 'static SDL_FRect bottom_bar_message_rect(')
@@ -102,7 +103,7 @@ static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_
 static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;drawn[drawn_count].c=c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
-''' + log_states + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
+''' + log_states + lines + '\n' + paragraph + bar_rect + 'static bool tactical_active(void){return turn_based;}\n' + strip + storage + entries + panel + r'''
 static void draw(void){smallest_label=1;button_count=drawn_count=mark_count=rules=0;draw_tactical_log();}
 static SDL_FRect find(int action){
     for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
@@ -153,13 +154,13 @@ static void states(void){
     draw();SDL_FRect compact=tactical_log_rect();
     assert(drawn_count==5 && empty.y==compact.y && empty.h==compact.h);
     /* A few lines per click between two limits, whose buttons turn off. */
-    assert(!available(1114) && available(1113) && available(1107) && !available(1108));
+    assert(!available(1119) && available(1118) && available(1107) && !available(1108));
     tactical_log_resize(TACTICAL_LOG_STEP);draw();
-    assert(saves==1 && tactical_log_lines==3 && drawn_count==8 && available(1114) && available(1113));
+    assert(saves==1 && tactical_log_lines==3 && drawn_count==8 && available(1119) && available(1118));
     for(int i=0;i<20;i++)tactical_log_resize(TACTICAL_LOG_STEP);
     draw();SDL_FRect tall=tactical_log_rect();
     assert(tall.h>3*compact.h && tall.y>=240 && tall.x==compact.x && fabsf(tall.y+tall.h-compact.y-compact.h)<.01f);
-    assert(available(1114) && !available(1113));
+    assert(available(1119) && !available(1118));
     /* Closing keeps the height, which survives a smaller screen or larger text. */
     int lines=tactical_log_lines;saves=0;
     tactical_log_toggle();assert(saves==1 && tactical_log_state==LOG_MINIMIZED);
@@ -176,7 +177,7 @@ static void states(void){
     /* Turn-based combat has the same button in the same place. */
     realtime=false;turn_based=true;tactical_log_state=LOG_MINIMIZED;draw();
     assert(button_count==1 && find(1106).x==strip.x && find(1106).y==strip.y);
-    tactical_log_state=LOG_OPEN;draw();assert(find(1106).w<40 && find(1113).w>0);
+    tactical_log_state=LOG_OPEN;draw();assert(find(1106).w<40 && find(1118).w>0);
     /* After the fight it folds, and reopening does not change the preference. */
     turn_based=false;now+=5000;assert(tactical_log_view()==LOG_OPEN);
     now+=5000;assert(tactical_log_view()==LOG_MINIMIZED);
@@ -338,6 +339,7 @@ static void placement(void){
             for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
             draw();
             SDL_FRect log=tactical_log_rect(),bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
+            assert(!overlap(log,combat_points_rect()));
             assert(log.x>=0 && log.x+log.w<=canvas_w && log.y>=0 && log.y+log.h<=900 && log.w>=240);
             assert(drawn_count>=(size?7:4) && available(1107));
             SDL_FRect portraits={12,88,94,bar.y-152},initiative={(canvas_w-930)/2,10,930,66},maintained={(canvas_w-482)/2,82,482,64};
@@ -362,13 +364,13 @@ static void repeated(void){
         fresh();now+=20000;canvas_w=1600;scale_text(scale);turn_based=mode==1;realtime=mode==2;
         turn_based=mode<2;modern_combat_log(1,"Dodge!");
         if(!mode){turn_based=false;tactical_log_reading=true;now+=20000;}
-        const int actions[]={1114,1106};
+        const int actions[]={1119,1106};
         for(int a=0;a<2;a++) {
             tactical_log_state=LOG_OPEN;tactical_log_lines=LOG_LINES_MAX;draw();
             SDL_FRect b=find(actions[a]),before=tactical_log_rect();float x=b.x+b.w/2,y=b.y+b.h/2;
             assert(before.w>0 && tactical_log_region(x,y));
             if(a)tactical_log_toggle();else tactical_log_resize(-TACTICAL_LOG_STEP);
-            draw();assert(tactical_log_rect().y>y && !inside(find(1114),x,y) && !inside(find(1106),x,y));
+            draw();assert(tactical_log_rect().y>y && !inside(find(1119),x,y) && !inside(find(1106),x,y));
             /* However long it takes, and with the shake of a hand. */
             for(int i=0;i<50;i++){now+=100;assert(tactical_log_region(x+i%5-2,y-i%4));}
             /* The rest of the old panel is free, and so is this spot once left. */
@@ -379,7 +381,7 @@ static void repeated(void){
         /* A few pixels are enough to leave. */
         const int away[][2]={{12,0},{-12,0},{0,12},{0,-12}};
         for(int i=0;i<4;i++) {
-            tactical_log_lines=LOG_LINES_MAX;draw();SDL_FRect b=find(1114);float x=b.x+b.w/2,y=b.y+b.h/2;
+            tactical_log_lines=LOG_LINES_MAX;draw();SDL_FRect b=find(1119);float x=b.x+b.w/2,y=b.y+b.h/2;
             assert(tactical_log_region(x,y));tactical_log_lines=0;
             assert(tactical_log_region(x,y) && !tactical_log_region(x+away[i][0],y+away[i][1]) && !tactical_log_region(x,y));
         }
@@ -409,8 +411,8 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
 assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_fixed_region(float x,float y)\n{', '\n}')
 events = cut(modern, 'static bool handle_ui_event(SDL_Event* event)\n{', '\n}')
 assert events.index('tactical_log_event(event)') < events.index('world_zoom_event(event)')
-for action, call in ((1106, 'tactical_log_toggle();'), (1113, 'tactical_log_resize(TACTICAL_LOG_STEP);'),
-                     (1114, 'tactical_log_resize(-TACTICAL_LOG_STEP);')):
+for action, call in ((1106, 'tactical_log_toggle();'), (1118, 'tactical_log_resize(TACTICAL_LOG_STEP);'),
+                     (1119, 'tactical_log_resize(-TACTICAL_LOG_STEP);')):
     assert f'if(action=={action}){{{call}return true;}}' in combat
 assert 'case 1106:return KB_LOG;' in (ui / 'modern_keys.inc').read_text()
 hover = cut(bar, 'static bool draw_bottom_hover(SDL_FRect content)\n{', '\n}')

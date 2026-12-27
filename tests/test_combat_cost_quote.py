@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""During turns the bar keeps the points, and using or picking up shows its cost."""
+"""Using or picking up shows its cost, and the points left to whoever acts."""
 import os
 from pathlib import Path
 import re
@@ -9,19 +9,15 @@ import tempfile
 
 ui = Path(__file__).resolve().parents[1] / "source/src/ui"
 intgame = (ui / "intgame.c").read_text(encoding="utf-8")
-combat = (ui / "modern_combat.inc").read_text(encoding="utf-8")
-bar = (ui / "modern_bottom_bar.inc").read_text(encoding="utf-8")
+panel = (ui / "modern_combat_panel.inc").read_text(encoding="utf-8")
 
 start = intgame.index("bool modern_combat_preview_at(")
 begin = intgame.index("        p->reachable = p->in_range && !p->blocked;\n    } else", intgame.index("p->kind = 1;", start))
 begin = intgame.index("    } else", begin)
 quote = "    if (false) {\n" + intgame[begin:intgame.index("    int steps = p->count", begin)]
 
-hover = bar[bar.index("static bool draw_bottom_hover("):]
-above = re.search(r"    if\((needed>content\.h.*)\) \{\n", hover)[1]
-shown = re.search(r"        bool preview=(tactical_has_preview .*);\n", combat)[1]
-start = combat.index("static void draw_tactical_preview(void)")
-label = re.search(r"    const char\* action=(.*?);\n", combat[start:], re.S)[1]
+start = panel.index("static bool combat_quoted(int64_t actor)")
+shown = panel[start:panel.index("/* Text that shrinks", start)]
 
 code = r"""
 #include <assert.h>
@@ -31,10 +27,9 @@ code = r"""
 #include <string.h>
 #define OBJ_HANDLE_NULL 0
 enum { GROUND, DOOR, ITEM, WALL, LOG };
-enum { TC_MOVE, TC_ATTACK };
 typedef struct { int max; unsigned char rotations[200]; } AnimPath;
-typedef struct { int64_t actor, target, location, path[201]; int kind, cost, count, step_cost; bool reachable; } ModernCombatPreview;
-static bool alt, open = true, turns, tactical_has_preview = true, panel, over_hud;
+typedef struct { int64_t actor, target, location, path[201]; int kind, cost, count, step_cost, range; bool reachable, resources, skill_blocked; } ModernCombatPreview;
+static bool alt, open = true, tactical_has_preview = true, panel, over_hud;
 static ModernCombatPreview tactical_preview;
 static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static bool obj_type_is_item(int type) { return type == ITEM; }
@@ -46,13 +41,8 @@ static bool anim_preview_interaction_path(int64_t a, int64_t t, AnimPath* path) 
 static bool anim_preview_full_path(int64_t a, int64_t to, int64_t attack, AnimPath* path)
 { assert(a == 1); return steps(path, to - 100 - (attack != OBJ_HANDLE_NULL)); }
 static bool location_in_dir(int64_t loc, int rot, int64_t* out) { (void)rot; *out = loc + 1; return true; }
-static bool tactical_active(void) { return turns; }
 static bool native_panel(void) { return panel; }
 static bool tactical_preview_over_hud(void) { return over_hud; }
-static const char* tactical_text(int n) { return n == TC_MOVE ? "Move" : "Attack"; }
-static const char* game_text(const char* t) { return t; }
-static const char* spell_name(int n) { (void)n; return "Harm"; }
-static int modern_spell_selected(void) { return 0; }
 static bool quote(ModernCombatPreview* p, int target, int64_t location, int step, bool through)
 {
     int target_type = target; int64_t from = 100; bool needs_path = false;
@@ -61,9 +51,7 @@ static bool quote(ModernCombatPreview* p, int target, int64_t location, int step
 """ + quote + r"""
     return true;
 }
-static bool description_above(float needed, float height) { struct { float h; } content = { height }; return """ + above + r"""; }
-static bool after_shown(int64_t actor) { return """ + shown + r"""; }
-static const char* named(int kind) { ModernCombatPreview value = { .kind = kind }, *p = &value; const char* object = "Door"; return """ + label + r"""; }
+""" + shown + r"""
 int main(void)
 {
     ModernCombatPreview p;
@@ -80,16 +68,15 @@ int main(void)
     assert(!quote(&p, GROUND, 100, 2, true));
     open = false; assert(quote(&p, DOOR, 105, 2, false) && !p.reachable); open = true;
 
-    /* In real time a short description fits the bar; in turns the bar belongs to the points. */
-    assert(!description_above(50, 60) && description_above(70, 60));
-    turns = true; assert(description_above(50, 60) && description_above(70, 60));
-
-    /* The points left are only shown for something that can be done, by whoever acts. */
-    tactical_preview = (ModernCombatPreview){ .actor = 1, .reachable = true };
-    assert(after_shown(1) && !after_shown(2));
-    tactical_preview.reachable = false; assert(!after_shown(1));
-    assert(!strcmp(named(0), "Move") && !strcmp(named(1), "Attack") && !strcmp(named(2), "Harm") && !strcmp(named(3), "Door"));
-    puts("PASS: points stay in the bar and every order shown has its cost");
+    /* Only whoever acts has a price, and only for something in the world or a chosen target. */
+    tactical_preview = (ModernCombatPreview){ .actor = 1, .reachable = true, .resources = true };
+    assert(combat_quoted(1) && !combat_quoted(2) && !combat_refused() && combat_cost_known());
+    panel = true; assert(!combat_quoted(1)); panel = false;
+    over_hud = true; assert(!combat_quoted(1)); over_hud = false;
+    /* A refused order spends nothing, and without a route the approach has no price. */
+    tactical_preview.reachable = false; assert(combat_refused() && !combat_cost_known());
+    tactical_preview.kind = 2; tactical_preview.range = 9; assert(combat_refused() && combat_cost_known());
+    puts("PASS: every order shown has its cost, for whoever acts");
 }
 """
 

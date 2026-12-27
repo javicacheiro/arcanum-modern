@@ -24,6 +24,11 @@ int main(void){
   modern_autosave_before_map_change();assert(file_count==old_count);for(int i=0;i<old_count;i++)assert(find_file(snapshot[i])>=0);assert_complete();
  }
  assert(save_failure_messages==5);
+ persistent=false;
+ for(int fail=1;fail<=4;fail++){
+  fail_rename=fail;rename_count=0;modern_autosave_before_map_change();
+  assert(rename_count==5 && save_failure_messages==5 && autosaves()==3);assert_complete();
+ }
  fail_save=fail_rename=0;
  {int count=write_count;modern_autosave_after_combat();modern_autosave_before_combat();assert(write_count==count+1);assert_complete();now+=1000;modern_autosave_tick();assert(write_count==count+1);}
  bool* guards[]={&tutorial,&reset_state,&load_state,&save_state,&menu,&worldmap,&dialog,&teleport,&combat,&dead,&unconscious,&armed};
@@ -113,6 +118,15 @@ int main(void){
   unsigned int before=usage.saves;add_file("save\\Slot0012Renamed.gsi");modern_save_usage(&usage);
   assert(find_file("save\\Slot0012Manual.gsi")>=0 && usage.saves==before && usage.bytes==10ull*file_count && usage.largest==50);file_count--;
  }
+ {
+  int writes=write_count;
+  busy=true;modern_autosave_before_combat();assert(write_count==writes && deferred==1);
+  now+=1000;modern_autosave_tick();assert(write_count==writes && deferred==1);
+  busy=false;combat=true;now+=1000;modern_autosave_tick();assert(write_count==writes);
+  combat=false;modern_autosave_tick();modern_autosave_tick();assert(write_count==writes+1);assert_complete();
+  busy=true;modern_autosave_before_map_change();assert(deferred==2);
+  modern_autosave_reset();busy=false;now+=1000;modern_autosave_tick();assert(write_count==writes+1);
+ }
  file_count=0;gamelib_save("SlotAZZY","Tail");gamelib_save("SlotAZZZ","Tail");modern_autosave_before_map_change();modern_autosave_before_map_change();assert(autosaves()==3);assert(find_file("save\\SlotAZZYTail.gsi")<0);assert(find_file("save\\SlotAZZZTail.gsi")>=0);assert_complete();
  puts("PASS: independent quick, periodic and event rotation, played-time clock, disk usage, wrap, manual preservation, save/rename failures, safe-state guards, immediate pre-combat save, deferred combat and load/reset cancellation");
 }
@@ -144,6 +158,50 @@ static int tig_file_remove_native(const char* path){(void)path;removed++;return 
 archive_tests = r'''
 int main(void){for(int i=0;i<3;i++){opened=closed=removed=0;fail_close=i;bool success=tig_file_archive_native("staged","current");assert(success==(i==0));assert(opened==2&&closed==2);assert(removed==(i==0?0:2));}puts("PASS: archive buffered-close failures are reported and both streams closed");}
 '''
+start = archive_source.index('bool tig_file_archive_worker_native(const char* path, TigFile* index_stream, TigFile* data_stream)\n{')
+worker_body = archive_source[start:archive_source.index('// 0x', start)]
+worker_harness = r'''
+#include <assert.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#define TIG_MAX_PATH 260
+#define TIG_FILE_ATTRIBUTE_SUBDIR 1
+typedef int TigFile;
+typedef struct { int attributes; size_t size; const char* path; } Entry;
+typedef struct { unsigned count; Entry* entries; } TigFileList;
+static int fault,lists,streams,copied;
+static Entry entry={0,42,"data.sav"};
+static void compat_join_path(char* out,size_t n,const char* dir,const char* leaf){snprintf(out,n,"%s/%s",dir,leaf);}
+static void tig_file_list_create_native(TigFileList* list,const char* pattern){
+ assert(*pattern);list->entries=&entry;list->count=1;lists++;
+}
+static void tig_file_list_destroy(TigFileList* list){assert(list->entries==&entry);lists--;}
+static int tig_file_fwrite(const void* p,int n,int count,TigFile* f){assert(p&&n&&f);return fault==1?0:count;}
+static int tig_file_fputs(const char* s,TigFile* f){assert(*s&&f);return fault==2?-1:0;}
+static TigFile* tig_file_fopen(const char* p,const char* mode){
+ assert(*p&&!strcmp(mode,"rb"));if(fault==3)return NULL;streams++;return &streams;
+}
+static int tig_file_filelength(TigFile* f){assert(f);return fault==4?41:(int)entry.size;}
+static bool copy_file_stream_size(TigFile* out,TigFile* in,size_t n){
+ assert(out&&in&&n==entry.size);copied++;return fault!=5;
+}
+static int tig_file_fclose(TigFile* f){assert(f);streams--;return fault==6?-1:0;}
+'''
+worker_tests = r'''
+int main(void){
+ int index=0,data=0;
+ for(fault=0;fault<=6;fault++){
+  copied=0;
+  assert(tig_file_archive_worker_native("Current",&index,&data)==(fault==0));
+  assert(!lists&&!streams);
+  assert(copied==(fault==0||fault>=5));
+ }
+ fault=copied=0;entry.size=0;
+ assert(tig_file_archive_worker_native("Current",&index,&data)&&!copied&&!lists&&!streams);
+ puts("PASS: archive failures release lists and streams, reject size changes and preserve empty files");
+}
+'''
 menu_source = (ROOT / 'source/src/ui/mainmenu_ui.c').read_text()
 start = menu_source.index('    if (v1 > 0 && modern_autosave_is_slot(')
 menu_body = menu_source[start:menu_source.index('    sub_542200();', start)]
@@ -164,7 +222,7 @@ strcpy(output,name);return true;}
 int main(void){char output[128];mainmenu_ui_gsl.count=5;mainmenu_ui_gsl.names[0]="SlotA002Auto";mainmenu_ui_gsl.names[1]="SlotA001Auto";mainmenu_ui_gsl.names[2]="SlotAutoAuto-Save";mainmenu_ui_gsl.names[3]="Slot0010123";mainmenu_ui_gsl.names[4]="Slot0009Manual";
 assert(choose(0,output)&&!strcmp(output,"Slot0011"));assert(choose(1,output)&&!strcmp(output,"Slot0011"));assert(choose(5,output)&&!strcmp(output,"Slot0009"));mainmenu_ui_gsl.count=2;assert(choose(0,output)&&!strcmp(output,"Slot0000"));puts("PASS: manual allocation ignores every autosave and preserves four-digit slot IDs");}
 '''
-for label, code in [('archive', archive_harness + archive_body + archive_tests), ('menu', menu_harness + menu_body + menu_tests)]:
+for label, code in [('worker', worker_harness + worker_body + worker_tests), ('archive', archive_harness + archive_body + archive_tests), ('menu', menu_harness + menu_body + menu_tests)]:
     with tempfile.TemporaryDirectory(prefix='arcanum-autosave-' + label + '-') as folder:
         directory = Path(folder)
         (directory / 'test.c').write_text(code)

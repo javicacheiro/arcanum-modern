@@ -12,7 +12,7 @@ def function(source, signature):
 
 
 # The turn-based panel has no second button.
-content = function(combat, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
+content = function((ui / 'modern_combat_panel.inc').read_text(), 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
 assert '1106' not in content and 'TC_LOG' not in content
 # Closed, the strip is the whole button. Open, only the close button remains.
 draw = function(combat, 'static void draw_tactical_log(void)')

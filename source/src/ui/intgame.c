@@ -3320,13 +3320,14 @@ static bool intgame_fixed_object_attack_mode(int64_t actor)
     return modern_alt_key(false) && intgame_attack_mode(actor);
 }
 
-/* Original held-key targeting, shared by commands, cursor and hit previews. */
-static int intgame_called_shot(void)
+/* Original held-key targeting, then the choice made in the panel. Shared by
+ * commands, cursor and hit previews. */
+static int intgame_called_shot(int64_t target)
 {
     if (modern_aim_key(0)) return HIT_LOC_HEAD;
     if (modern_aim_key(1)) return HIT_LOC_ARM;
     if (modern_aim_key(2)) return HIT_LOC_LEG;
-    return HIT_LOC_TORSO;
+    return modern_aim_choice(target);
 }
 
 /* The held key turns a conversation click into an attack. Outside combat only. */
@@ -3635,7 +3636,7 @@ void sub_54ED30(TargetDescriptor* td)
     }
 
     if (anim == AG_ATTACK || anim == AG_ATTEMPT_ATTACK) {
-        goal_data.params[AGDATA_SCRATCH_VAL3].data = intgame_called_shot();
+        goal_data.params[AGDATA_SCRATCH_VAL3].data = intgame_called_shot(td->obj);
 
         int64_t weapon_obj = item_wield_get(pc_obj, ITEM_INV_LOC_WEAPON);
         if (!modern_weapon_usable(pc_obj, weapon_obj)) {
@@ -6402,7 +6403,7 @@ static void intgame_refresh_cursor_internal(bool force)
         if (art_num == -1) {
             if (have_weapon || (pc_obj != OBJ_HANDLE_NULL
                     && (intgame_attack_mode(pc_obj) || intgame_force_attack_hovered(pc_obj)))) {
-                switch (intgame_called_shot()) {
+                switch (intgame_called_shot(modern_hover_target())) {
                 case HIT_LOC_HEAD: art_num = 818; break; // Cursor-Called-Head.ART
                 case HIT_LOC_ARM: art_num = 819; break; // Cursor-Called-Arm.ART
                 case HIT_LOC_LEG: art_num = 820; break; // Cursor-Called-Leg.ART
@@ -6978,7 +6979,7 @@ static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillI
     sub_4440E0(a2, &(skill_invocation->target));
     sub_4440E0(weapon_obj, &(skill_invocation->item));
     skill_invocation->skill = skill;
-    skill_invocation->hit_loc = intgame_called_shot();
+    skill_invocation->hit_loc = intgame_called_shot(a2);
     if (skill_invocation->hit_loc != HIT_LOC_TORSO) skill_invocation->flags |= SKILL_INVOCATION_AIM;
 
     effectiveness -= skill_invocation_difficulty(skill_invocation);
@@ -9398,7 +9399,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             SkillInvocation si; skill_invocation_init(&si);
             sub_4440E0(p->actor, &si.source); sub_4440E0(p->target, &si.target); sub_4440E0(weapon, &si.item);
             si.skill = item_weapon_skill(weapon);
-            si.hit_loc = intgame_called_shot();
+            si.hit_loc = intgame_called_shot(p->target);
             if (si.hit_loc != HIT_LOC_TORSO) si.flags |= SKILL_INVOCATION_AIM;
             int effectiveness = IS_TECH_SKILL(si.skill) ? tech_skill_effectiveness(p->actor, GET_TECH_SKILL(si.skill), p->target)
                 : basic_skill_effectiveness(p->actor, GET_BASIC_SKILL(si.skill), p->target);

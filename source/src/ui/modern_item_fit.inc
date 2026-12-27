@@ -9,14 +9,16 @@ typedef struct ItemFit {
     bool other; /* worn by someone else than the character shown */
 } ItemFit;
 
-/* A worn item concerns its wearer, any other the character being shown. */
+/* An item worn by someone or carried by a companion concerns them, any other
+ * the character being shown. */
 static ItemFit item_fit(int64_t item,int64_t viewer)
 {
     ItemFit fit={.critter=viewer};
     int64_t owner;
     if(!item || !viewer || !obj_handle_is_valid(item) || !obj_handle_is_valid(viewer))return fit;
-    bool worn=item_parent(item,&owner) && owner && IS_WEAR_INV_LOC(item_inventory_location_get(item));
-    if(worn)fit.critter=owner;
+    bool held=item_parent(item,&owner) && owner,worn=held && IS_WEAR_INV_LOC(item_inventory_location_get(item));
+    if(worn || (held && obj_type_is_critter(obj_field_int32_get(owner,OBJ_F_TYPE))
+        && player_is_local_pc_obj(critter_pc_leader_get(owner))))fit.critter=owner;
     fit.other=fit.critter!=viewer;
     if(!obj_type_is_critter(obj_field_int32_get(fit.critter,OBJ_F_TYPE)))return fit;
     fit.reason=item_unsuited(item,fit.critter);
@@ -149,13 +151,6 @@ static void draw_item_mark(ItemFitMark mark,float x,float y,float size)
         const int indices[6]={0,1,2,0,2,3};
         SDL_RenderGeometry(renderer,NULL,v,4,indices,6);
     }
-}
-
-/* Upper left: the count is below and the merchant's mark on the right. */
-static void draw_item_fit(int64_t item,int64_t viewer,SDL_FRect area)
-{
-    ItemFitMark mark=item_fit_mark(item,viewer);
-    if(mark)draw_item_mark(mark,area.x+1,area.y+1,SDL_clamp(fminf(area.w,area.h)*.42f,14.f,22.f));
 }
 
 /* The reason opens the description and scrolls with it. Returns its rows. */

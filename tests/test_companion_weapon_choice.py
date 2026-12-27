@@ -58,7 +58,7 @@ assert "modern_weapon_choice_moved(obj, OBJ_HANDLE_NULL);" in body(read("game/ob
 
 # Per-game state: cleared with the companions journal, saved and loaded beside it.
 assert game.count("modern_companions_reset();\n    modern_weapon_choice_reset();") == 2
-assert "!modern_companions_save() || !modern_weapon_choice_save()" in game
+assert game.count("modern_companions_save() && modern_weapon_choice_save()") == 2
 load = between(game, "static bool gamelib_load_internal(", "\n}\n")
 assert load.index("modern_weapon_choice_reset();") < load.index("modern_weapon_choice_load();") < load.rindex("in_load = false;")
 

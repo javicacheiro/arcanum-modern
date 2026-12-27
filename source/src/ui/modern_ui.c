@@ -214,6 +214,7 @@ static void save_directory_cancel(void);
 static void save_directory_shutdown(void);
 static bool save_directory_event(SDL_Event* event);
 static void follow_walk_stop(void);
+static bool follow_walk_steered_by_stick(int64_t actor);
 static void pad_ui_tick(void);
 static void pad_draw(void);
 static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key);
@@ -246,7 +247,7 @@ static void hotbar_event(const SDL_Event* event)
 }
 
 static bool skip_map_generation;
-static bool prepare_maps(const char* executable, bool manual);
+static void prepare_maps_manual(const ModernMap* target);
 static void save_settings(void);
 static void load_settings(void);
 enum { TRAVEL_SPEED_DEFAULT=4 };
@@ -2836,30 +2837,7 @@ static int64_t follow_control_actor(void)
 
 #include "modern_free_camera.inc"
 
-typedef struct CameraMotion {
-    Uint64 sample_time;
-    int64_t x, y;
-    double from_x, from_y, duration;
-} CameraMotion;
-
-static void follow_camera_target(CameraMotion* motion, Uint64 now, int64_t x, int64_t y,
-    double* target_x, double* target_y)
-{
-    double elapsed=(now-motion->sample_time)*1e-9;
-    if (!motion->sample_time || llabs(x-motion->x)>48 || llabs(y-motion->y)>48) {
-        *motion=(CameraMotion){now,x,y,(double)x,(double)y,0};
-    }
-    double phase=motion->duration>0 ? fmin(1.0,elapsed/motion->duration) : 1.0;
-    *target_x=motion->from_x+(motion->x-motion->from_x)*phase;
-    *target_y=motion->from_y+(motion->y-motion->from_y)*phase;
-    if (x==motion->x && y==motion->y) return;
-
-    // Spread a confirmed animation step over one pose interval. Start where
-    // the previous segment actually reached, even if this pose arrived early.
-    double interval=fmin(0.12,fmax(0.025,elapsed));
-    double duration=motion->duration>0 && elapsed<0.2 ? (motion->duration+interval)*0.5 : interval;
-    *motion=(CameraMotion){now,x,y,*target_x,*target_y,duration};
-}
+#include "modern_follow_camera.inc"
 
 static int64_t follow_render_actor;
 static int follow_render_dx, follow_render_dy;
@@ -2932,8 +2910,9 @@ void modern_follow_camera_tick(void)
         motion=(CameraMotion){0};
         return;
     }
-    if (follow_render_actor && follow_render_actor != pc) {
+    if (follow_render_actor != pc) {
         follow_render_clear();
+        motion=(CameraMotion){0};
     }
     TigRect pre_rect = {0};
     object_get_rect(pc, 0x7, &pre_rect);
@@ -2963,6 +2942,7 @@ void modern_follow_camera_tick(void)
     }
     int64_t raw_x=dx+origin_x-center_x;
     int64_t raw_y=dy+origin_y-center_y;
+    Uint64 previous=motion.frame_time;
     follow_camera_target(&motion,now,raw_x,raw_y,&target_x,&target_y);
     int64_t cam_x=llround(target_x);
     int64_t cam_y=llround(target_y);
@@ -2982,8 +2962,12 @@ void modern_follow_camera_tick(void)
     location_origin_get(&after_x,&after_y);
     int64_t actual_dx=after_x-origin_x;
     int64_t actual_dy=after_y-origin_y;
-    int new_dx=(large_jump || (step_x && !actual_dx)) ? 0 : (int)SDL_clamp(raw_x-cam_x,-48,48);
-    int new_dy=(large_jump || (step_y && !actual_dy)) ? 0 : (int)SDL_clamp(raw_y-cam_y,-48,48);
+    /* Fast runs can span more than 48 pixels across two poses. Keep the
+     * sprite centred up to a full tile without moving its simulation. */
+    int new_dx=(large_jump || (step_x && !actual_dx)) ? 0 : (int)SDL_clamp(raw_x-cam_x,-80,80);
+    int new_dy=(large_jump || (step_y && !actual_dy)) ? 0 : (int)SDL_clamp(raw_y-cam_y,-80,80);
+    follow_camera_log(now,previous,motion.pose_time==now,actual_dx,actual_dy,new_dx,new_dy,
+        actual_dx!=step_x || actual_dy!=step_y);
     int prev_dx=follow_render_dx;
     int prev_dy=follow_render_dy;
     int64_t prev_actor=follow_render_actor;
@@ -3166,11 +3150,7 @@ void modern_ui_menu_tick(void)
     case 409: if(!modern_graphics.deadline && modern_options_select(2))options_tab=2;break;
     case 446:
         if(type==MM_WINDOW_OPTIONS && !modern_graphics.deadline) {
-            char* executable=modern_maps_executable(NULL);
-            bool proceed=prepare_maps(executable,true);
-            SDL_free(executable);
-            pressed_action=-1;click_captured=false;button_count=0;
-            if(!proceed){SDL_Event quit={0};quit.type=SDL_EVENT_QUIT;SDL_PushEvent(&quit);}
+            prepare_maps_manual(NULL);
         }
         break;
     case 410: modern_graphics_mode(-1); break;
@@ -3300,7 +3280,8 @@ static void draw_maintained_spells(void)
     bool integrated=!tactical_active();
     int page_size=integrated?3:5;
     if(integrated && slots<3)slots=3;
-    if(!slots)return;
+    /* An empty list would only hide the fight. */
+    if(!slots || (!integrated && !maintained_count))return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
     /* Widen the panel for a longer translation, within reason. */
@@ -3821,7 +3802,7 @@ static bool handle_binding_event(SDL_Event* event)
             follow_walk_taps|=1U<<(i-KB_UP);
         return true;
     }
-    const int actions[]={2,0,1,3,6,5,8,9,951,950,1100,-1,-1,-1,-1,7,-1,952,1112};
+    const int actions[]={2,0,1,3,6,5,8,9,951,950,1100,-1,-1,-1,-1,7,-1,952,1112,-1,1113,1114};
     int binding=-1;
     for(int i=0;i<KB_COUNT;i++)if(key_is(i,key,mods)){binding=i;break;}
     if(binding==KB_SORT)return true; /* Active only inside the inventory. */
@@ -3879,6 +3860,7 @@ static bool handle_ui_event(SDL_Event* event)
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
     if(!menu && tactical_log_event(event))return true;
+    if(combat_panel_escape(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);
@@ -4178,6 +4160,7 @@ typedef struct FollowWalk {
     int64_t pc, destination, start_tile;
     int direction;
     bool tapped;
+    bool stick; /* The gamepad stick owns this walk; otherwise the movement keys do. */
     AnimID id;
 } FollowWalk;
 
@@ -4230,6 +4213,14 @@ static AnimRunInfo* follow_walk_animation(void)
         || (run->goals[0].type!=AG_MOVE_TO_TILE && run->goals[0].type!=AG_RUN_TO_TILE)
         || run->goals[0].params[AGDATA_TARGET_TILE].loc!=follow_walk.destination) return NULL;
     return run;
+}
+
+/* The stick and the movement keys share one record, so a live record alone does
+ * not tell who is steering. A click or a map route goes elsewhere or in a
+ * run of its own, so it does not match the record. */
+static bool follow_walk_steered_by_stick(int64_t actor)
+{
+    return follow_walk.stick && follow_walk.pc==actor && follow_walk_animation();
 }
 
 static void follow_walk_stop(void)
@@ -4286,6 +4277,7 @@ static void follow_walk_stop(void)
         }
     }
     follow_walk.pc = 0;
+    follow_walk.stick = false;
     follow_walk.tapped = false;
     follow_walk.start_tile = 0;
 }
@@ -4431,7 +4423,10 @@ static bool pad_walk_tick(void)
     int64_t from = pad_stride_end(motion,tile);
     /* Renew a four-step mixed route after a pair. Renewing after three
      * repeatedly drops its last step and biases long runs towards an axis. */
-    if(motion && routed_heading==heading && location_dist(from,follow_walk.destination)>2)return true;
+    if(motion && routed_heading==heading && location_dist(from,follow_walk.destination)>2) {
+        follow_walk.stick=true; /* The stick may keep a route the keys began. */
+        return true;
+    }
     retry_at=now+80;
     int side = remainderf(angle - dir * sector, 8 * sector) >= 0 ? 1 : -1;
     const int candidates[] = {heading, 2*dir, 2*((dir+side+8)&7), 2*((dir-side+8)&7)};
@@ -4442,19 +4437,24 @@ static bool pad_walk_tick(void)
             int64_t destination;
             int try_dir;
             if(!pad_preview(actor,from,route,steps,&destination,&try_dir))continue;
-            if(destination==follow_walk.destination && follow_walk_animation())return true;
+            if(destination==follow_walk.destination && follow_walk_animation()) {
+                follow_walk.stick=true;
+                return true;
+            }
             bool moved=run?anim_goal_run_to_tile(actor,destination):anim_goal_walk_to_tile(actor,destination);
             follow_walk_log("pad-path",actor,try_dir,0,0,moved);
             if(moved && (follow_walk_find_id(actor,&follow_walk.id) || sub_423300(actor,&follow_walk.id))) {
                 routed_heading=route;
                 follow_walk.start_tile=prev_start?prev_start:tile;
                 follow_walk.pc=actor;follow_walk.destination=destination;follow_walk.direction=try_dir;
-                follow_walk.tapped=false;
+                follow_walk.tapped=false;follow_walk.stick=true;
                 modern_map_route_cancel_tracking();
             }
             return true;
         }
     }
+    // The last stride before an obstacle is still the stick's until its tile is entered.
+    if(motion && from==follow_walk.destination && tile!=from)return true;
     follow_walk_log("pad-blocked",actor,dir,0,0,0);
     follow_walk_stop();return true;
 }
@@ -4518,6 +4518,7 @@ static void follow_walk_tick(void)
             follow_walk.direction=direction;
             follow_walk.destination=destination;
             follow_walk.tapped=(held==0);
+            follow_walk.stick=false;
         }
         return;
     }

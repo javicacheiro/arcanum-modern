@@ -23,13 +23,14 @@ static bool hit_hint_visible;
 static SDL_FRect hit_hint_rect,tactical_quote_rect;
 static bool tactical_has_preview;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
+static SDL_FRect combat_points_rect(void);
 
 int64_t modern_hover_hold(int64_t picked)
 {
     Uint64 now=SDL_GetTicks();
     TigRect rect;
     /* A portrait in the initiative bar describes its opponent only while pointed at. */
-    int64_t portrait=modern_portrait_target();
+    int64_t portrait=modern_combat_subject();
     if(portrait) {
         hover_hold.object=OBJ_HANDLE_NULL;return portrait;
     }
@@ -92,13 +93,13 @@ static SDL_FRect hover_panel_rect(void)
     return SDL_GetTicks()-hover_hold.drawn<100?hover_hold.panel:(SDL_FRect){0};
 }
 
-/* Lift a notice above whatever it would cover: the panel, the explanation of a
+/* Lift a notice above whatever it would cover: the panel, the points, the explanation of a
  * symbol, which stands on the panel, or the quote of an action. */
 static float hover_panel_clear(SDL_FRect notice)
 {
-    const SDL_FRect shown[]={hover_panel_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
+    const SDL_FRect shown[]={hover_panel_rect(),combat_points_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
         tactical_has_preview?tactical_quote_rect:(SDL_FRect){0}};
-    for(int i=0;i<3;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
+    for(int i=0;i<4;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
         && notice.y<shown[i].y+shown[i].h && notice.y+notice.h>shown[i].y)notice.y=fmaxf(8,shown[i].y-notice.h-6);
     return notice.y;
 }

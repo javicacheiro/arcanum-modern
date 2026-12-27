@@ -138,7 +138,14 @@ enum Phase {
     OfferFrenchPack,
     FrenchPackChoice(bool),
     FrenchPackFailed,
-    CheckingPacks,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum PackUpdate {
+    Checking,
+    Downloading(String),
+    Installing(String),
+    Failed(String),
 }
 
 impl Phase {
@@ -166,6 +173,7 @@ impl Phase {
 #[derive(Clone, Default, Debug, PartialEq)]
 struct View {
     pack: packs::PackPage,
+    pack_update: Option<PackUpdate>,
     phase: Phase,
     percent: i32,
     tag: String,
@@ -300,7 +308,7 @@ impl App {
                 self.prepare_packs();
             }
         }
-        self.set(|v| v.ready = true);
+        self.set(View::finish_preparation);
         if self.snapshot().pack.open {
             self.pack_command("open");
         }

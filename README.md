@@ -9,6 +9,25 @@ An unofficial interface and gameplay mod for **Arcanum: Of Steamworks and
 Magick Obscura**, based on
 [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce).
 
+## Our goal
+
+**The best possible original Arcanum experience in 2027 — in your language, on your platform.**
+
+We love the original game. We want to play Arcanum the way we remember it from our childhood — on the devices we use today.
+
+Renaissance is for players who want to experience Troika Games' Arcanum on modern hardware, not replace its original campaign with a collection of unrelated mods.
+
+Our guiding principles:
+
+- **Preserve the original.** Keep Troika's world, story, atmosphere and gameplay identity at the center. Fix bugs and consider restoring unfinished content only where supported by the original game or documented Troika material. Keep new, non-original additions optional and separate from the core experience.
+- **Modern presentation.** Improve widescreen support, resolution, HD artwork and visual quality while respecting the original art direction and building on the existing engine.
+- **Play in your language.** Aim for high-quality, complete localization; contributions from translators and native speakers are welcome.
+- **Modern quality of life.** Adopt useful RPG interface and control conventions without changing the original adventure; give players control over enhancements and aim to keep a classic experience available.
+- **Play on your platform.** Aim for Windows, Linux, Steam Deck, and macOS (Intel and Apple Silicon), with keyboard, mouse and controller support.
+- **Easy to get started.** Aim for a simple launcher-based installation for the player's own Steam or GOG copy, with clear options for installing, configuring and removing enhancements.
+
+These principles describe the project's direction; see the features, installation instructions and language-pack documentation below for current availability.
+
 [Discord](https://discord.gg/QNAjr6fHVf)
 
 ## Windows Quick start
@@ -237,6 +256,7 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Quick save / quick load | F7 / F8 |
 | Options / screenshot | O / F12 |
 | Hide or restore the HUD in either camera mode | U |
+| Previous / next party member during exploration | `[` / `]` (the same physical keys on every layout: `^` / `$` on AZERTY) |
 | Switch between the modern and classic interface | F9 |
 | Compact bars in the classic interface | F10 |
 | Slide the view (free camera) or a map | Hold the middle mouse button and move the mouse |
@@ -289,10 +309,10 @@ You can also drag an item onto a portrait above the window to give it to that
 person. The bar under each name shows their load. Anyone who cannot take the item
 is greyed. When the names do not fit, point at a portrait to read one.
 
-A triangle on an item means a penalty for the character shown, such as too little
-strength for a weapon. A barred red circle means that character cannot use it, for
-example armor of another size. Highlight the item to read the reason. A refused
-item also explains why where you dropped it.
+A red frame on an item means that the character shown lacks the strength or training
+for a weapon, or cannot use the item, for example armor of another size. A
+companion's belongings are judged for that companion. Highlight the item to read the
+reason. A refused item also explains why where you dropped it.
 
 **Companions.** Click a portrait to control a companion during exploration
 and real-time combat. A grouped companion leads the party, including your
@@ -315,7 +335,17 @@ enemy’s portrait there to see who they are, with a red ring around them, the c
 of attacking and your chance to hit. Click the portrait to attack them or use the
 selected spell, skill or item. If they are off screen, the click brings them into
 view instead; right-click always does only that. **End turn** (the green arrow)
-affects only the selected character. Two buttons in the combat panel are lit when on:
+affects only the selected character.
+
+During turns, the bar above the quick slots shows the action points of whoever acts:
+green stays after the action, orange is its cost, red is missing. A cost in brackets
+belongs to an action that is not possible; the panel says why in red. The panel
+describes whoever you point at. Choose **Body, Head, Arm or Leg** there to aim every
+attack on that target until you choose again, aim at someone else or the turn ends, or
+hold the key written on the button. **Escape** returns to your character. Skills and
+items show no cost in advance.
+
+Two buttons in the combat panel are lit when on:
 **manual companions** (off lets the combat AI play them) and **turn-based combat**
 (off is real time, also **Space**). In real time, the other companions act on their
 own. Switching to real time returns control to your hero, or to the companion you had

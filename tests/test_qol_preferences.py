@@ -36,13 +36,14 @@ static bool obj_handle_is_valid(int64_t o){return o>0;}
 static int64_t obj_get_id(int64_t o){return o;}
 static void objid_id_to_str(char* s,int64_t id){sprintf(s,"PC:%ld",(long)id);}
 '''
-prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_1=30,SDL_SCANCODE_2,SDL_SCANCODE_3,SDL_SCANCODE_4,SDL_SCANCODE_5,SDL_SCANCODE_6,SDL_SCANCODE_7,SDL_SCANCODE_8,SDL_SCANCODE_9,SDL_SCANCODE_0,SDL_SCANCODE_F1=58,SDL_SCANCODE_F2,SDL_SCANCODE_F3,SDL_SCANCODE_F4,SDL_SCANCODE_F5,SDL_SCANCODE_F6,SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN,SDL_SCANCODE_ESCAPE=41,SDL_SCANCODE_BACKSPACE=42,SDL_SCANCODE_DELETE=76,SDL_SCANCODE_LCTRL=224,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_LALT,SDL_SCANCODE_RCTRL=228,SDL_SCANCODE_RSHIFT,SDL_SCANCODE_RALT};\n'
+prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_LEFTBRACKET=47,SDL_SCANCODE_RIGHTBRACKET=48,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_1=30,SDL_SCANCODE_2,SDL_SCANCODE_3,SDL_SCANCODE_4,SDL_SCANCODE_5,SDL_SCANCODE_6,SDL_SCANCODE_7,SDL_SCANCODE_8,SDL_SCANCODE_9,SDL_SCANCODE_0,SDL_SCANCODE_F1=58,SDL_SCANCODE_F2,SDL_SCANCODE_F3,SDL_SCANCODE_F4,SDL_SCANCODE_F5,SDL_SCANCODE_F6,SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN,SDL_SCANCODE_ESCAPE=41,SDL_SCANCODE_BACKSPACE=42,SDL_SCANCODE_DELETE=76,SDL_SCANCODE_LCTRL=224,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_LALT,SDL_SCANCODE_RCTRL=228,SDL_SCANCODE_RSHIFT,SDL_SCANCODE_RALT};\n'
 prelude+=r"""
 typedef int SDL_Keycode;
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
-static bool azerty;
+static bool azerty,bepo;
 static int SDL_GetScancodeFromKey(int key,void* mods){
  (void)mods;
+ if(bepo){if(key=='z')return 47;if(key=='w')return 48;}
  if(azerty){if(key=='m')return 51;if(key=='a')key='q';else if(key=='q')key='a';else if(key=='z')key='w';else if(key=='w')key='z';}
  return key-'a'+SDL_SCANCODE_A;
 }
@@ -67,7 +68,7 @@ static const char* game_text(const char* t){return t;}
 static const char* menu_text(int i){(void)i;return "Game";}
 static const char* modern_intgame_text(int i){(void)i;return "Inventory";}
 static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
- (void)r;(void)t;(void)on;(void)e;if(action>=480)rows[row_count++]=action-480;
+ (void)r;(void)t;(void)on;(void)e;if(action>=480 && action!=540 && action!=541)rows[row_count++]=action<500?action-480:action-658;
 }
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
@@ -79,20 +80,26 @@ static float fmaxf_(float a,float b){return a>b?a:b;}
 #define fmaxf fmaxf_
 static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
 """
+# Each row must show its own label and use the action that its click handler accepts.
+label=keys[keys.index('static const char* key_label(int i)'):]
+for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party member')):
+    line=next(x for x in label.splitlines() if 'KB_PARTY_'+binding in x)
+    assert line.endswith('"'+english+'");'),line
+assert '228,36},key_action(i),' in function(keys,'draw_key_options').replace('option_button(r,key_action(i),','228,36},key_action(i),')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
 code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 static void capture(int command,int key,int mod){
     SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={key,mod,false}};
-    assert(key_options_action(480+command) && key_edit==command);
+    assert(key_options_action(key_action(command)) && key_edit==command);
     assert(key_options_event(&e));
 }
 static void force_key(void){
     /* Files from earlier versions gain Left Shift next to any custom Shift chord. */
     FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
-    key_load();assert(KB_LOG==32 && KB_FORCE_ATTACK==31 && KB_RUN==30);
+    fprintf(f,"version=3\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
+    key_load();assert(KB_LOG==34 && KB_FORCE_ATTACK==33 && KB_RUN==32);
     assert(key_binding[KB_LOG]==SDL_SCANCODE_B);
     assert(key_binding[KB_INVENTORY]==(SDL_SCANCODE_Z|KEY_SHIFT) && key_binding[KB_RUN]==SDL_SCANCODE_Y);
     assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT && !strcmp(key_name(KB_FORCE_ATTACK),"Maj gauche"));
@@ -124,7 +131,7 @@ static void force_key(void){
     key_load();assert(!key_binding[KB_FORCE_ATTACK]);
     /* Shift or Ctrl written by hand for the wrong command is ignored. */
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
+    fprintf(f,"version=3\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
     key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT);
 }
 /* An earlier file keeps its own B; the log key then starts unassigned. */
@@ -139,7 +146,7 @@ static void write_keys(const char* text){FILE* f=fopen("modern-ui/keys.ini","w")
 /* Orders, quick slots, inventory members, Alt attack and fate. */
 static void later_keys(void){
     /* Saved numbers must never move. */
-    assert(KB_ORDER_WALK==33 && KB_ORDER_FOLLOW==38 && KB_SLOT_1==39 && KB_SLOT_10==48 && KB_NEXT==49 && KB_PREVIOUS==50 && KB_ALT==51 && KB_FATE==52);
+    assert(KB_PARTY_PREVIOUS==20 && KB_PARTY_NEXT==21 && KB_ORDER_WALK==35 && KB_ORDER_FOLLOW==40 && KB_SLOT_1==41 && KB_SLOT_10==50 && KB_NEXT==51 && KB_PREVIOUS==52 && KB_ALT==53 && KB_FATE==54);
     write_keys("version=2\n0=17\n");key_load(); /* Inventory on N, as an earlier version saves it. */
     assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_N && key_binding[KB_ORDER_WALK]==SDL_SCANCODE_F1 && key_binding[KB_ORDER_FOLLOW]==SDL_SCANCODE_F6);
     assert(key_binding[KB_SLOT_1]==SDL_SCANCODE_1 && key_binding[KB_SLOT_10]==SDL_SCANCODE_0 && key_binding[KB_FATE]==SDL_SCANCODE_F);
@@ -191,8 +198,7 @@ static void options_pages(void){
     /* Fixed shortcuts are listed once each and never registered as buttons. */
     assert(fixed_rows==KF_END-KF_FIRST);
     for(int i=0;i<fixed_rows;i++)for(int j=0;j<i;j++)assert(strcmp(fixed[i],fixed[j]));
-    for(int i=KF_FIRST;i<KF_END;i++){assert(*key_fixed_label(i) && *key_fixed_name(i));assert(!key_options_action(480+i));}
-    assert(480+KB_COUNT<=540); /* The wheel and paging keys follow. */
+    for(int i=KF_FIRST;i<KF_END;i++){assert(*key_fixed_label(i) && *key_fixed_name(i));}
     int last=key_page;key_edit=-1;
     assert(key_options_action(541) && key_page==last && key_options_action(540) && key_page==last-1);
     key_edit=KB_MAP;assert(key_options_action(541) && key_page==last-1 && key_edit==KB_MAP);key_edit=-1;
@@ -277,7 +283,56 @@ int main(void){
     for(int i=0;i<KB_COUNT;i++)for(int j=0;j<i;j++)assert(!key_binding[i] || key_binding[i]!=key_binding[j]);
     assert(key_binding[KB_SPELLS]==51);
     assert(key_assign(KB_SPELLS,51));key_load();assert(key_binding[KB_SPELLS]==51);
+    /* The party keys keep their physical place on AZERTY. */
+    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_LEFTBRACKET && key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_RIGHTBRACKET);
+    assert(key_options_action(422) && key_options_action(423));
+    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_LEFTBRACKET && key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_RIGHTBRACKET);
     azerty=false;
+    /* Upgrading a complete profile keeps every saved choice and adds the new keys. */
+    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
+    for(int i=0;i<=KB_HUD;i++)fprintf(f,"%d=%d\n",i,i==KB_MAP?SDL_SCANCODE_N:key_defaults[i]);
+    fclose(f);key_load();
+    for(int i=0;i<KB_COUNT;i++)assert(key_binding[i]==(i==KB_MAP?SDL_SCANCODE_N:key_defaults[i]));
+    /* The editor accepts brackets for any action, reports conflicts and saves the result. */
+    assert(!key_assign(KB_MAP,SDL_SCANCODE_LEFTBRACKET) && *key_status);
+    assert(key_assign(KB_PARTY_PREVIOUS,SDL_SCANCODE_Y) && key_assign(KB_MAP,SDL_SCANCODE_LEFTBRACKET));
+    assert(key_assign(KB_PARTY_NEXT,0));
+    memset(key_binding,0,sizeof(key_binding));key_load();
+    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_Y && key_binding[KB_MAP]==SDL_SCANCODE_LEFTBRACKET && !key_binding[KB_PARTY_NEXT]);
+    /* An existing binding on a bracket key wins over the new default. */
+    f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_RIGHTBRACKET);fclose(f);
+    key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_RIGHTBRACKET && !key_binding[KB_PARTY_NEXT]);
+    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_LEFTBRACKET);
+    /* BÉPO: movement presets own the shared physical key and survive a restart. */
+    assert(remove("modern-ui/keys.ini")==0);bepo=true;
+    for(int preset=422;preset<=423;preset++){
+        assert(key_options_action(preset));
+        int up=key_binding[KB_UP],previous=key_binding[KB_PARTY_PREVIOUS],next=key_binding[KB_PARTY_NEXT];
+        assert(up==(preset==422?47:48) && previous==(preset==422?0:47) && next==(preset==422?48:0));
+        key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
+    }
+    bepo=false;
+    /* Every row has its own action, clear of the native menu buttons at 500-510. */
+    for(int i=0;i<KB_COUNT;i++){
+        assert(key_action(i)<500 || key_action(i)>510);
+        key_edit=-1;assert(key_options_action(key_action(i)) && key_edit==i);
+    }
+    assert(!key_options_action(500) && !key_options_action(501));
+    key_edit=-1;key_page=0;
+    for(int i=0;i<20;i++)assert(key_options_action(420));
+    int shown_rows[KEY_ROWS_PER_PAGE],shown_count;assert(key_page==key_layout(0,shown_rows,&shown_count)-1);
+    /* A test build wrote its later commands from 20. They move behind the party member keys. */
+    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
+    for(int i=0;i<KB_COUNT-2;i++)fprintf(f,"%d=%d\n",i,i==20?SDL_SCANCODE_J:i==32?0:key_defaults[i<20?i:i+2]);
+    fclose(f);key_load();
+    for(int i=0;i<KB_COUNT;i++)assert(key_binding[i]==(i==KB_QUICK_SAVE?SDL_SCANCODE_J:i==KB_LOG?0:key_defaults[i]));
+    key_save();memset(key_binding,0,sizeof(key_binding));key_load();
+    assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_J && !key_binding[KB_LOG] && key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_RIGHTBRACKET);
+    /* The original project's file ends at the party member keys. */
+    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
+    for(int i=0;i<=KB_PARTY_NEXT;i++)fprintf(f,"%d=%d\n",i,i==KB_PARTY_NEXT?SDL_SCANCODE_N:key_defaults[i]);
+    fclose(f);key_load();assert(key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_N && key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_F7);
     notebook_sync();assert(tracked_quest==-1 && !map_memo_count);
     tracked_quest=1024;journal_marks[journal_mark_count++]=(JournalMark){1,1024};
     map_memos[map_memo_count++]=(MapMemo){.mode=2,.map=504,.townmap=17,.x=120,.y=-53,.text="Entrée derrière l’église"};
