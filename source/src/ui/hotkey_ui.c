@@ -1166,29 +1166,42 @@ void sub_57EFA0(int type, int data, int64_t item_obj)
     }
 }
 
+/* The hero's own slots, whoever is selected: the buttons do not repeat them. */
+static bool recent_action_has_slot(int type, int data)
+{
+    int64_t hero = player_get_local_pc_obj();
+    CompanionHotkeys* bank = hero ? companion_hotkey_bank(hero, false) : NULL;
+    for (int index = 0; index < COMPANION_HOTKEY_SLOTS; index++) {
+        Hotkey* hotkey = bank ? &bank->slots[index] : NULL;
+        if (index < 10 && (!hotkey || hotkey->type == HOTKEY_NONE)) hotkey = sub_57F240(index);
+        if (hotkey && hotkey->type == type && hotkey->data == data) return true;
+    }
+    return false;
+}
+
 /* Like the original, only choices from the hero's spell and skill menus count.
-   Quick slots and spells cast from items never did. A choice that already has
-   a quick slot is skipped too, so the buttons do not repeat the bar. */
+   Quick slots and spells cast from items never did. */
 void modern_recent_action_record(int64_t actor, int type, int data)
 {
-    if (!player_is_local_pc_obj(actor)) return;
-    for (int index = 0; index < COMPANION_HOTKEY_SLOTS; index++) {
-        Hotkey* hotkey = modern_hotkey_get(index);
-        if (hotkey && hotkey->type == type && hotkey->data == data) return;
-    }
+    if (!player_is_local_pc_obj(actor) || recent_action_has_slot(type, data)) return;
     sub_57EFA0(type, data, OBJ_HANDLE_NULL);
 }
 
-/* NULL when the button is empty. */
+/* NULL when the button is empty. An action that got a quick slot after it was
+   used leaves its button, and the other one moves up. */
 Hotkey* modern_recent_action_get(int index)
 {
-    if (index < 0 || index >= 2) return NULL;
-    Hotkey* hotkey = &stru_683518[index];
-    int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
-    if (hotkey->data < 0 || hotkey->data >= limit) return NULL;
-    tig_art_interface_id_create(hotkey->type == HOTKEY_SPELL ? spell_icon(hotkey->data) : sub_579F70(hotkey->data),
-        0, 0, 0, &hotkey->art_id);
-    return hotkey;
+    if (index < 0) return NULL;
+    for (int entry = 0; entry < 2; entry++) {
+        Hotkey* hotkey = &stru_683518[entry];
+        int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
+        if (hotkey->data < 0 || hotkey->data >= limit
+            || recent_action_has_slot(hotkey->type, hotkey->data) || index-- > 0) continue;
+        tig_art_interface_id_create(hotkey->type == HOTKEY_SPELL ? spell_icon(hotkey->data) : sub_579F70(hotkey->data),
+            0, 0, 0, &hotkey->art_id);
+        return hotkey;
+    }
+    return NULL;
 }
 
 /* The pair belongs to the hero: a selected companion must not perform it. */
