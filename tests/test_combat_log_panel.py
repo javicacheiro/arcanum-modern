@@ -19,12 +19,13 @@ def cut(source, start, end):
     return source[begin:source.index(end, begin)]
 
 
+strip = cut((ui / 'modern_combat_panel.inc').read_text(), 'static SDL_FRect combat_points_rect(void)', 'static SDL_FRect combat_end_turn_rect(void)')
 log_states = cut(modern, 'enum { LOG_NONE', '\ntypedef struct NativeFont')
 menu_paragraph = '{return menu_paragraph_aligned(text,rect,offset,color,false);}\n'
 paragraph = 'static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,' + cut(modern, 'bool align_center)\n{\n    int row=0', menu_paragraph) + menu_paragraph
 lines = '\n'.join(line for line in modern.splitlines() if line.startswith('static float text_line_height('))
 storage = cut(combat, 'enum { TACTICAL_LOG_CAPACITY', 'static struct { int number; SDL_Texture* texture;')
-entries = cut(combat, 'static int tactical_log_rows(int entry,float width);', 'void modern_combat_rejected(')
+entries = cut(combat, 'static int tactical_log_rows(int entry,float width);', '/* The last order the engine refused')
 panel = cut(combat, '/* Rows of one entry in the given width', 'static void tactical_portraits_clear(')
 bar_rect = '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + cut(
     bar, 'static SDL_FRect bottom_bar_rect(', 'static SDL_FRect bottom_bar_message_rect(')
@@ -79,7 +80,7 @@ static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_
 static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;(void)c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
-''' + log_states + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
+''' + log_states + lines + '\n' + paragraph + bar_rect + 'static bool tactical_active(void){return turn_based;}\n' + strip + storage + entries + panel + r'''
 static void draw(void){button_count=drawn_count=0;draw_tactical_log();}
 static SDL_FRect find(int action){
     for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
@@ -223,6 +224,7 @@ static void placement(void){
             for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
             draw();
             SDL_FRect log=tactical_log_rect(),bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
+            assert(!overlap(log,combat_points_rect()));
             assert(log.x>=0 && log.x+log.w<=canvas_w && log.y>=0 && log.y+log.h<=900 && log.w>=240);
             assert(drawn_count>=(size?7:4) && available(1107));
             SDL_FRect portraits={12,88,94,bar.y-152},initiative={(canvas_w-930)/2,10,930,66},maintained={(canvas_w-482)/2,82,482,64};

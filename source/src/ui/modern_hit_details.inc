@@ -18,7 +18,7 @@ static void modern_hit_details(int64_t viewer,int64_t target,ModernDetails* deta
     }
     SkillInvocation shot;int interference;
     hit->chance=intgame_hit_chance(actor,target,weapon,&shot,&interference);
-    hit->shown=true;hit->actor=actor;
+    hit->shown=true;hit->actor=actor;hit->location=shot.hit_loc;
     hit->armor=shot.result_armor_penalty;
     if(shot.flags & SKILL_INVOCATION_AIM) {
         hit->aim=-combat_hit_loc_penalty(shot.hit_loc);

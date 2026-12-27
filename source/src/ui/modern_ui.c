@@ -3235,7 +3235,8 @@ static void draw_maintained_spells(void)
     bool integrated=!tactical_active();
     int page_size=integrated?3:5;
     if(integrated && slots<3)slots=3;
-    if(!slots)return;
+    /* An empty list would only hide the fight. */
+    if(!slots || (!integrated && !maintained_count))return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
     /* Widen the panel for a longer translation, within reason. */
@@ -3793,6 +3794,7 @@ static bool handle_ui_event(SDL_Event* event)
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
     if(!menu && tactical_log_event(event))return true;
+    if(combat_panel_escape(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);

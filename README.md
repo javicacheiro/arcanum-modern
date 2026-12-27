@@ -256,7 +256,17 @@ enemy’s portrait there to see who they are, with a red ring around them, the c
 of attacking and your chance to hit. Click the portrait to attack them or use the
 selected spell, skill or item. If they are off screen, the click brings them into
 view instead; right-click always does only that. **End turn** (the green arrow)
-affects only the selected character. Two buttons in the combat panel are lit when on:
+affects only the selected character.
+
+During turns, the bar above the quick slots shows the action points of whoever acts:
+green stays after the action, orange is its cost, red is missing. A cost in brackets
+belongs to an action that is not possible; the panel says why in red. The panel
+describes whoever you point at. Choose **Body, Head, Arm or Leg** there to aim every
+attack on that target until you choose again, aim at someone else or the turn ends, or
+hold the key written on the button. **Escape** returns to your character. Skills and
+items show no cost in advance.
+
+Two buttons in the combat panel are lit when on:
 **manual companions** (off lets the combat AI play them) and **turn-based combat**
 (off is real time, also **Space**). In real time, the other companions act on their
 own. Returning to turn-based combat resumes the round with the same initiative order

@@ -26,7 +26,7 @@ static int mode,formats,lookups,health=90,kind=1;
 static bool clearing,world=true,valid=true;
 static Uint64 ticks;
 static int64_t chosen;
-static int64_t modern_portrait_target(void){return chosen;}
+static int64_t modern_combat_subject(void){return chosen;}
 static int64_t held;
 static int64_t modern_hover_hold(int64_t o){return held?held:o;}
 static void modern_hit_details(int64_t viewer,int64_t o,ModernDetails* d){assert(viewer==1&&o&&d->count&&!modern_details_capture);d->hit.shown=true;}

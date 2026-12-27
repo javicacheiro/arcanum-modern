@@ -70,6 +70,7 @@ static float canvas_w=1600,mouse_x,mouse_y;
 static int tactical_page;
 static const int purse_of[LAST]={0,405,30,0,999},ammo_of[LAST]={0,12,7,3,88};
 static bool armed[LAST];
+static int64_t aimed;
 static int gold_shown,ammo_shown,ammo_art,hints;
 static char hint[64],drawn[4096];
 static SDL_FRect gold_rect,ammo_rect,art_rect;
@@ -95,6 +96,7 @@ static void bottom_bar_number(const char* s,SDL_FRect r)
 }
 static int64_t tactical_order_actor(int i){return i>=0 && i<12?i+1:0;}
 static void object_examine_display(int64_t o,int64_t pc,char* s,size_t n){assert(pc==HERO);snprintf(s,n,"Fighter %d",(int)o);}
+static int64_t modern_portrait_target(void){return aimed;}
 static void hud_control_hint(const char* s,SDL_FRect r,float x,float w){assert(x>r.x && x<r.x+r.w && w>100);snprintf(hint,sizeof(hint),"%s",s);hints++;}
 """ + paragraph + hover + owner + ammo + order_rect + order_hint + r"""
 static void bar(int64_t pc,bool combat)
@@ -144,6 +146,7 @@ int main(void)
     /* The name under the pointer, on the page being shown, and nothing between portraits. */
     SDL_FRect second=tactical_order_rect(1);mouse_x=second.x+5;mouse_y=second.y+5;
     draw_tactical_order_hint();assert(hints==1 && !strcmp(hint,"Fighter 2"));
+    aimed=2;draw_tactical_order_hint();assert(hints==1);aimed=0; /* An opponent is described by the panel. */
     tactical_page=1;draw_tactical_order_hint();assert(hints==2 && !strcmp(hint,"Fighter 12"));
     mouse_x=tactical_order_rect(2).x+5;draw_tactical_order_hint();assert(hints==2);
     mouse_x=second.x+second.w+1;tactical_page=0;draw_tactical_order_hint();assert(hints==2);
