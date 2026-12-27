@@ -85,15 +85,13 @@ impl Tile {
         sums.clear();
         sums.resize(half * ((h + 1) / 2), [0; 3]);
         for (y, line) in self.pixels.chunks_exact(w).enumerate() {
-            let mut prev = [0u8; 3];
-            rows.push(1); // PNG Sub filter
+            rows.push(0); // Unfiltered: sprite art repeats exact colors, so it packs best.
             for (x, &pixel) in line.iter().enumerate() {
                 let sum = &mut sums[(y / 2) * half + x / 2];
                 for c in 0..3 {
                     let value = ((pixel & self.masks[c]) >> self.shifts[c]) as u8;
                     sum[c] += u16::from(value);
-                    rows.push(value.wrapping_sub(prev[c]));
-                    prev[c] = value;
+                    rows.push(value);
                 }
             }
         }
@@ -109,8 +107,7 @@ impl Tile {
             let height = (h + step - 1) / step;
             rows.clear();
             for y in 0..height {
-                let mut prev = [0u8; 3];
-                rows.push(1);
+                rows.push(0);
                 for x in 0..width {
                     let index = y * width + x;
                     let sum = sums[index];
@@ -124,8 +121,7 @@ impl Tile {
                             sums[next][c] += sum[c];
                         }
                         let value = ((sum[c] + count / 2) / count) as u8;
-                        rows.push(value.wrapping_sub(prev[c]));
-                        prev[c] = value;
+                        rows.push(value);
                     }
                 }
             }
