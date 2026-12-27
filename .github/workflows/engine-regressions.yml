@@ -204,6 +204,9 @@ jobs:
       - name: Check that Modern journal empty messages fit on the page
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_empty_text.py
+      - name: Check the injury history of the journal
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_injury_journal.py
       - name: Check UTF-8 Modern journal search
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_search_utf8.py

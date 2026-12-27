@@ -1309,7 +1309,7 @@ void logbook_ui_load_data(void)
         //
         // All injuries starts striked out (see below).
         index = logbook_find_first_injury(logbook_ui_obj, &desc, &injury);
-        while (index != 0) {
+        while (index != 0 && logbook_ui_entry_count < (int)SDL_arraysize(logbook_ui_entry_ids)) {
             logbook_ui_entry_ids[logbook_ui_entry_count] = desc;
             logbook_ui_entry_datetimes[logbook_ui_entry_count].milliseconds = injury;
             logbook_ui_entry_fonts[logbook_ui_entry_count] = logbook_ui_font_struck;
