@@ -283,6 +283,8 @@ static const char* actor_name(int64_t obj)
 }
 #include "modern_item_fit.inc"
 
+static bool item_menu_open(int64_t item);
+
 static void inventory_grid(int64_t viewer,SDL_FRect r,int legacy_x,int legacy_y,int rows,int scroll)
 {
     float cell=r.w/10;r.h=rows*cell;
@@ -2000,6 +2002,7 @@ static bool panels_event(SDL_Event* event)
             if(p==3 && map_drag_event(event->type,motion?0:event->button.button,r))return true;
             int e=motion?TIG_MESSAGE_MOUSE_MOVE:event->type==SDL_EVENT_MOUSE_BUTTON_DOWN?TIG_MESSAGE_MOUSE_LEFT_BUTTON_DOWN:
                 event->button.button==SDL_BUTTON_RIGHT?TIG_MESSAGE_MOUSE_RIGHT_BUTTON_UP:TIG_MESSAGE_MOUSE_LEFT_BUTTON_UP;
+            if(p==2 && e==TIG_MESSAGE_MOUSE_RIGHT_BUTTON_UP && item_menu_open(modern_inventory_at(xx,yy)))return true;
             if(motion || event->button.button==SDL_BUTTON_LEFT || event->type==SDL_EVENT_MOUSE_BUTTON_UP)panel_mouse_queue(r->kind,xx,yy,e);
             return true;
         }

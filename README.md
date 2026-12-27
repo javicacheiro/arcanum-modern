@@ -224,6 +224,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
 | Next / previous character in the inventory | Tab / Shift + Tab, or click the portrait |
+| Item menu: equip, read, use, send or drop | Right-click an item in your own inventory |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it | Left-click / Alt + left-click |
 | Close panel | Escape or Space |
@@ -237,6 +238,12 @@ Items marked **!** cost more gold than the merchant has.
 Outside combat, press Tab or click the portrait to go through your party's
 inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
+
+Right-click an item to equip, take off, read or use it, send it to another party
+member, or drop it. The main action opens under the pointer, so a second click
+runs it. A greyed name cannot take the item, and the reason is shown beside it.
+Items cannot be sent during combat. In trades, containers and shared inventories,
+right-click still moves the item.
 
 A triangle on an item means a penalty for the character shown, such as too little
 strength for a weapon. A barred red circle means that character cannot use it, for
