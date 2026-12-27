@@ -278,6 +278,116 @@ fn rollback_and_interruption_at_every_step() -> Result<()> {
     Ok(())
 }
 
+// The transaction of a finished update, just before its cleanup.
+fn finished_update(root: &Path) -> Result<Manifest> {
+    fixture(root, "2.0.1");
+    let payload = tempdir()?;
+    let mut next = fixture(payload.path(), "2.0.2");
+    let new = "ArcanumModern/docs/new.md";
+    put(payload.path(), new, "new");
+    next.sha256
+        .insert(new.into(), file_hash(&payload.path().join(new))?);
+    put(payload.path(), MANIFEST, serde_json::to_vec(&next)?);
+    let txn = root.join(TRANSACTION_DIR);
+    let journal = std::cell::RefCell::new(Vec::new());
+    install_with_step(root, payload.path(), &next, |_| {
+        *journal.borrow_mut() = fs::read(txn.join("journal.json"))?;
+        Ok(())
+    })?;
+    assert!(!txn.exists());
+    put(&txn, "journal.json", journal.into_inner());
+    for name in [GAME, LAUNCHER, PLAY, "modern-ui/Book.ttf"] {
+        put(&txn.join("backup"), name, format!("2.0.1 {name}"));
+    }
+    put(&txn, "committed", "true");
+    Ok(next)
+}
+
+#[test]
+fn interrupted_cleanup_keeps_the_finished_update() -> Result<()> {
+    for removed in [
+        &[][..],
+        &["backup/modern-ui"],
+        &["backup"],
+        &["journal.json"],
+        &["backup", "journal.json"],
+        &["journal.json", "committed"],
+        &["backup", "journal.json", "committed"],
+    ] {
+        let dir = tempdir()?;
+        let root = dir.path();
+        let next = finished_update(root)?;
+        let txn = root.join(TRANSACTION_DIR);
+        for name in removed {
+            let path = txn.join(name);
+            if path.is_dir() {
+                fs::remove_dir_all(path)?;
+            } else {
+                fs::remove_file(path)?;
+            }
+        }
+        recover_install(root).with_context(|| format!("{removed:?}"))?;
+        assert!(!txn.exists(), "{removed:?}");
+        for (name, hash) in &next.sha256 {
+            assert_eq!(&file_hash(&root.join(name))?, hash, "{removed:?} {name}");
+        }
+    }
+    Ok(())
+}
+
+// A cleanup stopped by a file that cannot be deleted is finished later.
+#[cfg(target_os = "linux")]
+#[test]
+fn locked_cleanup_keeps_the_finished_update() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempdir()?;
+    let root = dir.path();
+    let next = finished_update(root)?;
+    let txn = root.join(TRANSACTION_DIR);
+    let locked = txn.join("backup/modern-ui");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o500))?;
+    recover_install(root)?;
+    // Root ignores directory permissions; otherwise the marker must survive.
+    if locked.exists() {
+        assert!(txn.join("committed").exists());
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700))?;
+        recover_install(root)?;
+    }
+    assert!(!txn.exists());
+    for (name, hash) in &next.sha256 {
+        assert_eq!(&file_hash(&root.join(name))?, hash, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn interrupted_staging_is_reused() -> Result<()> {
+    let dir = tempdir()?;
+    for (owner, file, accepted) in [
+        (None, None, true),
+        (Some(""), None, true),
+        (None, Some("payload/game"), true),
+        (Some(""), Some("update.zip"), true),
+        (Some("Arcanum"), Some("payload/game"), true),
+        (Some("custom"), None, false),
+        (None, Some("notes.txt"), false),
+    ] {
+        let stage = dir.path().join(".renaissance-download");
+        fs::create_dir(&stage)?;
+        for (name, text) in [("owner", owner), (file.unwrap_or_default(), file)] {
+            if let Some(text) = text {
+                put(&stage, name, text);
+            }
+        }
+        assert_eq!(workspace(dir.path()).is_ok(), accepted, "{owner:?} {file:?}");
+        assert_eq!(stage.exists(), !accepted);
+        if !accepted {
+            fs::remove_dir_all(stage)?;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn go_recovery_and_staging_ownership() -> Result<()> {
     let dir = tempdir()?;
