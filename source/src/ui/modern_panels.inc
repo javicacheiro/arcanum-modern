@@ -1738,9 +1738,9 @@ static bool panels_action(int action)
     if(action>=850 && action<866){selector_college=action-850;return true;}
     if(action>=870 && action<875 && p==5) {
         int spl=selector_college*5+action-870;
-        if(spell_is_known(combat_input_actor(),spl)){selector=0;modern_recent_action_record(combat_input_actor(),HOTKEY_SPELL,spl);spell_ui_activate(combat_input_actor(),spl);}return true;
+        if(spell_is_known(combat_input_actor(),spl)){selector=0;modern_last_action_record(combat_input_actor(),HOTKEY_SPELL,spl);spell_ui_activate(combat_input_actor(),spl);}return true;
     }
-    if(action>=880 && action<884 && p==5){selector=0;modern_recent_action_record(combat_input_actor(),HOTKEY_SKILL,action-880);sub_579FA0(combat_input_actor(),action-880);return true;}
+    if(action>=880 && action<884 && p==5){selector=0;modern_last_action_record(combat_input_actor(),HOTKEY_SKILL,action-880);sub_579FA0(combat_input_actor(),action-880);return true;}
     return false;
 }
 static void panels_tick(void)

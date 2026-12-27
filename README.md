@@ -228,10 +228,8 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
-**Recent actions.** The two buttons beside the combat button repeat your hero's
-last two choices from the spells and skills panels, the latest one above. They stay
-in place in and out of combat. Actions with a quick slot are left out, and spells
-cast from items do not count. While a companion is selected, they are disabled.
+**Last action.** Shift + A repeats your hero's last choice from the spells and skills
+panels. It does nothing while a companion is selected.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
