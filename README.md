@@ -47,7 +47,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Quick saves that keep a history instead of overwriting each other, and periodic
   saves while you play, with adjustable counts and interval
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
-- Zoomable local maps with exploration fog, localized labels, and route planning without a waypoint limit.
+- Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
 - Local-map travel at 1×, 2×, 4× or 8× walking speed, with companions keeping pace.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
@@ -157,8 +157,9 @@ follow the [one-time launcher repair instructions](https://github.com/adraenor/a
 You can keep your existing game installation, saves and settings.
 
 The Windows setup and all platform ZIPs include the Renaissance launcher.
-Desktop shortcuts, the macOS application and the Play scripts open it. It downloads
-and installs newer stable releases before starting the game. Release notes are
+Desktop shortcuts, the macOS application and the Play scripts open it. When a newer
+stable release is available, it asks before downloading anything. Choose **Install**
+to update or **Not now** to keep your version until the next start. Release notes are
 displayed in a scrollable panel in their published language. The **News** tab
 preserves Markdown formatting. Drag a window edge or corner to enlarge the
 launcher. The panel shows more lines at the same text size.

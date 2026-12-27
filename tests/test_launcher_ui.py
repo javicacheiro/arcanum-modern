@@ -28,6 +28,23 @@ with tempfile.TemporaryDirectory(prefix='renaissance-ui-test-') as directory:
                         str(args.font.resolve()), '--check-render'], check=True,
                        env=dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_VIDEO_DRIVER='dummy', SDL_RENDER_DRIVER='software'))
         print('PASS:', language, 'launcher rendering')
+    for language, (status, later, install) in enumerate((
+        ('Update to version 2.8.0? Installed version: 2.7.1', 'Not now', 'Install'),
+        ('Mettre à jour vers la version 2.8.0 ? Version installée : 2.7.1', 'Plus tard', 'Installer'),
+        ('¿Actualizar a la versión 2.8.0? Versión instalada 2.7.1', 'Ahora no', 'Instalar'),
+    )):
+        state.write_text(f'0 true true true 1 0 1 0 {language}\n{status}\nVersion: 2.7.1\nRELEASE NOTES · v2.8.0\n{later}\n{install}\n'
+                         + 'A long release note wraps across the panel.\n'*25, encoding='utf-8', newline='\n')
+        output = subprocess.check_output(
+            [str(args.renderer.resolve()), str(state), str(args.background.resolve()),
+             str(args.font.resolve()), '--check-offer'],
+            env=dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_RENDER_DRIVER='software'),
+            text=True,
+        ).splitlines()
+        # Sent actions: "auto" installs and "play" refuses while an offer is shown.
+        assert output[:-1] == ['play', 'auto', 'auto', 'play'], output
+        assert float(output[-1].rsplit(' ', 1)[1]) < 736, output
+        print('PASS: update question, keyboard, held keys and pointer:', status)
     for language, action in enumerate(("Install", "Installer", "Actualizar")):
         state.write_text(f'100 false true true 0 2 0 0 {language}\nReady\nVersion 2.5.0\n{action}\nPlay\nLaunch automatically\n'
                          '3 / 3    Español    ·    Activo: es (auto)\nInstalado 1.0.0 · Disponible 1.1.0\n'

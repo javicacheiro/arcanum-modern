@@ -11,6 +11,11 @@ for **Play** so you can read the notes. Check **Launch the game automatically**
 to start the game after the countdown. The launcher remembers your choice for
 this installation. Each metadata check has a six-second timeout. The game has no separate update notification.
 
+When a newer version is available, the launcher shows both version numbers and the
+release notes, then waits. **Install** downloads and installs the update. **Not now**
+keeps the installed version for this session; the launcher asks again at the next
+start. Automatic game startup waits for the answer. Closing the window installs nothing.
+
 The News tab shows the five latest stable releases, grouped by version.
 Drag a window edge or corner to enlarge the launcher at its original 45:31
 aspect ratio. The panel fits more text across and shows more lines without
@@ -79,7 +84,9 @@ are ready. Windows runs a private cached copy of the launcher so it can replace
 the installed launcher. It also runs the SDL renderer from a temporary
 directory so the updater can replace both executables while the window is open.
 Unix replacements preserve executable permissions.
-Installation is not cancellable during replacement; downloading can be skipped.
+Only metadata is read before the player accepts an update. Recovery of an
+interrupted installation runs without asking. Installation is not cancellable
+during replacement; downloading can be skipped.
 A recovery failure stops game startup instead of opening an inconsistent install.
 
 The launcher stores its language and automatic-start preference in
