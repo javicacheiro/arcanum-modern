@@ -84,6 +84,10 @@ static int64_t actor=1,cast_by,cast_spell,skill_by,used_skill,activated;
 static bool turn_based,ready=true,typing,menu;
 static int points=10,fatigue=50,sounds,painted,dimmed;
 
+/* The last quick slot of the second bank. */
+enum {COMPANION_HOTKEY_SLOTS=20};
+static Hotkey quick;
+static Hotkey* modern_hotkey_get(int i){assert(i>=0&&i<COMPANION_HOTKEY_SLOTS);return i==19?&quick:NULL;}
 static int sub_557B50(int index){return index?0:1;}
 static int sub_579F70(int skill){return 200+skill;}
 static int spell_icon(int spell){return 300+spell;}
@@ -178,6 +182,15 @@ static void tracking(void)
     /* Item spells are not recorded: losing the item would break the save. */
     selector_spell_count=1;selector_spells[0]=(SelectorSpell){9,42,1};
     selector=1;assert(selector_spell_action(1540) && cast_spell==9);expect(HOTKEY_SKILL,2,HOTKEY_SPELL,7);
+    /* What already has a quick slot works, but does not repeat the bar here. */
+    quick=(Hotkey){.type=HOTKEY_SPELL,.data=3};
+    selector=1;assert(selector_spell_action(1403) && cast_spell==3);expect(HOTKEY_SKILL,2,HOTKEY_SPELL,7);
+    quick=(Hotkey){.type=HOTKEY_SKILL,.data=0};
+    assert(panel_action(880) && used_skill==0);expect(HOTKEY_SKILL,2,HOTKEY_SPELL,7);
+    /* A slot holding an item, or another kind with the same number, changes nothing. */
+    quick=(Hotkey){.type=HOTKEY_ITEM_SPELL,.data=7};
+    selector_college=1;panel_action(872);expect(HOTKEY_SPELL,7,HOTKEY_SKILL,2);
+    quick=(Hotkey){0};panel_action(882);expect(HOTKEY_SKILL,2,HOTKEY_SPELL,7);
     /* A spell the hero cannot pay for was not used. */
     fatigue=1;selector=1;selector_spell_action(1403);expect(HOTKEY_SKILL,2,HOTKEY_SPELL,7);fatigue=50;
 }

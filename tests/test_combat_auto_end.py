@@ -9,6 +9,18 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1] / "source/src"
 module = re.sub(r'^#include .*\n', '', (root / "game/modern_combat_end.c").read_text(encoding="utf-8"), flags=re.M)
+gamelib = (root / "game/gamelib.c").read_text(encoding="utf-8")
+ui = (root / "ui/modern_ui.c").read_text(encoding="utf-8")
+settings = re.sub(r'^#include .*\n', '', (root / "game/settings.h").read_text(encoding="utf-8")
+                  + (root / "game/settings.c").read_text(encoding="utf-8"), flags=re.M)
+key = re.search(r'^#define MODERN_COMBAT_END_KEY .*\n', (root / "game/gamelib.h").read_text(encoding="utf-8"), re.M).group()
+register = re.search(r'^ *settings_register\(&settings, MODERN_COMBAT_END_KEY.*\n', gamelib, re.M).group()
+assert gamelib.index("settings_load(&settings);") < gamelib.index(register)
+actions = re.search(r"^enum \{\n    OPTIONS_GAME_HELP_FOOTER[^}]*\};\n", ui, re.M).group()
+row = ui[ui.index("            if(options_tab==0 && i==5) {"):]
+row = row[:row.index("\n            }\n") + 15]
+action = ui[ui.index("    case COMBAT_END_LESS_ACTION:\n    case COMBAT_END_MORE_ACTION:"):]
+action = action[:action.index("        break;\n") + 15]
 main = (root / "main.c").read_text(encoding="utf-8")
 assert main.index("modern_combat_end_tick();") < main.index("modern_autosave_tick();")
 
@@ -17,7 +29,26 @@ code = r"""
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#define SDL_strcasecmp strcasecmp
+#define SDL_isspace isspace
+#define MALLOC malloc
+#define FREE free
+#define STRDUP copy
+#define SDL_itoa(value, buffer, base) snprintf(buffer, 48, "%d", value)
+#define tr(french, english) english
+enum { OID_TYPE_NULL };
+typedef struct { int type; } ObjectID;
+typedef int TigFindFileData;
+static char* copy(const char* text) { return strcpy(malloc(strlen(text) + 1), text); }
+static bool tig_find_first_file(const char* path, TigFindFileData* data)
+{ FILE* file = fopen(path, "r"); *data = 0; if (file) fclose(file); return file != NULL; }
+static void tig_find_close(TigFindFileData* data) { (void)data; }
+static void objid_id_to_str(char* text, ObjectID id) { sprintf(text, "%d", id.type); }
+static bool objid_id_from_str(ObjectID* id, const char* text) { id->type = *text; return true; }
 typedef unsigned tig_timestamp_t;
 typedef struct { int value; } AnimID;
 typedef struct ObjectNode { int64_t obj; struct ObjectNode* next; } ObjectNode;
@@ -73,7 +104,52 @@ static void object_list_destroy(ObjectList* l) { l->head = NULL; }
 static void combat_log_control(int64_t from, int64_t to, const char* why) { assert(from && to == HERO && !strcmp(why, "automatic_exit")); }
 static void combat_stop_party_object_attacks(int64_t o) { assert(o == HERO); stops++; }
 static void combat_critter_deactivate_combat_mode(int64_t o) { assert(o == HERO && armed); armed = false; exits++; }
-""" + module + r"""
+""" + key + settings + r"""
+static Settings settings;
+static void option_start(void) { settings_init(&settings, "arcanum.cfg"); settings_load(&settings);
+""" + register + r"""}
+static void option(bool on) { settings_set_value(&settings, MODERN_COMBAT_END_KEY, on); }
+""" + module + actions + r"""
+enum { MM_WINDOW_OPTIONS = 9, MES_FILE_HANDLE_INVALID = -1 };
+typedef struct { int num; const char* str; } MesFileEntry;
+static int option_boolean_file = 3;
+static bool mes_search(int file, MesFileEntry* entry) { assert(file == 3); entry->str = entry->num ? "On" : "Off"; return true; }
+static const char* game_text(const char* text) { return text; }
+static struct { int rows; const char* label; const char* value; int left, right; bool less, more, enabled; float y; } shown;
+static void option_choice(float x, float y, float w, const char* label, const char* value,
+    int left, int right, bool less, bool more, bool enabled)
+{ (void)x; (void)w; shown.rows++; shown.y = y; shown.label = label; shown.value = value; shown.left = left; shown.right = right;
+  shown.less = less; shown.more = more; shown.enabled = enabled; }
+static float draw(int options_tab, int i)
+{
+    float ox = 0, row = 100, ow = 880; (void)ox; (void)ow;
+""" + row + r"""
+    return row;
+}
+static void act(int type, int options_tab, int action)
+{
+    switch (action) {
+""" + action + r"""
+    }
+}
+static void menu(void)
+{
+    /* One row below the other combat settings, and only there. On by default. */
+    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 133) == (tab == 0 && i == 5));
+    assert(shown.rows == 1 && shown.y == 100 && !strcmp(shown.label, "Combat ends automatically") && !strcmp(shown.value, "On"));
+    assert(shown.left == COMBAT_END_LESS_ACTION && shown.right == COMBAT_END_MORE_ACTION && shown.less && shown.more && shown.enabled);
+    /* Either arrow changes it, and it is kept for the next start. */
+    for (int i = 0; i < 4; i++) {
+        act(MM_WINDOW_OPTIONS, 0, i < 2 ? COMBAT_END_MORE_ACTION : COMBAT_END_LESS_ACTION);
+        settings_exit(&settings); option_start();
+        assert(settings_get_value(&settings, MODERN_COMBAT_END_KEY) == i % 2);
+        draw(0, 5); assert(!strcmp(shown.value, i % 2 ? "On" : "Off"));
+    }
+    act(MM_WINDOW_OPTIONS, 1, COMBAT_END_LESS_ACTION); act(MM_WINDOW_OPTIONS + 1, 0, COMBAT_END_LESS_ACTION);
+    network = true; act(MM_WINDOW_OPTIONS, 0, COMBAT_END_LESS_ACTION); draw(0, 5); network = false;
+    assert(!shown.less && !shown.more && !shown.enabled && settings_get_value(&settings, MODERN_COMBAT_END_KEY) == 1);
+    option_boolean_file = MES_FILE_HANDLE_INVALID; draw(0, 5); assert(!strcmp(shown.value, "Yes"));
+}
 static void run(int ms) { for (int t = 0; t < ms; t += 50) { now += 50; modern_combat_end_tick(); } }
 static void start(bool tb)
 {
@@ -86,6 +162,7 @@ static void ends(void) { run(700); assert(!exits && armed); run(900); assert(exi
 static void stays(void) { run(10000); assert(!exits && armed); }
 int main(void)
 {
+    option_start(); menu();
     for (int tb = 0; tb < 2; tb++) {
         /* The last opponent dies, gives up or gets away. */
         start(tb); stays(); a[WOLF].dead = true; ends();
@@ -128,13 +205,23 @@ int main(void)
         start(tb); run(500); a[WOLF].dead = true; a[ALLY].focus = DOOR; ends();
         /* A save loaded during a fight ends with it; without one it stays. */
         start(tb); modern_combat_end_reset(); a[WOLF].dead = true; stays(); a[WOLF].dead = false; run(500); a[WOLF].dead = true; ends();
+        /* Turned off: only the player leaves. Turned on later, it ends a fight that is over, not one that goes on. */
+        start(tb); option(false); run(500); a[WOLF].dead = true; stays(); option(true); ends();
+        start(tb); option(false); stays(); option(true); stays(); a[WOLF].dead = true; ends();
+        start(tb); option(false); run(500); a[WOLF].dead = true; stays(); armed = false; run(3000); assert(!exits && !stops);
+        option(true); armed = true; stays();
+        /* Turned off during the pause before the end: it does not come, and starts over once back on. */
+        start(tb); run(500); a[WOLF].dead = true; run(700); option(false); stays(); option(true); ends();
+        /* Neither changes combat mode chosen by the player. */
+        start(tb); modern_combat_end_manual(true); option(false); run(500); a[WOLF].dead = true; stays(); option(true); stays();
     }
     /* Running away: still in the initiative bar, or out of sight in real time. */
     start(true); run(500); a[WOLF].focus = 0; a[WOLF].sees = false; stays(); a[WOLF].listed = false; ends();
     start(false); run(500); a[WOLF].focus = 0; a[WOLF].sees = false; ends();
     /* Finish the running move or attack of the current turn; idling is fine. */
     start(true); run(500); a[WOLF].dead = true; a[HERO].busy = true; stays(); a[HERO].busy = false; a[HERO].fidget = true; ends();
-    puts("PASS: automatic end in both modes; manual combat, doors, joiners, helpless, knocked-out and fleeing foes, panels and loads respected");
+    puts("PASS: automatic end in both modes; manual combat, doors, joiners, helpless, knocked-out and fleeing foes, panels and loads respected; option shown, stored and changed during a fight");
+    settings_exit(&settings);
 }
 """
 

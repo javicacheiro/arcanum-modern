@@ -250,6 +250,7 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it in combat | Left-click / Alt + left-click |
 | Attack a companion in combat | Alt + left-click |
+| Choose a dialogue answer | 1–5, also on the number pad with Num Lock on |
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
@@ -259,10 +260,10 @@ and middle-click then use that order. Sorting by weight shows the weight of each
 stack. The heaviest and most valuable items come first. Smaller items can fill
 gaps, and a nearly full inventory falls back to sorting by size.
 
-**Recent actions.** The two buttons around the spells button repeat your hero's
+**Recent actions.** The two buttons beside the combat button repeat your hero's
 last two choices from the spells and skills panels, the latest one above. They stay
-in place in and out of combat. Quick slots and spells cast from items do not
-change them. While a companion is selected, they are disabled.
+in place in and out of combat. Quick slots, choices that already have one, and
+spells cast from items do not change them. While a companion is selected, they are disabled.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
@@ -290,9 +291,11 @@ also right-click the ground. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
-allies with consecutive turns and action points left. In a crowd, click an
-enemy’s portrait there to mark them with a red ring, then click it again to attack
-them or use the selected spell, skill or item. **End turn** (the green arrow)
+allies with consecutive turns and action points left. In a crowd, point at an
+enemy’s portrait there to see who they are, with a red ring around them, the cost
+of attacking and your chance to hit. Click the portrait to attack them or use the
+selected spell, skill or item. If they are off screen, the click brings them into
+view instead; right-click always does only that. **End turn** (the green arrow)
 affects only the selected character. Two buttons in the combat panel are lit when on:
 **manual companions** (off lets the combat AI play them) and **turn-based combat**
 (off is real time, also **Space**). In real time, the other companions act on their
@@ -304,7 +307,8 @@ remembers both settings.
 A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
-entered combat mode yourself, it stays on until you leave it.
+entered combat mode yourself, it stays on until you leave it. To always leave combat
+yourself, turn off **Combat ends automatically** in **Options → Game**.
 
 The **log**, in the bottom right corner, keeps conversations and fights in the order they
 happened. Click its title to open it. Use its buttons to make it taller, shorter or close
@@ -436,8 +440,8 @@ the original saves stay available.
 Autosaves run when the game permits saving; dialogue, menus and some transitions
 can defer or skip them. In **Options → Saves**, choose how many quick saves (F7)
 to keep, how often to save while you play, and how many of those periodic saves
-to keep. Each kind rotates separately: by default 5 quick saves, 4 periodic saves
-15 minutes apart and 3 autosaves. Only time spent playing counts, and a periodic
+to keep. Each kind rotates separately: by default 10 quick saves, 12 periodic saves
+10 minutes apart and 3 autosaves, up to 50 of the first two kinds. Only time spent playing counts, and a periodic
 save waits until combat and dialogue are over. The page also shows how much disk
 space the campaign's saves use. F8 loads your latest quick save (F7),
 never an automatic one; the load menu lists them all.

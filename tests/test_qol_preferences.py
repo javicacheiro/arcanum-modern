@@ -80,7 +80,7 @@ static float fmaxf_(float a,float b){return a>b?a:b;}
 static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
 """
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 static void capture(int command,int key,int mod){

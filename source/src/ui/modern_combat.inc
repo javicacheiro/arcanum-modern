@@ -438,7 +438,7 @@ static int64_t tactical_aimed;
 static bool tactical_preview_over_hud(void)
 {
     /* A stick click locks the target independently of the last cursor position. */
-    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !portrait_target_selected() && !tactical_aimed;
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !tactical_aimed;
 }
 static void tactical_tick(void)
 {
@@ -448,7 +448,7 @@ static void tactical_tick(void)
         if(tactical_was_active){tactical_portraits_clear();tactical_actor=0;tactical_has_preview=false;}
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
-        portrait_target_clear();
+        portrait_target_reset();
         tactical_was_active=false;return;
     }
     enabled=true;
@@ -470,7 +470,7 @@ static void tactical_tick(void)
     }
     tactical_was_active=true;
     tactical_camera_tick();
-    portrait_target_sync();
+    portrait_target_tick();
     tactical_aimed=party_aimed();
     if(SDL_GetTicks()-tactical_preview_time>=80){
         tactical_preview_time=SDL_GetTicks();
@@ -661,12 +661,13 @@ static void draw_tactical_hud(void)
     hud_number(round,(SDL_FRect){tx+32,19,71,20},(SDL_Color){247,230,194,255});
     button((SDL_FRect){tx+31,43,31,25},1101,"<",-1,false,tactical_page>0);
     button((SDL_FRect){tx+71,43,31,25},1102,">",-1,false,(tactical_page+1)*10<tactical_count);
+    int64_t target=modern_portrait_target();
     for(int j=0;j<10;j++){
         int i=tactical_page*10+j;if(i>=tactical_count)break;
         int64_t obj=tactical_order_actor(i);if(!obj)continue;
         SDL_FRect rect=tactical_order_rect(j);float x=rect.x;bool selected=obj==tactical_actor;
         button(rect,1200+i,"",-1,selected,true);
-        if(obj==portrait_target){
+        if(obj==target){
             outline(rect,(SDL_Color){228,32,24,255});
             outline((SDL_FRect){rect.x+1,rect.y+1,rect.w-2,rect.h-2},(SDL_Color){228,32,24,255});
         }

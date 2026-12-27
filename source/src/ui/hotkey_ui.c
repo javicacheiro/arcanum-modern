@@ -1167,10 +1167,16 @@ void sub_57EFA0(int type, int data, int64_t item_obj)
 }
 
 /* Like the original, only choices from the hero's spell and skill menus count.
-   Quick slots and spells cast from items never did. */
+   Quick slots and spells cast from items never did. A choice that already has
+   a quick slot is skipped too, so the buttons do not repeat the bar. */
 void modern_recent_action_record(int64_t actor, int type, int data)
 {
-    if (player_is_local_pc_obj(actor)) sub_57EFA0(type, data, OBJ_HANDLE_NULL);
+    if (!player_is_local_pc_obj(actor)) return;
+    for (int index = 0; index < COMPANION_HOTKEY_SLOTS; index++) {
+        Hotkey* hotkey = modern_hotkey_get(index);
+        if (hotkey && hotkey->type == type && hotkey->data == data) return;
+    }
+    sub_57EFA0(type, data, OBJ_HANDLE_NULL);
 }
 
 /* NULL when the button is empty. */

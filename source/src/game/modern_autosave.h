@@ -11,7 +11,7 @@
 #define MODERN_PERIODIC_SAVES_KEY "modern periodic saves"
 
 #define MODERN_SAVES_KEPT_MIN 1
-#define MODERN_SAVES_KEPT_MAX 20
+#define MODERN_SAVES_KEPT_MAX 50
 
 typedef struct ModernSaveUsage {
     unsigned int saves;
