@@ -57,8 +57,12 @@ static bool modern_party_detached(int64_t obj) { return apart[obj]; }
 static int64_t critter_pc_leader_get(int64_t obj) { return obj==FOLLOWER || obj==NESTED || obj==DETACHED ? PC : 0; }
 static int object_dist(int64_t a,int64_t b) { return place[a]>place[b]?place[a]-place[b]:place[b]-place[a]; }
 static int running_speed=1,travel_speed=4;
+static int64_t traveller;
+static int64_t modern_map_travel_actor(void) { return traveller; }
+static int64_t modern_map_travel_guide(int64_t obj,int64_t followed) { (void)obj;return followed && travel_speed>1 ? traveller : 0; }
 """ + getter + distance + function(anim, "static bool anim_is_running(int64_t obj)") \
-    + function(anim, "int anim_running_boost(int64_t obj, int64_t followed)") + actions + r"""
+    + function(anim, "int anim_running_boost(int64_t obj, int64_t followed)") \
+    + function(anim, "int64_t anim_pace_guide(int64_t obj, int64_t followed)") + actions + r"""
 static struct { char label[40],value[40]; int left,right; bool less,more,enabled; float y; } shown;
 static void option_choice(float x,float y,float w,const char* label,const char* value,
     int left,int right,bool less,bool more,bool on) {
@@ -101,6 +105,13 @@ int main(void) {
         /* Followers of the party keep pace, even over a short walk. */
         pose[FOLLOWER]=WALK;pose[NESTED]=RUN;
         assert(anim_running_boost(FOLLOWER,PC)==speed && anim_running_boost(NESTED,FOLLOWER)==speed);
+        /* They take the runner's Speed only while it is multiplied. */
+        assert(anim_pace_guide(FOLLOWER,PC)==(speed>1?PC:0) && anim_pace_guide(NESTED,FOLLOWER)==(speed>1?PC:0));
+        assert(!anim_pace_guide(PC,0) && !anim_pace_guide(STRANGER,PC));
+        /* A map route has its own rules. */
+        traveller=PC;assert(anim_pace_guide(FOLLOWER,PC)==PC);travel_speed=1;assert(!anim_pace_guide(FOLLOWER,PC));
+        traveller=0;travel_speed=4;
+        fighting[FOLLOWER]=true;assert(!anim_pace_guide(FOLLOWER,PC));fighting[FOLLOWER]=false;
         /* The guide has stopped: stragglers sprint, then finish normally. */
         pose[PC]=STAND;pose[FOLLOWER]=RUN;place[FOLLOWER]=7;
         assert(anim_running_boost(FOLLOWER,PC)==speed);

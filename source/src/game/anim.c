@@ -251,8 +251,10 @@ static bool sub_42FFE0(AnimRunInfo* run_info);
 static int sub_4302D0(LocRect* loc_rect, ObjectList* objects);
 static bool sub_4303D0(int64_t obj);
 static bool sub_4305D0(AnimRunInfo* run_info);
-static int anim_travel_boost(AnimRunInfo* run_info);
 static int64_t anim_followed(AnimRunInfo* run_info);
+static int anim_travel_boost(AnimRunInfo* run_info);
+static unsigned int anim_travel_pause(AnimRunInfo* run_info);
+static unsigned int anim_speed_pause(int64_t obj, int speed);
 static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due);
 
 /* Bounds fast travel work per tick; each step takes several state-machine loops. */
@@ -3807,7 +3809,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
             int boost = anim_travel_boost(run_info);
             if (boost > 1) {
                 DateTime now = timeevent_anim_time_get();
-                datetime_add_milliseconds(&travel_due, 8 * run_info->pause_time.milliseconds / boost);
+                datetime_add_milliseconds(&travel_due, 8 * anim_travel_pause(run_info) / boost);
                 if (datetime_compare(&now, &travel_due) >= 0) {
                     if (++travel_steps < ANIM_TRAVEL_MAX_STEPS) {
                         err = false;
@@ -3824,7 +3826,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
         if (delay != 0) {
             err = true;
             if (delay == -2) {
-                delay = run_info->pause_time.milliseconds;
+                delay = moved ? anim_travel_pause(run_info) : run_info->pause_time.milliseconds;
                 break;
             }
 
@@ -3897,10 +3899,30 @@ static int64_t anim_followed(AnimRunInfo* run_info)
 static int anim_travel_boost(AnimRunInfo* run_info)
 {
     if (teleport_is_pending() || sub_45B300()) return 1;
-    if (modern_map_travel_actor() != OBJ_HANDLE_NULL) {
-        return modern_map_travel_boost(run_info->anim_obj, anim_followed(run_info));
-    }
-    return anim_running_boost(run_info->anim_obj, anim_followed(run_info));
+    int64_t followed = anim_followed(run_info);
+    int travel = modern_map_travel_boost(run_info->anim_obj, followed);
+    if (travel > 1 || modern_map_travel_actor() != OBJ_HANDLE_NULL) return travel;
+    return anim_running_boost(run_info->anim_obj, followed);
+}
+
+/* Whose pace a follower keeps during fast travel, or null. */
+int64_t anim_pace_guide(int64_t obj, int64_t followed)
+{
+    if (followed == OBJ_HANDLE_NULL) return OBJ_HANDLE_NULL;
+    int64_t guide = modern_map_travel_guide(obj, followed);
+    if (guide != OBJ_HANDLE_NULL || modern_map_travel_actor() != OBJ_HANDLE_NULL) return guide;
+    return anim_running_boost(obj, followed) > 1 ? combat_input_actor() : OBJ_HANDLE_NULL;
+}
+
+/* The pause of a movement step. During fast travel a slower follower moves
+ * with its guide's Speed, so the boost does not multiply their difference. */
+static unsigned int anim_travel_pause(AnimRunInfo* run_info)
+{
+    unsigned int own = run_info->pause_time.milliseconds;
+    int64_t guide = anim_pace_guide(run_info->anim_obj, anim_followed(run_info));
+    if (guide == OBJ_HANDLE_NULL) return own;
+    unsigned int pace = anim_speed_pause(run_info->anim_obj, stat_level_get(guide, STAT_SPEED));
+    return pace < own ? pace : own;
 }
 
 static bool anim_is_running(int64_t obj)
@@ -10870,22 +10892,22 @@ void sub_42EDC0(AnimRunInfo* run_info, int64_t obj, tig_art_id_t* art_id_ptr, bo
 // 0x42EE90
 void sub_42EE90(int64_t obj, DateTime* pause_time)
 {
-    int speed;
-    tig_art_id_t art_id;
-    int ms;
-
     ASSERT(obj != OBJ_HANDLE_NULL); // 11052, "obj != OBJ_HANDLE_NULL"
     ASSERT(pause_time != NULL); // 11053, "pPauseTime != NULL"
 
-    speed = stat_level_get(obj, STAT_SPEED);
-    art_id = obj_field_int32_get(obj, OBJ_F_CURRENT_AID);
-    ms = 1000 / sub_437990(obj, art_id, speed);
+    pause_time->milliseconds = anim_speed_pause(obj, stat_level_get(obj, STAT_SPEED));
+}
+
+/* The pause between two frames of the critter's current animation at a Speed. */
+static unsigned int anim_speed_pause(int64_t obj, int speed)
+{
+    int ms = 1000 / sub_437990(obj, obj_field_int32_get(obj, OBJ_F_CURRENT_AID), speed);
     if (ms < 30) {
         ms = 30;
     } else if (ms > 800) {
         ms = 800;
     }
-    pause_time->milliseconds = ms;
+    return ms;
 }
 
 // 0x42EF60
