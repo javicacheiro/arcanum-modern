@@ -5346,6 +5346,10 @@ int sub_51AA90(tig_art_id_t art_id)
                 tig_debug_printf("ART LOAD FAILURE!!! Trying to load badart.art\n");
                 return -1;
             }
+
+            // Keep the requested name. The entry stands where that name is
+            // searched for, and the missing file is not tried again.
+            strcpy(tig_art_cache_entries[cache_entry_index].path, path);
         }
     }
 

@@ -133,6 +133,9 @@ jobs:
       - name: Check missing-art cache placement
         if: ${{ !cancelled() }}
         run: python3 tests/test_missing_art_cache.py
+      - name: Load missing pictures once
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_missing_art_entry.py
       - name: Check dialog shutdown
         if: ${{ !cancelled() }}
         run: |
