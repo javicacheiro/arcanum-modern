@@ -61,6 +61,20 @@ static const char* key_label(int i)
     const char* en[]={"End turn","Move up","Move left","Move down","Move right"};
     return tr(fr[i-KB_END],en[i-KB_END]);
 }
+/* Punctuation is too small to recognize on its own. */
+static const char* key_symbol_name(const char* name)
+{
+    static char text[64];
+    const char* words[][3]={{",","virgule","comma"},{".","point","period"},{"/","barre oblique","slash"},
+        {";","point-virgule","semicolon"},{":","deux-points","colon"},{"!","point d’exclamation","exclamation mark"},
+        {"'","apostrophe","apostrophe"},{"-","tiret","hyphen"}};
+    for(int i=0;i<(int)SDL_arraysize(words);i++)if(strcmp(name,words[i][0])==0) {
+        snprintf(text,sizeof(text),"%s  (%s)",name,tr(words[i][1],words[i][2]));
+        return text;
+    }
+    return name;
+}
+
 static int key_chord(int key,int mods)
 {
     return key|((mods&SDL_KMOD_SHIFT)?KEY_SHIFT:0);
@@ -79,7 +93,7 @@ static const char* key_name(int i)
         name=button==SDL_BUTTON_MIDDLE?tr("Clic molette","Middle click"):
             button==SDL_BUTTON_X1?tr("Souris 4","Mouse 4"):tr("Souris 5","Mouse 5");
     } else if((key_binding[i]&~KEY_SHIFT)==SDL_SCANCODE_SPACE)name=tr("Espace","Space");
-    else name=SDL_GetKeyName(SDL_GetKeyFromScancode(key_binding[i]&~KEY_SHIFT,SDL_KMOD_NONE,false));
+    else name=key_symbol_name(SDL_GetKeyName(SDL_GetKeyFromScancode(key_binding[i]&~KEY_SHIFT,SDL_KMOD_NONE,false)));
     snprintf(names[i],sizeof(names[i]),"%s%s",(key_binding[i]&KEY_SHIFT)?tr("Maj + ","Shift + "):"",name);
     return names[i];
 }
