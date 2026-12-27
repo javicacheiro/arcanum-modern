@@ -186,8 +186,8 @@ int path_make_to_goals_timed(PathCreateInfo* p,const int64_t* goals,int count,in
     return result;
 }
 
-/* True when the last search ruled out every tile it could consider. Limits on
- * time, length or the number of NPC searches prove nothing. */
+/* True when no route within the caller's length exists. A longer one still may.
+ * Limits on time or the number of NPC searches prove nothing. */
 bool path_last_search_exhausted(void)
 {
     return strcmp(path_trace.reason,"unreachable")==0;
