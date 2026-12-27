@@ -23,6 +23,7 @@ code = r"""
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #define ASSERT assert
 #define OBJ_HANDLE_NULL 0
@@ -30,7 +31,7 @@ code = r"""
 typedef union { struct { unsigned int days, milliseconds; }; uint64_t value; } DateTime;
 typedef struct { DateTime datetime; int type; struct { int integer_value; } params[4]; } TimeEvent;
 enum { AGDATA_TARGET_OBJ, AGDATA_FLAGS_DATA, AGDATA_COUNT, AG_MOVE_TO_TILE=0, AG_FOLLOW, AG_ATTACK, AG_KILL,
- AG_MOVE_NEAR_OBJ, AG_RUN_NEAR_OBJ, ANIM_GOAL_MAX,
+ AG_MOVE_NEAR_OBJ, AG_RUN_NEAR_OBJ, ANIM_GOAL_MAX, STAT_SPEED=0, OBJ_F_CURRENT_AID=9,
  TIMEEVENT_TYPE_ANIM=0, PRIORITY_HIGHEST=6, OBJ_F_FLAGS=0, OBJ_F_TYPE, OF_DESTROYED=1, ANIM_ID_STR_SIZE=36 };
 typedef struct { int slot_num, unique_id; } AnimID;
 typedef struct { int type; union { int64_t obj; int data; } params[AGDATA_COUNT]; } AnimGoalData;
@@ -65,10 +66,17 @@ static AnimGoalNode node={{ {ready,0x90000000,2,0,0}, {moving,0x90000000,3,0,0},
  {sub_4305D0,0x90000000,0x10000000,-2,-2} }};
 static AnimGoalNode* anim_goal_nodes[ANIM_GOAL_MAX]={&node,&node,&node,&node,&node,&node};
 static int64_t modern_map_travel_actor(void) { return route ? 1 : 0; }
-static int modern_map_travel_boost(int64_t obj,int64_t followed) { assert(route); return obj==1 || followed==1 ? boost : 1; }
+static int modern_map_travel_boost(int64_t obj,int64_t followed) { return route && (obj==1 || followed==1) ? boost : 1; }
 static int anim_running_boost(int64_t obj,int64_t followed) { assert(!route); return obj==1 || followed==1 ? boost : 1; }
 static bool teleport_is_pending(void) { return teleporting; }
 static bool sub_45B300(void) { return paused_world; }
+static int64_t combat_input_actor(void) { return 1; }
+/* Who leads, if this is a fast journey, and the Speed of each critter. */
+static int64_t leader; static int speed_of[8];
+static int64_t modern_map_travel_guide(int64_t obj,int64_t followed) { return leader && (obj==1 || followed==1) ? leader : 0; }
+static int stat_level_get(int64_t obj,int stat) { assert(stat==STAT_SPEED); return speed_of[obj]; }
+/* Frames per second of a run, as the engine computes them. */
+static int sub_437990(int64_t obj,int art,int speed) { (void)obj;(void)art; return speed<8 ? 8+speed*12/8 : speed<30 ? 20+speed*10/30 : 30; }
 static void anim_goal_interrupt_all_goals_of_priority(int p) { (void)p; }
 static void anim_id_to_str(AnimID* id,char* str) { (void)id; *str=0; }
 static bool anim_recover_handles(AnimRunInfo* run,AnimGoalSubNode* sub) { (void)run;(void)sub; return true; }
@@ -110,8 +118,11 @@ static bool timeevent_add_delay_base_at(TimeEvent* event,DateTime* delay,DateTim
 }
 static bool timeevent_add_delay_at(TimeEvent* event,DateTime* delay,DateTime* at) { return timeevent_add_delay_base_at(event,delay,NULL,at); }
 """ + limit + "".join(function(anim, s) for s in (
+    "static unsigned int anim_speed_pause(int64_t obj, int speed)",
     "static int64_t anim_followed(AnimRunInfo* run_info)",
     "static int anim_travel_boost(AnimRunInfo* run_info)",
+    "int64_t anim_pace_guide(int64_t obj, int64_t followed)",
+    "static unsigned int anim_travel_pause(AnimRunInfo* run_info)",
     "static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due)",
     "bool sub_423C80(AnimRunInfo* run_info, DateTime* a2, int delay)",
     "bool anim_timeevent_process(TimeEvent* timeevent)",
@@ -130,8 +141,43 @@ static void tick(int ms) {
  datetime_add_milliseconds(&clock_now,8*ms);
  if(pending && datetime_compare(&clock_now,&queued.datetime)>=0){TimeEvent event=queued;pending=false;assert(anim_timeevent_process(&event));assert(dword_5A5978==-1);}
 }
+static void begin_run(int multiplier,int goal,int64_t obj,int64_t followed) {
+ begin(multiplier,anim_speed_pause(obj,speed_of[obj]),goal,obj,followed);
+ anim_run_info[0].goals[0].params[AGDATA_FLAGS_DATA].data=followed?0x1000:0;
+}
 static int run_for(int total,int frame) { for(int t=0;t<total;t+=frame)tick(frame); return moves; }
+static void check_pace(void) {
+ const int goals[]={AG_FOLLOW,AG_MOVE_NEAR_OBJ,AG_RUN_NEAR_OBJ};
+ speed_of[1]=27;route=true;
+ for(int b=1;b<=8;b*=2) {
+  leader=1;begin_run(b,AG_MOVE_TO_TILE,1,0);int pace=run_for(10000,16);
+  for(int g=0;g<3;g++) {
+   /* A slow companion takes the leader's pace, at any multiple of it. */
+   leader=1;speed_of[7]=3;begin_run(b,goals[g],7,1);int slow=run_for(10000,16);
+   if(slow!=pace){printf("boost %d: slow follower %d steps, leader %d\n",b,slow,pace);exit(1);}
+   /* Without a journey, or for a stranger, Speed counts as before. */
+   leader=0;begin_run(1,goals[g],7,1);int own=run_for(10000,16);assert(own<pace*3/4);
+   leader=1;begin_run(1,goals[g],7,5);assert(run_for(10000,16)==own);
+   /* A faster one keeps its own pace. */
+   leader=0;speed_of[7]=30;begin_run(b,goals[g],7,1);own=run_for(10000,16);
+   leader=1;begin_run(b,goals[g],7,1);assert(run_for(10000,16)==own && own>=pace);
+  }
+ }
+ leader=0;route=false;
+ /* Fast running: the same pace; at normal speed everyone keeps their own. */
+ for(int b=1;b<=8;b*=2) {
+  speed_of[1]=30;begin_run(b,AG_MOVE_TO_TILE,1,0);int fast=run_for(10000,16);
+  speed_of[1]=27;begin_run(b,AG_MOVE_TO_TILE,1,0);int pace=run_for(10000,16);
+  for(int g=0;g<3;g++) {
+   speed_of[7]=3;begin_run(b,goals[g],7,1);int slow=run_for(10000,16);
+   if(b>1?slow!=pace:slow>=pace*3/4){printf("running %d: slow follower %d steps, leader %d\n",b,slow,pace);exit(1);}
+   speed_of[7]=30;begin_run(b,goals[g],7,1);assert(run_for(10000,16)==fast);
+  }
+ }
+ memset(speed_of,0,sizeof(speed_of));
+}
 int main(void) {
+ check_pace();
  const int frames[]={5,7,16,33,50},pauses[]={30,33,50,58};
  /* Map routes multiply the pace by up to 4, running by up to 8. */
  for(int r=0;r<2;r++)for(int p=0;p<4;p++)for(int f=0;f<5;f++)for(int b=2;b<=8;b*=2) {
@@ -173,7 +219,7 @@ int main(void) {
  begin(4,30,AG_MOVE_TO_TILE,1,0);stop_at=5;pause_after=true;tick(250);assert(moves==5 && pending);
  for(int i=0;i<20;i++)tick(16);
  assert(moves==5);
- puts("PASS: 2x to 8x step rates at 20 to 200 fps, followers, bystanders, stalls, fights, map changes, arrival and interruption");
+ puts("PASS: 2x to 8x step rates at 20 to 200 fps, followers at their leader's pace, bystanders, stalls, fights, map changes, arrival and interruption");
 }
 """
 with tempfile.TemporaryDirectory(prefix="arcanum-travel-speed-") as folder:
