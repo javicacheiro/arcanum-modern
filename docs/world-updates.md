@@ -55,6 +55,12 @@ Loading the same save again with the same packages reuses that backup after
 comparing every file. A save written since, a new package revision or a damaged
 copy gets a new backup.
 
+After making a new backup, Renaissance keeps the first and the three most recent
+ones of that slot and removes up to three of the others. It only removes finished
+backups it created itself: a folder with an added file, without its `README.txt`,
+or with a package revision that is changed or no longer installed is left alone.
+Rename a backup folder to keep it. Saves are never removed.
+
 Each operation has a recorded result. A different saved value or missing target
 produces a conflict and leaves that data alone; see `Save/WorldUpdates/updates.log`.
 An unvisited sector stays pending until it loads. After a successful addition,

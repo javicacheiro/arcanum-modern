@@ -93,6 +93,8 @@ directory, including on iOS.
 with `updates.previous.log` beside it. An operation is logged when its outcome
 changes, so a conflict retried at each visit appears once. `backup` names a new
 pre-update backup and `backup-reused` an existing one that matches the loaded save.
+`backup-removed` and `backup-removal-failed` record the cleanup of older backups;
+a folder without `README.txt` is an unfinished backup or removal.
 
 ## Reasons for refusing a load
 
