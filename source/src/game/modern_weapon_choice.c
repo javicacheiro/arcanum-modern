@@ -132,7 +132,8 @@ static bool carries_ranged(int64_t critter, int64_t distance)
 }
 
 /* Search outward from the target: enclosed enemies give a quick, certain answer.
- * An unfinished search is not proof, so the companion keeps the chosen weapon. */
+ * An unfinished search is not proof, so the companion keeps the chosen weapon.
+ * A detour of more than 36 steps counts as blocked: the fight would be over. */
 static bool path_blocked(int64_t critter, int64_t target)
 {
     Uint64 now = SDL_GetTicks();
