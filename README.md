@@ -205,6 +205,9 @@ may leave no report.
 
 ### Local maps
 
+Use the compass beside the zoom controls to show or hide world travel zones.
+A blue route endpoint means you can resume world travel there.
+
 When HD maps are missing, Renaissance asks whether to generate them from your
 game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
@@ -332,8 +335,9 @@ allies with consecutive turns and action points left. In a crowd, point at an
 enemy’s portrait there to see who they are, with a red ring around them, the cost
 of attacking and your chance to hit. Click the portrait to attack them or use the
 selected spell, skill or item. If they are off screen, the click brings them into
-view instead; right-click always does only that. **End turn** (the green arrow)
-affects only the selected character.
+view instead; right-click always does only that. With a controller, point with the
+right stick, then press **A / Cross** to act or **Y / Triangle** to center the camera.
+**End turn** (the green arrow) affects only the selected character.
 
 During turns, the bar above the quick slots shows the action points of whoever acts:
 green stays after the action, orange is its cost, red is missing. A cost in brackets

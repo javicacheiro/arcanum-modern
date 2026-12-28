@@ -32,6 +32,7 @@
 #include "game/sector.h"
 #include "game/teleport.h"
 #include "game/townmap.h"
+#include "game/tile.h"
 #include "game/ui.h"
 #include "ui/anim_ui.h"
 #include "ui/dialog_ui.h"
@@ -5582,6 +5583,7 @@ int modern_map_travel_markers(ModernMapMarker* markers, int capacity)
 }
 
 #include "modern_map_coordinates.inc"
+#include "modern_map_exits.inc"
 
 // Returns one past the last tile index that intersects the span
 // [offset, offset + size) of a row or column of `count` tiles.

@@ -96,7 +96,7 @@ static int64_t ring(void)
 static int64_t panel(void)
 { const ModernDetails* d = modern_combat_hover_details(HERO); int o = 0; if (d) sscanf(d->title, "%d", &o); return o; }
 static int64_t quote(void)
-{ ModernCombatPreview p = { .actor = HERO }; return preview_target(&p, 400, 300, 0) ? p.target : -1; }
+{ ModernCombatPreview p = { .actor = HERO }; return preview_target(&p, 400, 300, portrait) ? p.target : -1; }
 int main(void)
 {
     /* A companion, or the hero, in front of an opponent: everything names the opponent. */
@@ -107,6 +107,10 @@ int main(void)
         under(front[i], HERO + ALLY - front[i], WOLF);
         assert(click() == WOLF && ring() == WOLF && panel() == WOLF && quote() == WOLF);
     }
+    /* An explicit initiative target wins over the overlapping actors until released. */
+    under(ALLY, WOLF, 0);
+    portrait = OTHER_WOLF; assert(panel() == OTHER_WOLF && quote() == OTHER_WOLF);
+    portrait = 0; assert(panel() == WOLF && quote() == WOLF);
     /* Opponents still go front to back. */
     under(WOLF, ALLY, OTHER_WOLF); assert(click() == WOLF && panel() == WOLF && quote() == WOLF);
     /* Alone, party members can be inspected but not attacked: the click walks to

@@ -52,6 +52,7 @@ enum {ITEM_SORT_SIZE};static int inventory_sort_order;
 static int modern_inventory_sort(void){return inventory_sort_order;}
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
+static bool map_exits_visible;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
 enum { LOG_LINES_MAX = 99 };
@@ -93,7 +94,10 @@ int main(int argc, char** argv) {
     assert(memos_visible==atoi(argv[2]));
     assert(journal_favorites==atoi(argv[3]));
     const char* action=argv[4];
-    if (!strcmp(action,"compare")) {
+    assert(map_exits_visible == (strcmp(action,"exits_hidden")!=0));
+    if (!strncmp(action,"exits",5)) {
+        assert(map_action(752));
+    } else if (!strcmp(action,"compare")) {
         assert(text_scale==125 && button_scale==150 && follow_camera && skip_map_generation);
         assert(rules.cap==100 && rules.rate==75 && game_encoding);
         stock_first=3;
@@ -176,9 +180,11 @@ with tempfile.TemporaryDirectory() as work:
     launch(False, False, True, "compare")
     launch(True, False, True, "notes")
     launch(True, True, True, "favorites")
+    launch(action="exits")
+    launch(action="exits_hidden")
     launch()
     for invalid in ("2", "0invalid", "1invalid", ""):
-        ini.write_text(f"CompareEquipment={invalid}\nShowMapNotes={invalid}\nJournalFavoritesOnly={invalid}\n")
+        ini.write_text(f"CompareEquipment={invalid}\nShowMapNotes={invalid}\nShowMapExits={invalid}\nJournalFavoritesOnly={invalid}\n")
         launch()
 
     # The chosen inventory order is kept. Unknown orders fall back to size.

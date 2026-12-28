@@ -221,6 +221,7 @@ static void draw_pad_options(float x,float y,float w);
 static bool pad_options_action(int action);
 static bool pad_world_ready(void);
 static bool pad_target_locked(void);
+static int64_t pad_locked_portrait(void);
 static bool pad_combat_preview(ModernCombatPreview* preview);
 static void pad_draw_silhouette(int64_t obj,TigRect rect,float sx,float sy,SDL_Color tint);
 static void portrait_target_reset(void);
@@ -950,6 +951,15 @@ static ArtTexture* art_store(tig_art_id_t id,SDL_Texture* texture,int w,int h,bo
     return slot;
 }
 
+/* Classic slot covers include a black backing and two shades of grid lines.
+ * The modern rack already supplies its own grid at a different scale. */
+static Uint32 equipment_cover_pixel(Uint32 rgb)
+{
+    if(rgb==0x000102 || rgb==0x2e333c)return 0;
+    if(rgb==0x50545b)rgb=0x292a2b; /* grid crossing the silhouette */
+    return rgb|0xff000000;
+}
+
 static ArtTexture* art_get(tig_art_id_t id)
 {
     static Uint64 stamp;
@@ -989,9 +999,12 @@ static ArtTexture* art_get(tig_art_id_t id)
     tig_video_buffer_data(vb,&bd);
     Uint32* pixels=malloc(fd.width*fd.height*4);
     if (!pixels) {tig_video_buffer_unlock(vb);tig_video_buffer_destroy(vb);return NULL;}
+    unsigned int ui_art=tig_art_type(id)==TIG_ART_TYPE_INTERFACE?tig_art_num_get(id):0;
+    bool cover=ui_art>=241 && ui_art<=249;
     for(int y=0;y<fd.height;y++) for(int x=0;x<fd.width;x++) {
-        Uint32 p=((Uint32*)((unsigned char*)bd.pixels+y*bd.pitch))[x];
-        pixels[y*fd.width+x]=(p&0xFFFFFF)==(ci.background_color&0xFFFFFF) ? 0 : (p|0xFF000000);
+        Uint32 p=((Uint32*)((unsigned char*)bd.pixels+y*bd.pitch))[x]&0xFFFFFF;
+        pixels[y*fd.width+x]=p==(ci.background_color&0xFFFFFF)?0:
+            cover?equipment_cover_pixel(p):(p|0xFF000000);
     }
     SDL_Texture* texture=rgba_texture(fd.width,fd.height,pixels);
     free(pixels);tig_video_buffer_unlock(vb);tig_video_buffer_destroy(vb);
@@ -3592,6 +3605,7 @@ static void save_settings(void)
         fprintf(f,"MapTravelSpeed=%d\nRunningSpeed=%d\n",travel_speed,running_speed);
         fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
         fprintf(f,"CombatLog=%d\nCombatLogLines=%d\nLogFilter=%d\n",tactical_log_state,tactical_log_lines,tactical_log_filter);
+        fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3625,7 +3639,7 @@ static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
-    inventory_compare=true;memos_visible=true;journal_favorites_default=false;
+    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;
     travel_speed=TRAVEL_SPEED_DEFAULT;running_speed=1;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
     tactical_log_state=LOG_OPEN;tactical_log_lines=0;tactical_log_filter=LOG_ALL;
@@ -3646,6 +3660,7 @@ static void load_settings(void)
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
         else if(sscanf(line,"InventorySort=%1d %c",&value,&trailing)==1)modern_inventory_sort_set(value);
+        else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
         else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
@@ -4638,6 +4653,7 @@ void modern_ui_exit(void)
     SDL_DestroyTexture(inventory_rack);inventory_rack=NULL;
     SDL_DestroyTexture(skill_icons_texture);skill_icons_texture=NULL;
     SDL_DestroyTexture(control_icons_texture);control_icons_texture=NULL;
+    map_exits_clear();
     SDL_DestroyTexture(map_texture);map_texture=NULL;
     map_cache_clear();
     SDL_DestroyTexture(inventory_actions_texture);inventory_actions_texture=NULL;
