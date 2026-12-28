@@ -16,7 +16,7 @@ static void check_tutorial_gamepad(void)
 {
     assert(tutorial_pack_loaded);
     int recordings=0;
-    for(int step=TUTORIAL_GUIDE;step<=TUTORIAL_PORTRAIT;step++){
+    for(int step=TUTORIAL_GUIDE;step<=TUTORIAL_LAST;step++){
         const char* voice=NULL;
         tutorial_pad_line((enum TutorialStep)step,&voice);
         if(!voice)continue;

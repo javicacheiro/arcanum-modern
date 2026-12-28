@@ -131,6 +131,9 @@ static const char* tutorial_pad_line(enum TutorialStep step,const char** voice)
         *voice="TUTORIAL_PAD_TURN";
         return tr("Appuyez sur le stick droit pour changer de cible. Attaquez [A] puis appuyez sur le stick gauche pour terminer le tour.",
                   "Click the right stick to cycle targets. Attack [A], then click the left stick to end your turn.");
+    case TUTORIAL_TARGET: /* No recording yet. */
+        return tr("Pointez sur le portrait d’un ennemi en haut avec le stick droit pour le repérer sur la carte. Appuyez [A] pour l’attaquer.",
+                  "Point at an enemy’s portrait at the top with the right stick to find them on the map. Press [A] to attack them.");
     case TUTORIAL_AI:
         *voice="TUTORIAL_PAD_AI";
         return tr("Pointez sur la commande du compagnon en surbrillance avec le stick droit et validez [A] pour alterner entre contrôle manuel et automatique.",

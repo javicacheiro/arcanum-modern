@@ -42,6 +42,23 @@ static bool tutorial_needs_player(enum TutorialStep step)
         || step==TUTORIAL_SPELLS || step==TUTORIAL_ROUTE;
 }
 
+/* The initiative bar's button for the first opponent on its page, or -1. */
+static int tutorial_target_portrait(int64_t viewer)
+{
+    for(int i=0;viewer && i<button_count;i++) {
+        int slot=buttons[i].action-1200;
+        if(slot>=0 && slot<128 && portrait_target_hostile(tactical_order_actor(slot),viewer))return buttons[i].action;
+    }
+    return -1;
+}
+
+/* Looked at an opponent through the bar, then moved on or attacked. */
+static bool tutorial_target_done(bool* seen,int64_t pointed)
+{
+    if(pointed)*seen=true;
+    return *seen && !pointed;
+}
+
 static void tutorial_draw_lesson(void)
 {
     static int previous=-1;
@@ -61,7 +78,7 @@ static void tutorial_draw_lesson(void)
         script_local_counter_set(guide,SAP_DIALOG,0,TUTORIAL_HELLO);
         saved=TUTORIAL_HELLO;
     }
-    if(saved<TUTORIAL_GUIDE || saved>TUTORIAL_PORTRAIT)return;
+    if(saved<TUTORIAL_GUIDE || saved>TUTORIAL_LAST)return;
     tutorial_departure=false;tutorial_step=(enum TutorialStep)saved;
     int64_t loc=obj_field_int64_get(pc,OBJ_F_LOCATION);
     int64_t weapon=item_wield_get(pc,ITEM_INV_LOC_WEAPON),armor=item_wield_get(pc,ITEM_INV_LOC_ARMOR);
@@ -368,6 +385,12 @@ static void tutorial_draw_lesson(void)
                 "Initiative sets the order at the top. Hover over a target to preview the AP cost, attack, then end the turn.");
         target=1100; complete=combat_turn_based_turn_get()!=initial_count;
         break;
+    case TUTORIAL_TARGET: /* No recording yet. */
+        line=tr("Dans la mêlée, survolez le portrait d’un ennemi en haut pour le repérer sur la carte. Cliquez sur le portrait pour l’attaquer.",
+                "In a crowd, point at an enemy’s portrait at the top to find them on the map. Click the portrait to attack them.");
+        target=tutorial_target_portrait(combat_input_actor());
+        complete=tutorial_target_done(&portrait_seen,modern_portrait_target());
+        break;
     case TUTORIAL_AI:
         voice="TUTORIAL_AI";
         line=tr("Basculez le contrôle du compagnon. En manuel, deux alliés dont les tours se suivent peuvent se partager le tour.",
@@ -389,10 +412,12 @@ static void tutorial_draw_lesson(void)
     default:return;
     }
     bool optional=(tutorial_step>TUTORIAL_GUIDE && tutorial_step<TUTORIAL_FIGHT) || tutorial_step==TUTORIAL_PORTRAIT;
-    bool defeated=tutorial_step>=TUTORIAL_FIGHT && tutorial_step<TUTORIAL_DONE && tutorial_wolves_defeated();
+    bool defeated=((tutorial_step>=TUTORIAL_FIGHT && tutorial_step<TUTORIAL_DONE) || tutorial_step==TUTORIAL_TARGET) && tutorial_wolves_defeated();
     if(defeated || complete || (optional && tutorial_skip)){
         int next=defeated?TUTORIAL_DONE:tutorial_step+1;
         if(tutorial_step==TUTORIAL_HELLO)next=TUTORIAL_GUIDE;
+        if(!defeated && tutorial_step==TUTORIAL_TURN)next=TUTORIAL_TARGET;
+        if(!defeated && tutorial_step==TUTORIAL_TARGET)next=TUTORIAL_AI;
         if(tutorial_step==TUTORIAL_SHEET)next=TUTORIAL_PORTRAIT;
         if(tutorial_step==TUTORIAL_PORTRAIT)next=TUTORIAL_SPELLS;
         tutorial_voice_stop();
@@ -443,6 +468,8 @@ static void tutorial_draw_lesson(void)
     float top=112;
     // A connected controller can still show its HUD during keyboard lessons.
     if(tutorial_gamepad || (gamepad.active && gamepad.enabled && gamepad.device))top=tactical_active()?240:top_bar_rect(0,0,0,TOP_BAR_SOURCE_HEIGHT).h+92;
+    /* Below the attack preview that pointing at a portrait brings up. */
+    if(tutorial_step==TUTORIAL_TARGET)top=gamepad.active?312:232;
     /* Journal filters sit below the book. Other panels put their controls
      * at the bottom of the screen, including the map's route button. */
     float footer=tutorial_gamepad && panel && !journal?128:5;
