@@ -151,7 +151,7 @@ static int tig_art_id_anim_get(int aid){(void)aid;assert(false);return 0;}
 static int critter_fatigue_current(int64_t obj){(void)obj;assert(false);return 0;}
 static bool anim_goal_follow_obj(int64_t obj,int64_t target){(void)obj;(void)target;assert(false);return false;}
 static bool sub_45B300(void){assert(false);return false;}
-static bool dialog_ui_is_local_pc_in_dialog(void){assert(false);return false;}
+static bool dialog_ui_is_local_pc_in_dialog(void){return false;}
 static bool pad_world_ready(void){return true;}
 static bool pad_aiming(void){return false;}
 static bool tactical_active(void){return false;}

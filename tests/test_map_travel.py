@@ -204,6 +204,10 @@ int main(void){
     modern_map_route_tick();assert(!feedback && !town_travel_idle_since);
     reset();modern_town_route_start();valid=false;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();player=2;modern_map_route_tick();assert(!town_travel_actor && !feedback);
+    /* A conversation ends the journey without blaming the path, even after a while. */
+    reset();modern_town_route_start();idle=true;modern_map_route_tick();dialog=true;ticks+=10000;
+    modern_map_route_tick();assert(!town_travel_actor && !town_travel_points && !feedback);
+    dialog=false;modern_map_route_tick();assert(!feedback);
     reset();modern_town_route_start();map_id=2;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();combat=true;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();modern_map_route_cancel_tracking();idle=true;ticks+=10000;
