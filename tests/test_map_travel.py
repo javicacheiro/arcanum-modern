@@ -31,7 +31,8 @@ static Uint64 ticks=100;
 static Uint64 SDL_GetTicks(void){return ticks;}
 static int64_t player_get_local_pc_obj(void){return 1;}
 static int64_t combat_input_actor(void){return player;}
-static bool turns;
+static bool turns,talking;
+static bool dialog_ui_is_local_pc_in_dialog(void){return talking;}
 static bool combat_turn_based_is_active(void){return turns;}
 static int starts,changes;
 static void combat_log_control(int64_t from,int64_t to,const char* why){
@@ -94,6 +95,10 @@ int main(void){
     modern_map_route_tick();assert(!feedback && !town_travel_idle_since);
     reset();modern_town_route_start();valid=false;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();player=2;modern_map_route_tick();assert(!town_travel_actor && !feedback);
+    /* A conversation ends the journey without blaming the path, even after a while. */
+    reset();modern_town_route_start();idle=true;modern_map_route_tick();talking=true;ticks+=10000;
+    modern_map_route_tick();assert(!town_travel_actor && !town_travel_points && !feedback);
+    talking=false;modern_map_route_tick();assert(!feedback);
     reset();modern_town_route_start();map_id=2;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();combat=true;modern_map_route_tick();assert(!town_travel_actor && !feedback);
     reset();modern_town_route_start();modern_map_route_cancel_tracking();idle=true;ticks+=10000;
