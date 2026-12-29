@@ -2118,6 +2118,17 @@ static void pause_quick_buttons(SDL_FRect rect,float pitch)
     menu_button(rect,PAUSE_QUICK_LOAD_ACTION,tr("Chargement rapide","Quick load"),true);
 }
 
+/* The game's own handler saves or loads, with its rules and messages. */
+static void pause_quick_tick(void)
+{
+    if(!pause_quick_key || mainmenu_ui_is_active())return;
+    TigMessage message={.type=TIG_MESSAGE_KEYBOARD};
+    message.data.keyboard.scancode=pause_quick_key;
+    message.data.keyboard.key=pause_quick_key==SDL_SCANCODE_F7?SDLK_F7:SDLK_F8;
+    pause_quick_key=0;
+    tig_message_enqueue(&message);
+}
+
 static bool draw_navigation_menu(MainMenuWindowType type)
 {
     if(!ornate_menu_style())return false;
@@ -4857,17 +4868,6 @@ static void follow_walk_tick(void)
         return;
     }
     follow_walk_log("blocked",pc,direction,held,taps,0);
-}
-
-/* The game's own handler saves or loads, with its rules and messages. */
-static void pause_quick_tick(void)
-{
-    if(!pause_quick_key || mainmenu_ui_is_active())return;
-    TigMessage message={.type=TIG_MESSAGE_KEYBOARD};
-    message.data.keyboard.scancode=pause_quick_key;
-    message.data.keyboard.key=pause_quick_key==SDL_SCANCODE_F7?SDLK_F7:SDLK_F8;
-    pause_quick_key=0;
-    tig_message_enqueue(&message);
 }
 
 void modern_ui_tick(void)

@@ -41,7 +41,7 @@ dispatch = "static " + intgame[start:intgame.index("\n}\n", start) + 3]
 
 # Confirm on a controller, whose pointer the right stick moves over the portraits.
 pad = (root / "source/src/ui/modern_gamepad_ui.inc").read_text(encoding="utf-8")
-confirm = function(pad, "static void pad_world_activate(void)")
+confirm = "static bool pad_force_attack;static int pad_talk_choice=-1;\n#define modern_intgame_talk_or_attack(actor,target) false\n" + function(pad, "static void pad_order_target(bool attack)") + function(pad, "static void pad_world_activate(void)")
 
 code = r"""
 #include <assert.h>
