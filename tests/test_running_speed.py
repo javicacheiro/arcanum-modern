@@ -59,6 +59,7 @@ static int object_dist(int64_t a,int64_t b) { return place[a]>place[b]?place[a]-
 static int running_speed=1;
 static int64_t traveller;
 static int64_t modern_map_travel_actor(void) { return traveller; }
+static int64_t modern_map_travel_guide(int64_t obj,int64_t followed) { (void)obj;(void)followed;return 0; }
 """ + getter + distance + function(anim, "static bool anim_is_running(int64_t obj)") \
     + function(anim, "int anim_running_boost(int64_t obj, int64_t followed)") \
     + function(anim, "int64_t anim_pace_guide(int64_t obj, int64_t followed)") + actions + r"""
@@ -140,7 +141,7 @@ int main(void) {
 
     /* One row directly below Always Run, and only there. */
     reset();running_speed=1;
-    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==133)==(tab==0 && i==6));
+    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==131)==(tab==0 && i==6));
     const char* const names[]={"Normal","2×","4×","8×"};
     for(int i=0;i<4;i++) {
         assert(running_speed==speeds[i]);draw(0,6);

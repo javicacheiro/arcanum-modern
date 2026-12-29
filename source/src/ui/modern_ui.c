@@ -2527,7 +2527,7 @@ static void draw_menu(void)
     if(type==MM_WINDOW_NEW_CHAR || type==MM_WINDOW_PREGEN_CHAR) {draw_character_menu();return;}
     if(type==MM_WINDOW_LOAD_GAME || type==MM_WINDOW_SAVE_GAME) {draw_load_menu();return;}
     if(type==MM_WINDOW_CHAREDIT) {draw_character_sheet();return;}
-    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : options_tab == 0 ? 884 : 830) : 660;
+    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : 830) : 660;
     float x = (canvas_w-w)/2, y = (canvas_h-h)/2;
     float frame_h = h;
     if (options && options_tab == 0) {
@@ -2577,8 +2577,8 @@ static void draw_menu(void)
     else if(options_tab==OPTIONS_SAVES_TAB)draw_saves_options(ox,y,ow);
     else if(options_tab>=0){
         const char* sections[]={tr("Règles de jeu","Game rules"),tr("Image et messages","Visual effects and messages"),tr("Volume","Volume")};
-        option_section(ox,y+(options_tab==0?133:151),ow,sections[options_tab]);
-        float row=y+(options_tab==0?171:193);
+        option_section(ox,y+(options_tab==0?137:151),ow,sections[options_tab]);
+        float row=y+(options_tab==0?175:193);
         for(int i=0;i<8;i++){
             ModernOption option;
             if(!modern_options_state(i,&option))continue;
@@ -2604,6 +2604,7 @@ static void draw_menu(void)
                 option_choice(ox,row,ow,tr("Fin de combat automatique","Combat ends automatically"),state,
                     COMBAT_END_LESS_ACTION,COMBAT_END_MORE_ACTION,available,available,available);
                 row+=OPTIONS_GAME_ROW;
+            }
             if(options_tab==0 && i==6) {
                 bool enabled=!tig_net_is_active();
                 snprintf(value,sizeof(value),"%d×",running_speed);
@@ -3186,6 +3187,8 @@ void modern_ui_menu_tick(void)
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
             settings_set_value(&settings,MODERN_COMBAT_END_KEY,!settings_get_value(&settings,MODERN_COMBAT_END_KEY));
             settings_save(&settings);
+        }
+        break;
     case RUNNING_SPEED_LESS_ACTION:
     case RUNNING_SPEED_MORE_ACTION:
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {

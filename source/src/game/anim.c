@@ -3899,15 +3899,18 @@ static int64_t anim_followed(AnimRunInfo* run_info)
 static int anim_travel_boost(AnimRunInfo* run_info)
 {
     if (teleport_is_pending() || sub_45B300()) return 1;
-    return modern_map_travel_boost(run_info->anim_obj, anim_followed(run_info));
-    return anim_running_boost(run_info->anim_obj, anim_followed(run_info));
+    /* A map route has its own speed. */
+    int64_t followed = anim_followed(run_info);
+    int travel = modern_map_travel_boost(run_info->anim_obj, followed);
+    return travel > 1 ? travel : anim_running_boost(run_info->anim_obj, followed);
 }
 
 /* Whose pace a follower keeps during fast travel, or null. */
 int64_t anim_pace_guide(int64_t obj, int64_t followed)
 {
     if (followed == OBJ_HANDLE_NULL) return OBJ_HANDLE_NULL;
-    return modern_map_travel_guide(obj, followed);
+    int64_t guide = modern_map_travel_guide(obj, followed);
+    if (guide != OBJ_HANDLE_NULL) return guide;
     return anim_running_boost(obj, followed) > 1 ? combat_input_actor() : OBJ_HANDLE_NULL;
 }
 
