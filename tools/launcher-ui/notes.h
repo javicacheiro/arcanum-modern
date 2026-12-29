@@ -44,6 +44,11 @@ invalid:
     SDL_free(styles);
 }
 
+static bool notes_hidden(void)
+{
+    return (feedback_tab && !notice) || picker_tab;
+}
+
 static int note_style(const char* p)
 {
     return note_styles ? note_styles[p - notes] : 0;
@@ -170,7 +175,7 @@ static void measure_notes(bool resized)
     bool reflow = resized && anchored_line >= 0 && !at_end;
     if (!resized) anchored_line = -1;
     note_drag = -1;
-    int lines = feedback_tab || picker_tab ? 0 : layout_notes(false, reflow);
+    int lines = notes_hidden() ? 0 : layout_notes(false, reflow);
     note_scroll_max = SDL_max(0, lines - note_rows);
     scroll_line = at_end ? note_scroll_max : SDL_clamp(scroll_line, 0, note_scroll_max);
     float height = note_track().h;
@@ -199,7 +204,7 @@ static bool note_event(const SDL_Event* e)
         note_drag = -1;
         return dragging;
     }
-    if (feedback_tab || picker_tab || !note_scroll_max) return false;
+    if (notes_hidden() || !note_scroll_max) return false;
     SDL_FRect track = note_track();
     float travel = track.h - note_thumb;
     if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN && e->button.button == SDL_BUTTON_LEFT

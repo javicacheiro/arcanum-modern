@@ -605,8 +605,8 @@ if((UNIX OR WIN32) AND NOT ANDROID)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../tools/embed-ui.py" "${launcher_data}" ${launcher_icons}
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../tools/embed-ui.py" ${launcher_icons}
         VERBATIM)
-    add_executable(renaissance-launcher-ui "../tools/launcher-ui/main.c" "${launcher_data}")
-    target_include_directories(renaissance-launcher-ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb")
+    add_executable(renaissance-launcher-ui "../tools/launcher-ui/main.c" "src/ui/modern_gamepad.c" "${launcher_data}")
+    target_include_directories(renaissance-launcher-ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb" "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(renaissance-launcher-ui PRIVATE SDL3::SDL3)
     if(WIN32)
         set_target_properties(renaissance-launcher-ui PROPERTIES WIN32_EXECUTABLE TRUE)
