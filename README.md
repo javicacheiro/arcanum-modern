@@ -1,6 +1,6 @@
 # Arcanum Renaissance
 
-**English** · [Français](docs/README.fr.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md) · [Українська](docs/README.uk.md)
+**English** · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Italiano](docs/README.it.md) · [Polski](docs/README.pl.md) · [Русский](docs/README.ru.md) · [Українська](docs/README.uk.md)
 
 This English README is the full reference. The other guides cover installation,
 controls and settings specific to each language.
@@ -110,8 +110,9 @@ Back up your saves before changing engines or installing game patches.
 ### Optional language packs
 
 With the English edition, install **UAP 2.0.2** and **Hotfixes 1.2.0** from the launcher.
-In **Game language**, choose a language such as [Français](docs/README.fr.md),
-[Español](docs/README.es.md), [Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
+In **Game language**, choose [Français](docs/README.fr.md), [Deutsch](docs/README.de.md),
+[Español](docs/README.es.md), [Italiano](docs/README.it.md), [Polski](docs/README.pl.md),
+[Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
 An **Installed** entry switches immediately; **Download** installs and selects
 the pack. If a language is missing, choose **Manage languages… → Refresh**.
 The launcher sets the encoding automatically. The French and
@@ -305,11 +306,11 @@ Click or press **A / Cross** to attack or use the selected spell, skill or item.
 If the enemy is off screen, the first press brings them into view. Right-click
 or press **Y / Triangle** to center the camera without acting.
 **End turn** affects only the
-selected character. Choose **Auto allies** or **Manual allies** beside the combat
+selected character. Choose **Allies: AI** or **Allies: you** beside the combat
 log. In real time, the other companions act on their own. Press **Space** to
 switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
-when their turn comes, even with **Auto allies** on. Your save remembers both settings.
+when their turn comes, even with **Allies: AI** on. Your save remembers both settings.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
@@ -389,10 +390,10 @@ first-picture packets. Closing a previous prepared movie is outside this
 startup limit, as are subsequent playback reads and final close. A blocked
 replacement is abandoned without waiting for it at game shutdown.
 
-**Subtitles** in **Options → Visual effects and messages** captions the
-cinematics and ending slides in the interface font. Renaissance ships
-English subtitles; the selected language pack supplies translated ones, and
-English is shown where a pack has none. See [language packs](docs/language-packs.md#3-translate-the-text).
+Turn on **Subtitles** in **Options → Visual effects and messages** for
+cinematics and ending slides. The game uses subtitles from the selected
+[language pack](docs/language-packs.md#3-translate-the-text), then the
+campaign, and falls back to English.
 
 **Text size** adjusts the HUD, dialogues, descriptions and journal.
 **Button label size** scales labels separately. Both range from 75% to 150%
@@ -459,15 +460,15 @@ player and is saved between sessions.
 
 | Tactical combat | Exploration | Local map |
 | --- | --- | --- |
-| [![Edwin and Virgil face wolves at the crash site, with a movement path and its action point cost](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/combat.webp)][shot-combat] | [![Edwin and Virgil outside the shops in Tarant](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/streets.webp)][shot-streets] | [![Map of Tarant showing the party on a bridge by the docks](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/map.webp)][shot-map] |
+| [![Edmund and Virgil face two wolves at the crash site, with a move costing eight action points](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/combat.webp)][shot-combat] | [![Edmund and Virgil outside Tarant Town Hall](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/streets.webp)][shot-streets] | [![A route with three waypoints plotted through the streets of Tarant](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/map.webp)][shot-map] |
 
-| Character sheet | Journal |
-| --- | --- |
-| [![Attributes, resistances and combat skills on Edwin’s character sheet](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/character.webp)][shot-character] | [![Rumors about Shrouded Hills in the searchable journal](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/journal.webp)][shot-journal] |
+| Character sheet | Journal | Gamepad controls |
+| --- | --- | --- |
+| [![Edmund’s character sheet showing attributes, resistances and combat skill ranks](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/character.webp)][shot-character] | [![The journal filtered to quests in progress, with controls to track a quest or mark it as a favorite](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/journal.webp)][shot-journal] | [![Gamepad menu wheel with Maps selected and button icons for release and cancel](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/controller.webp)][shot-controller] |
 
 | Inventory | Trading |
 | --- | --- |
-| [![An enchanted sword compared with the equipped sword](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/inventory.webp)][shot-inventory] | [![Ristezze’s prices beside the player’s inventory](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/trade.webp)][shot-trade] |
+| [![An enchanted sword compared with the equipped sword, with options to equip it, send it to Virgil or drop it](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/inventory.webp)][shot-inventory] | [![A merchant’s prices in Shrouded Hills, with an old flintlock pistol selected](https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/thumb/trade.webp)][shot-trade] |
 
 | Woodland House — exterior | Woodland House — interior |
 | --- | --- |
@@ -479,6 +480,7 @@ player and is saved between sessions.
 [shot-character]: https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/character.webp
 [shot-journal]: https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/journal.webp
 [shot-inventory]: https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/inventory.webp
+[shot-controller]: https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/controller.webp
 [shot-trade]: https://raw.githubusercontent.com/adraenor/arcanum-modern/main/website/media/trade.webp
 
 ## Build and contribute
@@ -516,6 +518,8 @@ no original game data in its standard packages.
 - [Italian pack](https://github.com/adraenor/arcanum-renaissance-italian-pack) translated by
   [Tommaso (Sololuminoso)](https://github.com/Sololuminoso/arcanum-traduzione) and adapted for Renaissance by
   [Michele (MicheleLopsDev)](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack).
+- [Polish pack](https://github.com/ginkokun/arcanum-renaissance-polish-pack) by ginkokun, based on the Polish
+  edition by Play-It and [Spolszczenie Arcanum 1.7](https://www.moddb.com/mods/spolszczenie-arcanum) by Eselter.
 - **Noto fonts**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate
