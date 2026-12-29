@@ -29,7 +29,7 @@ outside = outside[:outside.index("pointer_outside=false;") + 23]
 tick = function(combat, "static void tactical_tick(void)")
 assert "portrait_target_reset();" in tick[:tick.index("enabled=true;")]
 assert tick.index("tactical_count=combat_turn_order") < tick.index("tactical_page=i/10;") < tick.index("tactical_camera_tick();") < tick.index("portrait_target_tick();") < tick.index("SDL_GetTicks()-tactical_preview_time>=80")
-preview = tick[tick.index("(gamepad.active?"):]
+preview = tick[tick.index("(tactical_aimed?"):]
 preview = preview[:preview.index(";")]
 over_hud = function(combat, "static bool tactical_preview_over_hud(void)")
 draw = function(combat, "static void draw_tactical_preview(void)")
@@ -125,6 +125,7 @@ static void SDL_RenderLines(void* r,const SDL_FPoint* p,int n){(void)r;
  for(int i=0;i<n;i++)assert(fabsf(p[i].x-400)<=64 && fabsf(p[i].y-300)<=34);rings++;}
 static void pad_draw_silhouette(int64_t o,TigRect r,float x,float y,SDL_Color c){(void)r;(void)x;(void)y;assert(c.r>200);silhouette=o;outlines++;}
 
+static int64_t tactical_aimed; /* No party portrait here. */
 static int64_t under=-1; /* -1: nothing a click would act on, 0: ground. */
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=under;return under>=0;}
 static bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t t){(void)x;(void)y;p->target=t;return true;}

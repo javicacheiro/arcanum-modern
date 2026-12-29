@@ -311,6 +311,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_party_hotkeys.py
+          python3 tests/test_portrait_spell_target.py
           python3 tests/test_binding_drag.py
           python3 tests/test_quickslot_hints.py
           python3 tests/test_last_action.py

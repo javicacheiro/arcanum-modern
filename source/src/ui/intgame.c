@@ -3157,11 +3157,14 @@ void sub_54EA80(TargetDescriptor* td)
         v1.field_0 = pc_obj;
         v1.field_8 = pc_obj;
         v1.td = td;
+        target_last_rejection_clear();
 
         switch (intgame_mode_get()) {
         case INTGAME_MODE_SPELL:
             if (sub_4F2680(&v1)) {
                 spell_ui_apply(td);
+            } else if (target_last_rejection_get() == 0x100000) {
+                spell_ui_error_target_not_damaged();
             }
             break;
         case INTGAME_MODE_SKILL:
@@ -3172,6 +3175,8 @@ void sub_54EA80(TargetDescriptor* td)
         case INTGAME_MODE_ITEM:
             if (sub_4F2680(&v1)) {
                 item_ui_apply(td);
+            } else if (target_last_rejection_get() == 0x100000) {
+                spell_ui_error_target_not_damaged();
             }
             break;
         default:
