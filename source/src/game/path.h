@@ -7,6 +7,7 @@ typedef unsigned int PathFlags;
 
 /* Native animation route capacity; does not change serialized AnimPath. */
 #define PATH_ROUTE_MAX_STEPS 200
+#define PATH_JOURNEY_MAX_STEPS 1200
 
 #define PATH_FLAG_0x0001 0x0001u
 #define PATH_FLAG_0x0002 0x0002u
@@ -46,9 +47,15 @@ int path_make(PathCreateInfo* path_create_info);
 int path_make_to_goals(PathCreateInfo* info, const int64_t* goals, int count);
 int path_make_to_goals_timed(PathCreateInfo* info, const int64_t* goals, int count, int budget_ms);
 bool path_last_search_exhausted(void);
+int path_make_journey(PathCreateInfo* info, const int64_t* goals, int count, int budget_ms);
 unsigned int path_translate_flags(PathFlags flags);
 int path_make_straight(int64_t from, int64_t to, int8_t* rotations);
 int wmap_path_make(WmapPathInfo* path_info);
+/* The original search alone: straight, with detours of up to eight sectors. */
+int wmap_path_make_direct(WmapPathInfo* path_info);
+int wmap_path_search(WmapPathInfo* path_info, const int64_t* targets, int count);
+/* The map has changed: forget what was read about its terrain. */
+void wmap_path_reset(void);
 bool path_set_limit(int value);
 bool path_set_time_limit(int value);
 

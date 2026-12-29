@@ -11,6 +11,9 @@ note=function('const char* modern_map_local_note(')
 begin=source.index('static WmapInfo* modern_map_noted_info(')
 places=source[begin:source.index('#include "modern_map_coordinates.inc"',begin)]
 types=header[header.index('typedef struct ModernMapLabel'):header.index('int modern_map_travel_markers(')]
+# The drawn route is checked with the world search.
+start=places.index('int modern_map_travel_route(')
+places=places[:start]+places[places.index('\n}\n',start)+3:]
 # The native window's note loop, drawn for the classic interface only.
 town=source.index('void wmap_town_refresh_rect(TigRect* rect)\n{')
 begin=source.index('    if (modern_map_hd) {',town)

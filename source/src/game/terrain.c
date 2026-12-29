@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "game/mes.h"
+#include "game/path.h"
 #include "game/random.h"
 #include "game/tile.h"
 
@@ -273,6 +274,8 @@ bool terrain_open(const char* base_path, const char* save_path)
 // 0x4E7E80
 void terrain_map_close(void)
 {
+    wmap_path_reset();
+
     int index;
 
     if ((terrain_header.flags & 0x1) != 0) {
