@@ -224,6 +224,9 @@ void modern_inventory_mouse(int x,int y,int event);
 bool modern_inventory_gamepad_equip(int64_t item);
 void modern_inventory_gamepad_activate(int x,int y,bool secondary);
 void modern_inventory_action(int action);
+/* ItemSortOrder used by the arrange button. */
+int modern_inventory_sort(void);
+void modern_inventory_sort_set(int order);
 void modern_inventory_scroll(int direction);
 const char* modern_inventory_text(int number);
 /* The item menu: what the shown character can do with one of their items. */
