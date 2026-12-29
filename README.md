@@ -310,6 +310,13 @@ your hero’s included, to target that character. With a controller, point at it
 right stick and press **A / Cross**. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
+**Companion weapons.** Equip a companion's weapon yourself and they keep it, even
+when they carry a stronger one. Choose one weapon for close combat and one for
+long range: they switch between the two as enemies approach or move away. If a chosen
+weapon breaks or runs out of ammunition, they use another until it is ready again.
+A padlock marks chosen weapons in the inventory. Click it, or take the weapon off,
+to let the companion decide again.
+
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
 allies with consecutive turns and action points left. Point at an enemy’s portrait
 with the mouse or right stick to highlight them and preview the attack cost.

@@ -1,4 +1,5 @@
 #include "game/modern_companions.h"
+#include "game/modern_weapon_choice.h"
 #include "game/modern_background_rules.h"
 #include "game/modern_house.h"
 #include "game/modern_world_updates_internal.h"
@@ -438,6 +439,7 @@ void gamelib_reset(void)
     tig_timer_now(&reset_started_at);
 
     modern_companions_reset();
+    modern_weapon_choice_reset();
     modern_autosave_reset();
     modern_combat_log_reset();
     modern_combat_end_reset();
@@ -1208,10 +1210,10 @@ static bool gamelib_save_impl(const char* name, const char* description)
     gamelib_saveinfo_exit(&save_info);
 
     save_diagnostic_phase = "companion_journal";
-    bool companions_saved = modern_companions_save();
+    bool companions_saved = modern_companions_save() && modern_weapon_choice_save();
     if (!companions_saved) {
         save_retry_delay("companion_journal");
-        companions_saved = modern_companions_save();
+        companions_saved = modern_companions_save() && modern_weapon_choice_save();
     }
     if (!companions_saved) {
         rw_save_discard(stage);
@@ -1298,6 +1300,7 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
     save_diagnostic_phase = "reset";
     gamelib_save_log("load_phase", "");
     modern_companions_reset();
+    modern_weapon_choice_reset();
     modern_autosave_reset();
     modern_combat_log_reset();
     modern_combat_end_reset();
@@ -1455,6 +1458,8 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
         in_load = false;
         return false;
     }
+
+    modern_weapon_choice_load();
 
     ui_progressbar_update(MODULE_COUNT + 2);
 

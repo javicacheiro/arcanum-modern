@@ -279,6 +279,8 @@ static bool inventory_search_event(SDL_Event* event)
     return false;
 }
 
+#include "modern_weapon_mark.inc"
+
 static void panel_backdrop(void)
 {
     fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){15,12,10,255});
@@ -358,6 +360,7 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
             fill((SDL_FRect){mark.x+6,mark.y+12,2,2},GOLD);
         }
         draw_item_fit(obj,actor,footprint);
+        weapon_mark(obj,footprint);
     }
     SDL_SetRenderClipRect(renderer,NULL);
 }
@@ -449,6 +452,7 @@ static void equipment_slots(SDL_FRect r,int side,int mode,int64_t actor)
             }
             draw_art_id(obj_field_int32_get(obj,art_field),slot,true);
             draw_item_fit(obj,actor,slot);
+            weapon_mark(obj,slot);
         } else {
             inventory_stat_icon(modern_inventory_silhouette(i),slot);
             if(inside(slot,mouse_x,mouse_y) || inven_ui_drag_item_obj_get())outline(slot,MUTED);
@@ -764,7 +768,7 @@ static const char* inventory_toggle_label(bool showing_equipment)
 static void draw_inventory(void)
 {
     ModernInventory inv;if(!modern_inventory_state(&inv))return;
-    panel_backdrop();inventory_hover=0;
+    panel_backdrop();inventory_hover=0;weapon_mark_count=0;
     bool single=inv.mode==INVEN_UI_MODE_INVENTORY || inv.mode>=INVEN_UI_MODE_NPC_IDENTIFY;
     float w=fminf(1550,canvas_w-28),x=(canvas_w-w)/2,y=(canvas_h-834)/2+18;
     bool party=inv.mode==INVEN_UI_MODE_INVENTORY && inventory_party_visible();
@@ -935,6 +939,7 @@ static void draw_inventory(void)
         hud_control_hint(tr("Personnage suivant (Tab)","Next character (Tab)"),inventory_face,inventory_face.x+inventory_face.w/2,360);
     if(inv.merchant && inside(sale_button,mouse_x,mouse_y))
         hud_control_hint(tr("« ! » signifie que le marchand manque d’or.","“!” means the merchant is short on gold."),sale_button,sale_button.x+sale_button.w/2,510);
+    weapon_mark_hint();
     /* NPC service quotes share the engine feedback used by barter. */
     const char* quote=feedback_source==1?game_text(inv.feedback):feedback_source==2?message_text:NULL;
     int feedback_rows=quote?menu_paragraph(quote,feedback,0,GOLD):0;
@@ -1943,6 +1948,7 @@ static bool panels_action(int action)
         sheet_switch_member(action==2420);
         return true;
     }
+    if(p==2 && weapon_mark_action(action))return true;
     if(p==2 && action==2409){
         inventory_search_focus(false);
         modern_inventory_toggle_sales();
@@ -2227,6 +2233,7 @@ static bool panels_event(SDL_Event* event)
     }
     if(p==2 && inventory_search_event(event))return true;
     if(p==2 && inventory_party_event(event))return true;
+    if(p==2 && weapon_mark_event(event))return true;
     /* Keep this mouse shortcut out of the controller's focus order. Capture
      * the release even if the pointer has moved onto an inventory item. */
     if((p==1 || p==2) && (event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP)

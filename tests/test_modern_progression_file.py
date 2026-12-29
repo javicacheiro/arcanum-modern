@@ -282,6 +282,7 @@ static int check, stop_at, aborted, warnings, feedback, failed_feedback, pruned,
 static bool background_rules_saved_objects_valid(void) { assert(check == 0); return ++check != stop_at; }
 static bool modern_world_updates_finish_load(void) { assert(check == 1); return ++check != stop_at; }
 static void modern_world_updates_abort_load(void) { aborted++; }
+static void modern_weapon_choice_load(void) { assert(check == 3 && in_load); }
 
 typedef struct { unsigned char opaque[ID_SIZE]; } ObjectID;
 static const char* progression_path = "synthetic-progression.dat";

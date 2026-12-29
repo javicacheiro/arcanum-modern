@@ -35,6 +35,7 @@ enum { TIG_OK, ART_DRAW_SUBMITTED, MAX_BUTTONS=10, OBJ_F_TYPE, OBJ_TYPE_WEAPON,
 #define outline(...) ((void)0)
 #define draw_item_fit(...) ((void)0)
 #define hud_control_hint(...) ((void)0)
+#define weapon_mark(...) ((void)0)
 #define obj_type_is_critter(o) ((o)==1 || (o)==2)
 #define obj_field_int32_get(o,f) ((f)==OBJ_F_TYPE?(o):800)
 #define item_total_attack(o) (10*(int)(o)+1)
