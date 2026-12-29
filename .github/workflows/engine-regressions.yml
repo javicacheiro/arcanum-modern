@@ -74,6 +74,8 @@ jobs:
           ctest --test-dir build/world-update-state --output-on-failure
       - name: Check Expert turn-based and real-time planning
         run: python3 tests/test_expert_ai.py
+      - name: Check the weapons chosen for companions
+        run: python3 tests/test_companion_weapon_choice.py
       - name: Check controller steering, keyboard handoff and HUD visibility
         if: ${{ !cancelled() }}
         run: |

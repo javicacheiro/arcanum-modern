@@ -1,5 +1,6 @@
 #include "game/map.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "game/modern_companions.h"
 #include "game/modern_progression.h"
 #include "game/area.h"

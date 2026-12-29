@@ -1,6 +1,7 @@
 /* Expert combat AI. Only commit() may schedule goals or change inventory. */
 #include "game/modern_combat_ai.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 
 #include "game/ai.h"
 #include "game/anim.h"
@@ -60,7 +61,7 @@ typedef struct AiWorldSnapshot {
     AiWeapon weapons[MAX_WEAPONS];
     int enemy_count, friend_count, weapon_count, points, fatigue, iq, depth, range, step;
     int fire, focus, round, incoming, allies_near, heard_direction, regroup_distance;
-    bool run, animal, mechanical, root, nonlethal;
+    bool run, animal, mechanical, root, nonlethal, any_weapon;
     int reserve, maintained;
     bool realtime;
     Uint64 started, now;
@@ -411,10 +412,13 @@ static void inventory_weapon(AiWorldSnapshot* s, int64_t item)
     int64_t actor = s->profile.actor;
     if (item && obj_field_int32_get(item, OBJ_F_TYPE) != OBJ_TYPE_WEAPON) return;
     if (!modern_weapon_usable(actor, item)) return;
+    /* The player's own choice may be a quest weapon. It may be readied, never thrown away. */
+    bool chosen = modern_weapon_choice_usable(actor, item);
     if (item != s->weapon && (s->history->switched
-        || (s->weapon && protected_item(s->weapon))
-        || (item && sub_464D20(item,ITEM_INV_LOC_WEAPON,actor) != ITEM_CANNOT_OK))) return;
-    if (item && protected_weapon(actor,item) && (item!=s->weapon ||
+        || (s->weapon && protected_item(s->weapon) && !modern_weapon_choice_marked(s->weapon))
+        || (item && !chosen && sub_464D20(item,ITEM_INV_LOC_WEAPON,actor) != ITEM_CANNOT_OK))) return;
+    if (!s->any_weapon && !modern_weapon_choice_allows(actor,item,s->profile.focus)) return;
+    if (item && protected_weapon(actor,item) && ((item!=s->weapon && !chosen) ||
         (obj_field_int32_get(item,OBJ_F_WEAPON_FLAGS)&OWF_DEFAULT_THROWS))) return;
     int ammo = item_weapon_ammo_type(item), shots = 100;
     if (ammo != 10000) {
@@ -902,7 +906,7 @@ static void field_skills(AiWorldSnapshot* s)
     }
 }
 
-static void build_options(AiWorldSnapshot* s)
+static void inventory_weapons(AiWorldSnapshot* s)
 {
     int64_t actor=s->profile.actor;
     int count=obj_field_int32_get(actor,OBJ_F_CRITTER_INVENTORY_NUM);
@@ -911,6 +915,18 @@ static void build_options(AiWorldSnapshot* s)
         int64_t item=obj_arrayfield_handle_get(actor,OBJ_F_CRITTER_INVENTORY_LIST_IDX,i);
         if (item && item!=s->weapon && obj_field_int32_get(item,OBJ_F_TYPE)==OBJ_TYPE_WEAPON)
             inventory_weapon(s,item);
+    }
+}
+
+static void build_options(AiWorldSnapshot* s)
+{
+    int64_t actor=s->profile.actor;
+    int count=obj_field_int32_get(actor,OBJ_F_CRITTER_INVENTORY_NUM);
+    inventory_weapons(s);
+    if (!s->weapon_count && modern_weapon_choice_any(actor)) {
+        /* The player's weapon cannot be readied now, such as right after a swap. */
+        s->any_weapon=true;
+        inventory_weapons(s);
     }
     if (!s->weapon_count && s->weapon) inventory_weapon(s,0);
     if (!s->weapon_count) s->range=1;
@@ -977,7 +993,10 @@ static bool commit(AiWorldSnapshot* s, AiAction a)
         if (!seen(actor,a.object) || critter_is_dead(a.object)) return false;
         if (s->weapon!=a.item) {
             if (a.item) {
-                if (protected_weapon(actor,a.item) || !item_wield_set(a.item,ITEM_INV_LOC_WEAPON)) return false;
+                bool chosen=modern_weapon_choice_usable(actor,a.item);
+                if (!chosen && protected_weapon(actor,a.item)) return false;
+                if (!(chosen ? modern_weapon_choice_wield(actor,a.item)
+                             : item_wield_set(a.item,ITEM_INV_LOC_WEAPON))) return false;
             } else if (protected_item(s->weapon) || !sub_464C50(actor,ITEM_INV_LOC_WEAPON)) return false;
             if (!can_act(s) || !obj_handle_is_valid(a.object)) return false;
             s->history->switched=true;

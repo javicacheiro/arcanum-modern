@@ -186,6 +186,13 @@ int path_make_to_goals_timed(PathCreateInfo* p,const int64_t* goals,int count,in
     return result;
 }
 
+/* True when no route within the caller's length exists. A longer one still may.
+ * Limits on time or the number of NPC searches prove nothing. */
+bool path_last_search_exhausted(void)
+{
+    return strcmp(path_trace.reason,"unreachable")==0;
+}
+
 int path_make_to_goals(PathCreateInfo* p,const int64_t* goals,int count)
 {
     return path_make_to_goals_timed(p,goals,count,50);

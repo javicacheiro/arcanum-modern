@@ -1,5 +1,6 @@
 #include "game/modern_companions.h"
 #include "game/modern_weapons.h"
+#include "game/modern_weapon_choice.h"
 #include "ui/follower_ui.h"
 #include "game/ai.h"
 #include "game/modern_combat_ai.h"
@@ -458,6 +459,13 @@ bool sub_4A8570(Ai* ai)
     if (ai->danger_type == AI_DANGER_SOURCE_TYPE_COMBAT_FOCUS
         && !combat_player_controls(ai->obj)
         && !modern_weapon_usable(ai->obj, item_wield_get(ai->obj, ITEM_INV_LOC_WEAPON))) {
+        npc_flags |= ONF_CHECK_WEAPON;
+    }
+
+    // Swap between the player's chosen weapons as the distance changes, and
+    // take the chosen one back once it can be used again.
+    if (ai->danger_type == AI_DANGER_SOURCE_TYPE_COMBAT_FOCUS
+        && modern_weapon_choice_pending(ai->obj, ai->danger_source)) {
         npc_flags |= ONF_CHECK_WEAPON;
     }
 
