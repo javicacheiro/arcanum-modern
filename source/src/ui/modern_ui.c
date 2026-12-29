@@ -3313,6 +3313,10 @@ static bool hud_region(float x,float y)
     return inside(top_bar_rect(0,0,TOP_BAR_SOURCE_WIDTH,TOP_BAR_SOURCE_HEIGHT),x,y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y);
 }
+bool modern_ui_covers_pointer(void)
+{
+    return enabled && (journal || native_panel() || mainmenu_ui_is_active() || (hud && hud_region(mouse_x,mouse_y)));
+}
 
 #include "modern_tutorial_lessons.inc"
 

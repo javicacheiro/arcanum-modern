@@ -236,6 +236,7 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Stealth / pickpocket | Shift + H / P |
 | Ready / unready weapons | R |
 | Last active shortcut | Shift + A |
+| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click |
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |

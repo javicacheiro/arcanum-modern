@@ -36,11 +36,9 @@ static bool obj_handle_is_valid(int64_t o){return o>0;}
 static int64_t obj_get_id(int64_t o){return o;}
 static void objid_id_to_str(char* s,int64_t id){sprintf(s,"PC:%ld",(long)id);}
 '''
-prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_LEFTBRACKET=47,SDL_SCANCODE_RIGHTBRACKET=48,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_F1=58,SDL_SCANCODE_F7=64,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN};\n'
+prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_LEFTBRACKET=47,SDL_SCANCODE_RIGHTBRACKET=48,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_F1=58,SDL_SCANCODE_F7=64,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN,SDL_SCANCODE_ESCAPE=41,SDL_SCANCODE_BACKSPACE=42,SDL_SCANCODE_DELETE=76,SDL_SCANCODE_LCTRL=224,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_LALT,SDL_SCANCODE_RCTRL=228,SDL_SCANCODE_RSHIFT};\n'
 prelude+=r"""
 typedef int SDL_Keycode;
-static int options_tab=3;static bool key_gamepad;
-static bool pad_options_action(int action){(void)action;return false;}
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
 static bool azerty,bepo,dvorak;
 static int SDL_GetScancodeFromKey(int key,void* mods){
@@ -50,6 +48,29 @@ static int SDL_GetScancodeFromKey(int key,void* mods){
  if(azerty){if(key=='m')return 51;if(key=='a')key='q';else if(key=='q')key='a';else if(key=='z')key='w';else if(key=='w')key='z';}
  return key-'a'+SDL_SCANCODE_A;
 }
+/* Options screen. */
+enum {SDL_EVENT_KEY_DOWN=1,SDL_EVENT_KEY_UP,SDL_EVENT_TEXT_INPUT,SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP};
+enum {SDL_KMOD_SHIFT=3,SDL_KMOD_CTRL=192,SDL_KMOD_ALT=768,SDL_KMOD_GUI=3072,MM_WINDOW_OPTIONS=1};
+typedef struct {int type;struct {int scancode,mod;bool repeat;} key;struct {int button;} button;} SDL_Event;
+typedef struct {float x,y,w,h;} SDL_FRect;
+enum {GOLD,MUTED};
+static int options_tab=3;static bool key_gamepad;
+static int SDL_GetModState(void){return 0;}
+static bool native_menu(void){return true;}
+static int mainmenu_ui_window_type_get(void){return MM_WINDOW_OPTIONS;}
+static const char* SDL_GetKeyName(int key){static char n[2];n[0]=(char)(key-32);return n;}
+static int rows[64],row_count,next_page;
+static float option_label_width(float w){return w/2;}
+static void option_row(float x,float y,float w,const char* t,bool e){(void)x;(void)y;(void)w;(void)t;(void)e;}
+static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
+ (void)r;(void)t;(void)on;(void)e;if(action>=3100)rows[row_count++]=action-3100;
+}
+static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
+static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
+static void draw_pad_options(float x,float y,float w){(void)x;(void)y;(void)w;}
+static bool pad_options_action(int a){(void)a;return false;}
+static float fminf_(float a,float b){return a<b?a:b;}
+#define fminf fminf_
 static SDL_Keycode SDL_GetKeyFromScancode(int key,int mods,bool event){(void)mods;(void)event;return azerty&&key==51?'m':key>=4&&key<=29?key-4+'a':0;}
 """
 # Each row must show its own label and use the action that its click handler accepts.
@@ -59,9 +80,65 @@ for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party
     assert line.endswith('"'+english+'");'),line
 assert '228,36},key_action(i),' in function(keys,'draw_key_options')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_reset_defaults','key_save','key_allowed','key_load','key_assign','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_reset_defaults','key_is_shift','key_chord','key_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
+static void capture(int command,int key,int mod){
+    SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={key,mod,false}};
+    assert(key_options_action(key_action(command)) && key_edit==command);
+    assert(key_options_event(&e));
+}
+static void force_key(void){
+    /* Files from earlier versions gain Left Shift next to any custom Shift chord. */
+    FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
+    key_load();assert(KB_FORCE_ATTACK==33 && KB_RUN==32);
+    assert(key_binding[KB_INVENTORY]==(SDL_SCANCODE_Z|KEY_SHIFT) && key_binding[KB_RUN]==SDL_SCANCODE_Y);
+    assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT && !strcmp(key_name(KB_FORCE_ATTACK),"Maj gauche"));
+    /* A bare Shift is captured for this command alone. Others wait for the full chord. */
+    capture(KB_FORCE_ATTACK,SDL_SCANCODE_RSHIFT,SDL_KMOD_SHIFT);
+    assert(key_edit<0 && key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT && !strcmp(key_name(KB_FORCE_ATTACK),"Maj droite"));
+    key_load();assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT);
+    for(int i=0;i<KB_FORCE_ATTACK;i++) {
+        int before=key_binding[i];
+        capture(i,SDL_SCANCODE_LSHIFT,SDL_KMOD_SHIFT);assert(key_edit==i && key_binding[i]==before && !*key_status);
+        assert(!key_assign(i,SDL_SCANCODE_LSHIFT) && !key_assign(i,SDL_SCANCODE_RSHIFT));
+    }
+    capture(KB_MAP,SDL_SCANCODE_LSHIFT,SDL_KMOD_SHIFT);
+    capture(KB_MAP,SDL_SCANCODE_B,SDL_KMOD_SHIFT);assert(key_edit<0 && key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT));
+    /* Ctrl and Alt are never offered, nor Shift pressed with them. */
+    const int refused[]={SDL_SCANCODE_LCTRL,SDL_SCANCODE_RCTRL,SDL_SCANCODE_LALT};
+    for(int i=0;i<3;i++) {
+        capture(KB_FORCE_ATTACK,refused[i],i<2?SDL_KMOD_CTRL:SDL_KMOD_ALT);
+        assert(key_edit==KB_FORCE_ATTACK && !key_assign(KB_FORCE_ATTACK,refused[i]));
+    }
+    capture(KB_FORCE_ATTACK,SDL_SCANCODE_LSHIFT,SDL_KMOD_SHIFT|SDL_KMOD_CTRL);
+    assert(!key_assign(KB_FORCE_ATTACK,SDL_SCANCODE_LSHIFT|KEY_SHIFT));
+    assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT);
+    /* Ordinary keys, conflicts and clearing work as for other commands. */
+    capture(KB_FORCE_ATTACK,SDL_SCANCODE_Y,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT && *key_status);
+    capture(KB_FORCE_ATTACK,SDL_SCANCODE_J,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_J);
+    capture(KB_MAP,SDL_SCANCODE_J,0);assert(key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT) && *key_status);
+    capture(KB_FORCE_ATTACK,SDL_SCANCODE_BACKSPACE,0);assert(!key_binding[KB_FORCE_ATTACK]);
+    key_load();assert(!key_binding[KB_FORCE_ATTACK]);
+    /* Shift or Ctrl written by hand for the wrong command is ignored. */
+    f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
+    key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT);
+}
+static void options_pages(void){
+    int seen[KB_COUNT]={0};
+    assert(key_options_action(418));
+    for(key_page=0,next_page=1;next_page;) {
+        row_count=0;draw_key_options(0,0,900);
+        assert(row_count>0 && row_count<=KEY_ROWS_PER_PAGE);
+        for(int i=0;i<row_count;i++)seen[rows[i]]++;
+        if(next_page)assert(key_options_action(420));
+    }
+    for(int i=0;i<KB_COUNT;i++)assert(seen[i]==1);
+    for(int i=0;i<KB_COUNT;i++)if(key_display_order[i]==KB_FORCE_ATTACK)
+        assert(key_display_order[i+1]==KB_AIM_HEAD && key_display_order[i-1]==KB_LAST);
+}
 int main(void){
     assert(mkdir("modern-ui",0700)==0);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_I && key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_MIDDLE));
@@ -129,6 +206,7 @@ int main(void){
     key_load();assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_TAB && key_binding[KB_INVENTORY]==SDL_SCANCODE_F7);
     assert(key_assign(KB_HUD,SDL_SCANCODE_U|KEY_SHIFT));
     key_load();assert(key_binding[KB_HUD]==(SDL_SCANCODE_U|KEY_SHIFT));
+    force_key();options_pages();
     /* Logical menu letters follow AZERTY; camera directions retain physical WASD. */
     assert(remove("modern-ui/keys.ini")==0);azerty=true;key_load();
     assert(key_binding[KB_LAST]==(SDL_SCANCODE_Q|KEY_SHIFT));
