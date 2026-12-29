@@ -673,8 +673,7 @@ static bool mapgen_save_tile(MapTilePool* pool, TigVideoBuffer* buffer, const ch
         if (!pixels) {ok = false; break;}
         for (int row = 0; row < h; row++) {
             unsigned char* dest = pixels + row * stride;
-            int previous[3] = {0};
-            dest[0] = 1;
+            dest[0] = 0;
             for (int col = 0; col < w; col++) {
                 int channels[3] = {0}, count = 0;
                 for (int dy = 0; dy < step && row * step + dy < height; dy++) {
@@ -687,10 +686,7 @@ static bool mapgen_save_tile(MapTilePool* pool, TigVideoBuffer* buffer, const ch
                         count++;
                     }
                 }
-                for (int c = 0; c < 3; c++) {
-                    int value = (channels[c] + count / 2) / count;
-                    dest[col * 3 + c + 1] = value - previous[c]; previous[c] = value;
-                }
+                for (int c = 0; c < 3; c++) dest[col * 3 + c + 1] = (channels[c] + count / 2) / count;
             }
         }
         char* path;
