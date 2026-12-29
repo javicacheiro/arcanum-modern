@@ -82,6 +82,7 @@ void modern_follow_camera_tick(void);
 void modern_view_slide_tick(void);
 bool modern_view_slide_active(void);
 bool modern_view_slide_blocks_edge(bool at_edge);
+void modern_follow_camera_reframe(int64_t dx, int64_t dy, int center_dx, int center_dy);
 void modern_follow_actor_render_offset(int64_t obj, int* dx, int* dy);
 void modern_free_camera_keep_visible(int64_t actor);
 void modern_item_spell_activate(int64_t actor,int64_t item,int spell);
@@ -223,6 +224,24 @@ void modern_inventory_gamepad_activate(int x,int y,bool secondary);
 void modern_inventory_action(int action);
 void modern_inventory_scroll(int direction);
 const char* modern_inventory_text(int number);
+/* The item menu: what the shown character can do with one of their items. */
+typedef enum ModernItemAction {
+    ITEM_ACTION_NONE, ITEM_ACTION_EQUIP, ITEM_ACTION_TAKE_OFF, ITEM_ACTION_READ, ITEM_ACTION_USE
+} ModernItemAction;
+/* Reasons without a sentence of their own in the game. They never collide with
+ * the engine's positive ITEM_CANNOT_* values. */
+enum { ITEM_GIVE_REFUSED = -1, ITEM_GIVE_COMBAT = -2 };
+ModernItemAction modern_inventory_item_action(int64_t item);
+void modern_inventory_item_act(int64_t item);
+int modern_inventory_give_blocked(int64_t item);
+int modern_inventory_give_reason(int64_t item,int64_t to,int quantity);
+void modern_inventory_give(int64_t item,int64_t to);
+void modern_inventory_give_held(int64_t to);
+int modern_inventory_drop_reason(int64_t item);
+void modern_inventory_drop(int64_t item);
+/* Explains a refusal beside the pointer. The engine message is sent separately. */
+void modern_ui_item_refused(int64_t item,int64_t critter,int reason);
+void modern_ui_item_moved(void);
 typedef struct ModernMap {
     int mode, x, y, width, height, offset_x, offset_y, map;
     int townmap, origin_x, origin_y;
