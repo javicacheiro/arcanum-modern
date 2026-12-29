@@ -3064,7 +3064,7 @@ void modern_ui_menu_tick(void)
     modern_graphics_tick();
     if (native_menu() && !confirming_menu && type==MM_WINDOW_MAINMENU && expert_prompt_tick()) return;
     if (native_menu() && !confirming_menu && tutorial_menu_tick(type)) return;
-    if (!native_menu() || pending_action<400 || pending_action>699) return;
+    if (!native_menu() || pending_action<400 || (pending_action>699 && !key_row_action(pending_action))) return;
     int action=pending_action;pending_action=-1;
     if(type==MM_WINDOW_OPTIONS && options_tab==0 && action>=684 && action<=687) {
         if(!tig_net_is_active() && !modern_graphics.deadline) {
@@ -3645,7 +3645,9 @@ static bool handle_event(SDL_Event* event)
         if (event->type == SDL_EVENT_KEY_UP) captured_keys[key] = false;
         return true;
     }
-    bool consumed = camera_consumed || view_slide_event(event) || handle_ui_event(event);
+    bool command_release = event->type == SDL_EVENT_KEY_UP && valid_key && key_command_held[key];
+    bool consumed = camera_consumed || view_slide_event(event) || key_screenshot_event(event) || (!command_release && handle_ui_event(event));
+    if (!consumed && keyboard) consumed = key_command_event(event);
     if (consumed && event->type == SDL_EVENT_KEY_DOWN && valid_key) captured_keys[key] = true;
     if (!consumed && event->type == SDL_EVENT_MOUSE_MOTION) pad_owns_pointer = false;
     return consumed;
@@ -3677,6 +3679,7 @@ static bool handle_binding_event(SDL_Event* event)
 {
     if((event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) || SDL_TextInputActive(window))return false;
     int key=event->key.scancode,mods=event->key.mod;
+    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
     if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && !native_panel()
         && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
@@ -3740,7 +3743,8 @@ static bool handle_ui_event(SDL_Event* event)
     else if(event->type==SDL_EVENT_MOUSE_MOTION || event->type==SDL_EVENT_MOUSE_BUTTON_DOWN)pointer_outside=false;
     if(in_game && fonts[0].texture && !mainmenu_ui_is_active()
         && (event->type==SDL_EVENT_KEY_DOWN || event->type==SDL_EVENT_KEY_UP)
-        && event->key.scancode==SDL_SCANCODE_F9) {
+        && key_command_find(event->key.scancode,event->key.mod)==KB_INTERFACE
+        && !(key_types_text(event->key.scancode) && SDL_TextInputActive(window))) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) pending_action=999;
         return true;
     }
@@ -3936,6 +3940,7 @@ static SDL_Texture* make_material(bool paper)
 static bool modern_ui_start(void)
 {
     modern_health_reset();
+    key_reset_defaults(key_binding); /* Held keys also work without the modern interface. */
     if(SDL_getenv("ARCANUM_LEGACY_UI")) return false;
     if(tig_video_renderer_get(&renderer)!=TIG_OK || tig_video_window_get(&window)!=TIG_OK) return false;
     book_font_data=SDL_LoadFile("modern-ui/Book.ttf",&book_font_size);

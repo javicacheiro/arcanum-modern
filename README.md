@@ -240,9 +240,15 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
+| Run or walk by default (hold Ctrl for the other) | X |
+| Center on your character | Home |
+| Quick save / quick load | F7 / F8 |
+| Options / screenshot | O / F12 |
 | Hide or restore the HUD in either camera mode | U |
 | Slide the view (free camera) or a map | Hold the middle mouse button and move the mouse |
 | Previous / next party member during exploration | `[` / `]` (the same physical keys on every layout: `^` / `$` on AZERTY) |
+| Switch between the modern and classic interface | F9 |
+| Compact bars in the classic interface | F10 |
 | Zoom the world or a map | Mouse wheel |
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
@@ -384,7 +390,7 @@ are stored with your next save. Older saves start uncapped at 100% XP gain.
 | `modern-ui/settings.ini` | Interface and gameplay preferences |
 | `modern-ui/graphics.ini` | Display mode and resolution |
 | `modern-ui/media.ini` | Replacement media preference |
-| `modern-ui/keys.ini` | Keyboard and inventory sorting bindings |
+| `modern-ui/keys.ini` | Key bindings |
 | `modern-ui/gamepad.ini` | Controller settings |
 | `modern-ui/notebook-*.txt` | Favorites, tracked quests and map notes per character |
 | `arcanum.cfg` | Engine and game settings |

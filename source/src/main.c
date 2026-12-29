@@ -109,7 +109,6 @@ int main(int argc, char** argv)
     }
 
     TigInitInfo init_info;
-    TigVideoScreenshotSettings screenshotter;
     GameInitInfo game_init_info;
     const HighResConfig* highres_config;
     char* pch;
@@ -265,10 +264,6 @@ int main(int argc, char** argv)
         SDL_PumpEvents();
     }
 
-    screenshotter.key = SDL_SCANCODE_F12;
-    screenshotter.field_4 = 0;
-    tig_video_screenshot_set_settings(&screenshotter);
-
     intgame_set_iso_window_width(init_info.width);
     intgame_set_iso_window_height(init_info.height);
     if (!intgame_create_iso_window(&(game_init_info.iso_window_handle))) {
@@ -345,7 +340,11 @@ int main(int argc, char** argv)
     }
 
     gamelib_splash_clear();
-    modern_ui_init();
+    if (!modern_ui_init()) {
+        // Without the modern interface there are no key bindings to read.
+        TigVideoScreenshotSettings screenshotter = { .key = SDL_SCANCODE_F12 };
+        tig_video_screenshot_set_settings(&screenshotter);
+    }
     if (startup_gamepad) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     char* map_executable = modern_maps_executable(argv[0]);
     bool maps_continue = worlded_test || modern_ui_prepare_maps(map_executable);

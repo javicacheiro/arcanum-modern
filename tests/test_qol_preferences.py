@@ -36,16 +36,17 @@ static bool obj_handle_is_valid(int64_t o){return o>0;}
 static int64_t obj_get_id(int64_t o){return o;}
 static void objid_id_to_str(char* s,int64_t id){sprintf(s,"PC:%ld",(long)id);}
 '''
-prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_LEFTBRACKET=47,SDL_SCANCODE_RIGHTBRACKET=48,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82};\n'
+prelude+='enum {'+','.join('SDL_SCANCODE_'+chr(65+i)+'='+str(i+4) for i in range(26))+',SDL_SCANCODE_SPACE=44,SDL_SCANCODE_LEFTBRACKET=47,SDL_SCANCODE_RIGHTBRACKET=48,SDL_SCANCODE_RIGHT=79,SDL_SCANCODE_LEFT=80,SDL_SCANCODE_DOWN=81,SDL_SCANCODE_UP=82,SDL_SCANCODE_TAB=43,SDL_SCANCODE_COMMA=54,SDL_SCANCODE_PERIOD=55,SDL_SCANCODE_SLASH=56,SDL_SCANCODE_F1=58,SDL_SCANCODE_F7=64,SDL_SCANCODE_F8,SDL_SCANCODE_F9,SDL_SCANCODE_F10,SDL_SCANCODE_F11,SDL_SCANCODE_F12,SDL_SCANCODE_INSERT=73,SDL_SCANCODE_HOME,SDL_SCANCODE_PAGEUP,SDL_SCANCODE_END=77,SDL_SCANCODE_PAGEDOWN};\n'
 prelude+=r"""
 typedef int SDL_Keycode;
 static int options_tab=3;static bool key_gamepad;
 static bool pad_options_action(int action){(void)action;return false;}
 enum {SDL_KMOD_NONE=0,SDLK_A=97,SDLK_Z=122};
-static bool azerty,bepo;
+static bool azerty,bepo,dvorak;
 static int SDL_GetScancodeFromKey(int key,void* mods){
  (void)mods;
  if(bepo){if(key=='z')return 47;if(key=='w')return 48;}
+ if(dvorak && key=='o')return SDL_SCANCODE_S;
  if(azerty){if(key=='m')return 51;if(key=='a')key='q';else if(key=='q')key='a';else if(key=='z')key='w';else if(key=='w')key='z';}
  return key-'a'+SDL_SCANCODE_A;
 }
@@ -58,7 +59,7 @@ for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party
     assert line.endswith('"'+english+'");'),line
 assert '228,36},key_action(i),' in function(keys,'draw_key_options')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_save','key_allowed','key_load','key_assign','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_reset_defaults','key_save','key_allowed','key_load','key_assign','key_options_action'])
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 int main(void){
@@ -117,6 +118,15 @@ int main(void){
     f=fopen("modern-ui/keys.ini","w");assert(f);
     fprintf(f,"version=2\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_U);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_U && !key_binding[KB_HUD]);
+    /* Files from earlier versions gain the engine commands, unless a custom action owns the key. */
+    assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_F7 && key_binding[KB_AIM_LEG]==SDL_SCANCODE_SLASH);
+    f=fopen("modern-ui/keys.ini","w");assert(f);
+    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_X,KB_MAP,SDL_SCANCODE_O);fclose(f);
+    key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_X && !key_binding[KB_RUN]);
+    assert(key_binding[KB_MAP]==SDL_SCANCODE_O && !key_binding[KB_OPTIONS]);
+    assert(key_assign(KB_QUICK_SAVE,SDL_SCANCODE_TAB) && key_assign(KB_INVENTORY,SDL_SCANCODE_F7));
+    assert(!key_assign(KB_QUICK_LOAD,SDL_SCANCODE_F1) && !key_assign(KB_QUICK_LOAD,SDL_SCANCODE_F11));
+    key_load();assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_TAB && key_binding[KB_INVENTORY]==SDL_SCANCODE_F7);
     assert(key_assign(KB_HUD,SDL_SCANCODE_U|KEY_SHIFT));
     key_load();assert(key_binding[KB_HUD]==(SDL_SCANCODE_U|KEY_SHIFT));
     /* Logical menu letters follow AZERTY; camera directions retain physical WASD. */
@@ -157,16 +167,24 @@ int main(void){
         key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
     }
     bepo=false;
-    /* Every row has its own action, clear of the native menu buttons at 500-510. */
+    /* Dvorak has O on a movement key, which keeps moving. A preset keeps a sorting key that is also a default. */
+    dvorak=true;assert(remove("modern-ui/keys.ini")==0);key_load();
+    assert(key_binding[KB_DOWN]==SDL_SCANCODE_S && !key_binding[KB_OPTIONS]);dvorak=false;
+    assert(key_assign(KB_RUN,0) && key_assign(KB_SORT,SDL_SCANCODE_X) && key_options_action(423));
+    key_load();assert(key_binding[KB_SORT]==SDL_SCANCODE_X && !key_binding[KB_RUN]);
+    assert(key_assign(KB_MAP,SDL_SCANCODE_N) && key_assign(KB_SORT,SDL_SCANCODE_G) && key_options_action(422));
+    key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && !key_binding[KB_SORT]);
+    /* Every row has its own action, clear of the other menu buttons. */
     for(int i=0;i<KB_COUNT;i++){
-        assert(key_action(i)<500 || key_action(i)>510);
+        assert(key_action(i)>699 && key_row_action(key_action(i)));
         key_edit=-1;assert(key_options_action(key_action(i)) && key_edit==i);
         int shown=0;for(int row=0;row<KB_COUNT;row++)shown+=key_display_order[row]==i;
         assert(shown==1);
     }
-    assert(!key_options_action(500) && !key_options_action(501));
+    assert(!key_options_action(500) && !key_options_action(501) && !key_options_action(678));
     key_edit=-1;key_page=0;
-    assert(key_options_action(420) && key_options_action(420) && key_page==2 && key_options_action(420) && key_page==2);
+    for(int i=0;i<KB_COUNT;i++)assert(key_options_action(420));
+    assert(key_page==(KB_COUNT-1)/KEY_ROWS_PER_PAGE);
     notebook_sync();assert(tracked_quest==-1 && !map_memo_count);
     tracked_quest=1024;journal_marks[journal_mark_count++]=(JournalMark){1,1024};
     map_memos[map_memo_count++]=(MapMemo){.mode=2,.map=504,.townmap=17,.x=120,.y=-53,.text="Entrée derrière l’église"};
