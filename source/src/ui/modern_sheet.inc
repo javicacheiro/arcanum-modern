@@ -263,7 +263,7 @@ static void sheet_identity(int64_t obj,SDL_FRect board,bool playing)
     bool switches=playing && sheet_face_switches();
     if(switches) {
         sheet_region(portrait,2420);
-        sheet_hint(portrait,tr("Personnage suivant (Tab)","Next character (Tab)"));
+        sheet_hint(portrait,key_member_hint());
         if(inside(portrait,mouse_x,mouse_y))outline(portrait,SHEET_GOLD);
     }
     if(playing && obj==player_get_local_pc_obj() && !tig_net_is_active()) {

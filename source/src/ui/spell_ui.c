@@ -13,6 +13,7 @@
 #include "ui/charedit_ui.h"
 #include "ui/hotkey_ui.h"
 #include "ui/intgame.h"
+#include "ui/modern_ui.h"
 #include "ui/inven_ui.h"
 
 #define FIVE 5
@@ -171,7 +172,7 @@ SpellUiActivate spell_ui_activate(int64_t obj, int spl)
     tgt = *tgt_ptr;
 
     if (magictech_is_aggressive(dword_5CB3A0)
-        && !tig_kb_get_modifier(SDL_KMOD_ALT)) {
+        && !modern_alt_key(false)) {
         tgt |= TGT_NON_PARTY_CRITTERS;
     }
 

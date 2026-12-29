@@ -80,6 +80,7 @@ static void button(SDL_FRect r, int action, const char* label, int icon, bool ac
 { (void)label; (void)icon; (void)active; assert(available); sheet_region(r, action); }
 static void sheet_hint(SDL_FRect r, const char* text) { if (inside(r, mouse_x, mouse_y)) hint = text; }
 static const char* tr(const char* fr, const char* en) { (void)fr; return en; }
+static const char* key_member_hint(void) { return "Next character"; }
 static int click(float x, float y)
 {
     int64_t obj = opened;

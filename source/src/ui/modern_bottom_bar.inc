@@ -189,7 +189,8 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         Hotkey* hk=!combat || combat_player_controls(pc)?modern_hotkey_get(hotbar_offset()+i):NULL;
         draw_quickslot_item(hk,face);
         top_bar_control(r,300+hotbar_offset()+i,available);
-        char key[8];snprintf(key,sizeof(key),"%s%d",hotbar_offset()?"+":"",(i+1)%10);
+        char key[1024];key_slot_name(hotbar_offset()+i,"+",key,sizeof(key));
+        button_text_fit(BUTTON_FONT,key,face.w-6);
         float yy=face.y+face.h-2-number_ink.y-number_ink.h;
         /* A dark outline keeps the key readable over bright item/spell art. */
         text_draw(BUTTON_FONT,key,face.x+4,yy+1,(SDL_Color){0,0,0,255});

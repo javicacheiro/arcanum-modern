@@ -206,6 +206,7 @@ static bool follow_walk_steered_by_stick(int64_t actor);
 static void pad_ui_tick(void);
 static void pad_draw(void);
 static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key);
+static void key_slot_name(int slot,const char* shift,char* name,size_t capacity);
 static void draw_pad_options(float x,float y,float w);
 static bool pad_options_action(int action);
 static bool pad_world_ready(void);
@@ -2175,6 +2176,14 @@ static void option_button(SDL_FRect r,int action,const char* label,bool selected
         menu_control_color(r,selected,available));
 }
 
+/* Same plaque as a button, without its behaviour. */
+static void option_fixed(SDL_FRect r,const char* label)
+{
+    if(ornate_menu_style())menu_button_surface(r,true,false,false);
+    else {fill(r,(SDL_Color){35,25,18,245});outline(r,(SDL_Color){112,83,45,255});}
+    button_label(MENU_BUTTON_FONT,label,(SDL_FRect){r.x+8,r.y+3,r.w-16,r.h-6},true,(SDL_Color){128,190,235,255});
+}
+
 static float option_label_width(float w)
 {
     if(options_tab==3 && !key_gamepad)return fminf(w*.55f,fmaxf(300,15*text_size()));
@@ -3347,7 +3356,9 @@ static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key)
     else if(hk->type==HOTKEY_SKILL && hk->data>=0 && hk->data<4)
         SDL_strlcpy(name,sub_57A700(hk->data),sizeof(name));
     if(!*name)return;
-    if(show_key)snprintf(hint,capacity,"[%s%d] %s",slot>=10?tr("Maj + ","Shift + "):"",(slot+1)%10,game_text(name));
+    char key[128]="";
+    if(show_key)key_slot_name(slot,tr("Maj + ","Shift + "),key,sizeof(key));
+    if(*key)snprintf(hint,capacity,"[%s] %s",key,game_text(name));
     else SDL_strlcpy(hint,game_text(name),capacity);
     if(hk->type==HOTKEY_ITEM_SPELL && hk->data>=0 && hk->data<SPELL_COUNT) {
         SDL_strlcat(hint," · ",capacity);
@@ -3683,15 +3694,21 @@ static bool handle_binding_event(SDL_Event* event)
 {
     if((event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) || SDL_TextInputActive(window))return false;
     int key=event->key.scancode,mods=event->key.mod;
-    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
-    if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && !native_panel()
-        && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
+    if(key_answers_dialog(key))return false;
+    int slot=key_slot(key,mods);
+    if(slot>=0 && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
             tactical_pressed_actor=combat_input_actor();
-            pending_action=300+key-SDL_SCANCODE_1+((mods&SDL_KMOD_SHIFT)?10:0);
+            pending_action=300+slot;
         }
         return true;
     }
+    if(key_command_find(key,mods)==KB_FATE) { /* The same command as its button. */
+        if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG)
+            pending_action=4;
+        return true;
+    }
+    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
     for(int i=KB_UP;i<=KB_RIGHT;i++)if(key_is(i,key,mods)) {
         if(!modern_camera_enabled())return false;
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && modern_follow_camera_active())

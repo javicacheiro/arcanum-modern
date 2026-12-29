@@ -186,8 +186,11 @@ static void draw_binding_bar(void)
             Hotkey* hk=modern_hotkey_get(hotbar_offset()+i);
             float side=fminf(r.w-10,r.h-8);
             draw_quickslot_item(hk,(SDL_FRect){r.x+(r.w-side)/2,r.y+4,side,side});
-            char number[4];snprintf(number,sizeof(number),"%s%d",hotbar_offset()?"+":"",(i+1)%10);
+            char number[128];key_slot_name(hotbar_offset()+i,"+",number,sizeof(number));
+            if(!*number)continue;
+            /* Longer key names widen the tag up to the slot. */
             SDL_FRect key={r.x+4,r.y+r.h-18,hotbar_offset()?21:13,15};
+            key.w=fminf(r.w-8,fmaxf(key.w,button_text_bounds(0,number).w+4));
             fill(key,(SDL_Color){17,12,8,224});
             button_label(0,number,key,true,GOLD);
         }
@@ -205,11 +208,10 @@ static bool binding_event(SDL_Event* event)
         binding_cancel=binding_pressed;binding_pressed=binding_moved=false;SDL_CaptureMouse(false);return false;
     }
     if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && intgame_mode_get()!=INTGAME_MODE_QUANTITY) {
-        int key=event->key.scancode,slot=-1;
-        if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0)slot=key-SDL_SCANCODE_1;
+        int slot=key_slot(event->key.scancode,event->key.mod);
         if(slot>=0) {
             QuickBinding source=binding_hover();
-            if(source.type){source.slot=slot+((event->key.mod&SDL_KMOD_SHIFT)?10:0);binding_pending=source;}
+            if(source.type){source.slot=slot;binding_pending=source;}
             return true;
         }
         if(event->key.scancode==SDL_SCANCODE_ESCAPE && binding_pressed) {
@@ -251,13 +253,15 @@ static bool binding_event(SDL_Event* event)
 static bool inventory_search_event(SDL_Event* event)
 {
     if(inventory_searching && event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat
-        && event->key.scancode>=SDL_SCANCODE_1 && event->key.scancode<=SDL_SCANCODE_0
+        && (key_is_digit(event->key.scancode) || !key_types_text(event->key.scancode)) /* Letters stay text. */
+        && key_slot(event->key.scancode,event->key.mod)>=0
         && binding_hover().type!=HOTKEY_NONE) {
         inventory_search_focus(false);
         return binding_event(event);
     }
-    /* Tab leaves the field and still changes character. */
-    if(inventory_searching && event->type==SDL_EVENT_KEY_DOWN && event->key.scancode==SDL_SCANCODE_TAB)
+    /* Tab and function keys leave the field and still change character. Others stay text. */
+    if(inventory_searching && event->type==SDL_EVENT_KEY_DOWN && key_member_step(event)
+        && (event->key.scancode==SDL_SCANCODE_TAB || !key_types_text(event->key.scancode)))
         inventory_search_focus(false);
     if(inventory_searching && event->type==SDL_EVENT_MOUSE_BUTTON_DOWN
         && hit(mouse_x,mouse_y)!=2400)inventory_search_focus(false);
@@ -905,7 +909,7 @@ static void draw_inventory(void)
     if(mainmenu_ui_is_active())menu_button((SDL_FRect){left,y+footer,220,48},737,menu_text(7002),true);
     menu_button((SDL_FRect){x+w-275,y+footer,240,48},730,menu_text(260),true);
     if(inventory_face.w>0 && inside(inventory_face,mouse_x,mouse_y))
-        hud_control_hint(tr("Personnage suivant (Tab)","Next character (Tab)"),inventory_face,inventory_face.x+inventory_face.w/2,360);
+        hud_control_hint(key_member_hint(),inventory_face,inventory_face.x+inventory_face.w/2,360);
     if(inv.merchant && inside(sale_button,mouse_x,mouse_y))
         hud_control_hint(tr("« ! » signifie que le marchand manque d’or.","“!” means the merchant is short on gold."),sale_button,sale_button.x+sale_button.w/2,510);
     /* NPC service quotes share the engine feedback used by barter. */
@@ -2178,13 +2182,13 @@ static bool panels_event(SDL_Event* event)
             if(p==9 && modern_written_is_book() && (event->key.scancode==SDL_SCANCODE_LEFT || event->key.scancode==SDL_SCANCODE_RIGHT))pending_action=event->key.scancode==SDL_SCANCODE_LEFT?991:992;
             if(p==2 && key_is(KB_INVENTORY,event->key.scancode,event->key.mod) && !mainmenu_ui_is_active()
                 && intgame_mode_get()!=INTGAME_MODE_QUANTITY)pending_action=730;
-            else if((p==1 || p==2) && event->key.scancode==SDL_SCANCODE_TAB && !(event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)))
-                pending_action=event->key.mod&SDL_KMOD_SHIFT?2421:2420;
+            else if((p==1 || p==2) && key_member_step(event))pending_action=key_member_step(event)>0?2420:2421;
             if(p==5 && (key_is(KB_SPELLS,event->key.scancode,event->key.mod) || key_is(KB_SKILLS,event->key.scancode,event->key.mod))) {
                 int next=key_is(KB_SPELLS,event->key.scancode,event->key.mod)?1:2;
                 selector=selector==next?0:next;
             }
             if((p==1 && key_is(KB_CHARACTER,event->key.scancode,event->key.mod)) || (p==3 && key_is(KB_MAP,event->key.scancode,event->key.mod)))pending_action=p==1?720:740;
+            if(p==8 && !(event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) && key_command_find(event->key.scancode,event->key.mod)==KB_FATE)pending_action=969;
             if(event->key.scancode==SDL_SCANCODE_ESCAPE || (event->key.scancode==SDL_SCANCODE_SPACE && p!=4))pending_action=p==9?990:p==1?720:p==2?(intgame_mode_get()==INTGAME_MODE_QUANTITY?764:mainmenu_ui_is_active()?737:730):p==3?740:p==6?908:p==7?929:p==8?969:840;
             if(p==4 && dialogue_answer_key(event->key.scancode,event->key.mod)>=0)pending_action=800+dialogue_answer_key(event->key.scancode,event->key.mod);
             if(p==4 && event->key.scancode==SDL_SCANCODE_PAGEDOWN)pending_action=821;

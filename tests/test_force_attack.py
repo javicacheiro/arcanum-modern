@@ -99,6 +99,7 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define player_is_local_pc_obj(obj) ((obj)==1)
 #define critter_pc_leader_get(obj) (follower ? 1 : 0)
 #define tig_kb_get_modifier(m) (modifiers & (m))
+#define modern_alt_key(companion) ((companion) ? false : (modifiers & SDL_KMOD_ALT) != 0)
 #define tig_kb_is_key_pressed(key) false
 #define inven_ui_drag_item_obj_get() (dragging ? 4 : 0)
 #define hotkey_ui_is_dragging() false

@@ -2,6 +2,7 @@
 """Check combat chords, end-turn separation and physical key ownership."""
 from pathlib import Path
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -22,9 +23,9 @@ code = r'''
 #include <string.h>
 typedef int SDL_Scancode;
 enum {SDL_BUTTON_MIDDLE=2};
-enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_LEFTBRACKET=47, SDL_SCANCODE_RIGHTBRACKET=48, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
-    SDL_SCANCODE_F1=58, SDL_SCANCODE_F7=64, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
-    SDL_SCANCODE_HOME=74, SDL_SCANCODE_LSHIFT=225, SDL_SCANCODE_RSHIFT=229, SDL_SCANCODE_COUNT=512};
+enum {SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_TAB=43, SDL_SCANCODE_SPACE=44, SDL_SCANCODE_LEFTBRACKET=47, SDL_SCANCODE_RIGHTBRACKET=48, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD=55, SDL_SCANCODE_SLASH=56,
+    SDL_SCANCODE_F1=58, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4, SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
+    SDL_SCANCODE_HOME=74, SDL_SCANCODE_LSHIFT=225, SDL_SCANCODE_LALT=226, SDL_SCANCODE_RSHIFT=229, SDL_SCANCODE_COUNT=512, SDLK_F=1009};
 enum {SDL_KMOD_SHIFT=3, SDL_KMOD_CTRL=192, SDL_KMOD_ALT=768, SDL_KMOD_GUI=3072};
 enum {SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, INTGAME_MODE_DIALOG=10};
 typedef struct {int type; struct {int scancode,mod; bool repeat; int key;} key;} SDL_Event;
@@ -136,6 +137,69 @@ static void force_attack(void){
     key_binding[KB_FORCE_ATTACK]=0;assert(!modern_force_attack_key());
     memset(state,0,sizeof(state));
 }
+static void orders(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    for(int i=0;i<6;i++)assert(deliver(SDL_SCANCODE_F1+i,0)==SDL_SCANCODE_F1+i);
+    /* A moved order reaches the engine as its original key, which goes quiet. */
+    key_binding[KB_ORDER_SPREAD]=SDL_SCANCODE_Z;
+    assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_F4 && !deliver(SDL_SCANCODE_F4,0));
+    key_binding[KB_ORDER_SPREAD]=0;assert(!deliver(SDL_SCANCODE_F4,0) && deliver(SDL_SCANCODE_F3,0)==SDL_SCANCODE_F3);
+    key_binding[KB_ORDER_WALK]=SDL_SCANCODE_F2;key_binding[KB_ORDER_ATTACK]=SDL_SCANCODE_F1;
+    assert(deliver(SDL_SCANCODE_F1,0)==SDL_SCANCODE_F2 && deliver(SDL_SCANCODE_F2,0)==SDL_SCANCODE_F1);
+}
+static void slots(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    key_binding[KB_SLOT_3]=SDL_SCANCODE_Z;key_binding[KB_SLOT_4]=SDL_SCANCODE_F2;key_binding[KB_ORDER_ATTACK]=SDL_SCANCODE_4;
+    assert(!deliver(SDL_SCANCODE_Z,0) && pending_action==302);
+    assert(!deliver(SDL_SCANCODE_Z,SDL_KMOD_SHIFT) && pending_action==312);
+    assert(!deliver(SDL_SCANCODE_3,0) && pending_action==-1);
+    assert(!deliver(SDL_SCANCODE_3,SDL_KMOD_SHIFT) && pending_action==-1);
+    assert(!deliver(SDL_SCANCODE_F2,0) && pending_action==303);
+    assert(deliver(SDL_SCANCODE_4,0)==SDL_SCANCODE_F2 && pending_action==-1);
+    assert(!deliver(SDL_SCANCODE_0,0) && pending_action==309);
+    typing=true;assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z && deliver(SDL_SCANCODE_3,0)==SDL_SCANCODE_3 && pending_action==-1);typing=false;
+    /* Digits answer a conversation whatever they are assigned to. Moved slots do not. */
+    mode=INTGAME_MODE_DIALOG;
+    for(int key=SDL_SCANCODE_1;key<=SDL_SCANCODE_5;key++)assert(deliver(key,0)==key && pending_action==-1);
+    assert(!deliver(SDL_SCANCODE_Z,0) && !deliver(SDL_SCANCODE_F2,0) && pending_action==-1);
+    mode=0;
+    /* The classic interface reads the original digit. */
+    SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_Z,0,false,0}};
+    assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_3);key_command_held[SDL_SCANCODE_Z]=0;
+}
+static void fate(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    assert(!deliver(SDL_SCANCODE_F,0) && pending_action==4);
+    key_binding[KB_FATE]=SDL_SCANCODE_Z;
+    assert(!deliver(SDL_SCANCODE_Z,0) && pending_action==4);
+    assert(!deliver(SDL_SCANCODE_F,0) && pending_action==-1);
+    typing=true;assert(deliver(SDL_SCANCODE_F,0)==SDL_SCANCODE_F && deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z);typing=false;
+    mode=INTGAME_MODE_DIALOG;assert(!deliver(SDL_SCANCODE_Z,0) && pending_action==-1);mode=0;
+    SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_Z,0,false,0}};
+    assert(!key_command_event(&e) && e.key.scancode==SDL_SCANCODE_F && e.key.key==SDLK_F);key_command_held[SDL_SCANCODE_Z]=0;
+}
+static int step(int key,int mod){SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={key,mod,false,0}};return key_member_step(&e);}
+static void members(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    assert(step(SDL_SCANCODE_TAB,0)==1 && step(SDL_SCANCODE_TAB,SDL_KMOD_SHIFT)==-1 && !step(SDL_SCANCODE_TAB,SDL_KMOD_ALT));
+    key_binding[KB_NEXT]=SDL_SCANCODE_N;
+    assert(step(SDL_SCANCODE_N,0)==1 && !step(SDL_SCANCODE_TAB,0) && step(SDL_SCANCODE_TAB,SDL_KMOD_SHIFT)==-1);
+    /* Nothing happens outside the inventory. */
+    assert(!deliver(SDL_SCANCODE_N,0) && pending_action==-1);
+}
+static void alt_key(void){
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
+    assert(deliver(SDL_SCANCODE_LALT,SDL_KMOD_ALT)==SDL_SCANCODE_LALT); /* Still highlights objects. */
+    assert(!modern_alt_key(false) && !modern_alt_key(true));
+    mods=512;assert(modern_alt_key(false) && !modern_alt_key(true)); /* Right Alt. */
+    state[SDL_SCANCODE_LALT]=true;assert(modern_alt_key(true));
+    key_binding[KB_ALT]=SDL_SCANCODE_Z;assert(!modern_alt_key(false) && !modern_alt_key(true));
+    mods=0;state[SDL_SCANCODE_Z]=true;assert(modern_alt_key(false) && modern_alt_key(true));
+    typing=true;assert(!modern_alt_key(false));typing=false;
+    assert(!deliver(SDL_SCANCODE_Z,0));
+    key_binding[KB_ALT]=0;mods=512;assert(!modern_alt_key(false) && !modern_alt_key(true));
+    mods=0;memset(state,0,sizeof(state));
+}
 static void commands(void){
     active=false;
     const int original[]={SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,
@@ -207,6 +271,8 @@ static void commands(void){
     key_binding[KB_AIM_HEAD]=0;assert(!modern_aim_key(0));
     memset(state,0,sizeof(state));
     force_attack();
+    orders();slots();fate();members();alt_key();
+    memcpy(key_binding,key_defaults,sizeof(key_binding));
 }
 int main(void){
     memcpy(key_binding,key_defaults,sizeof(key_binding));
@@ -306,10 +372,16 @@ assert main.count('tig_video_screenshot_set_settings') == 1
 start = main.index('if (!modern_ui_init()) {')
 assert 'tig_video_screenshot_set_settings' in main[start:main.index('\n    }', start)]
 
+# Every Alt click must follow the binding.
+for name in ('intgame.c', 'spell_ui.c', 'follower_ui.c'):
+    engine = (root / 'source/src/ui' / name).read_text()
+    engine = re.sub(r'combat_log_object_attack\(.*?;', '', engine, flags=re.S)  # Logs the physical keys.
+    assert 'SDL_KMOD_ALT' not in engine and 'SDL_KMOD_LALT' not in engine and 'SDL_SCANCODE_LALT' not in engine, name
+
 with tempfile.TemporaryDirectory(prefix='arcanum-combat-binding-') as directory:
     path = Path(directory)
     (path / 'test.c').write_text(code)
     subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Wno-unused-variable', str(path / 'test.c'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
-print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release, force attack and engine commands')
+print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release, force attack, engine commands, party orders, quick slots, fate, inventory members and Alt attack')

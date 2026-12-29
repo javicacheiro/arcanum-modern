@@ -64,6 +64,12 @@ int main(int argc,char** argv)
     mainmenu_ui_close(false);mainmenu_ui_window_type_set(MM_WINDOW_OPTIONS);mainmenu_ui_open();modern_ui_menu_tick();action(418);
     assert(options_tab==3);action(424);
     assert(key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_MIDDLE));
+    /* Turn to the page that lists the sorting key. */
+    int rows[KEY_ROWS_PER_PAGE],count;bool listed=false;
+    for(int page=0;!listed && page<key_layout(page,rows,&count);page++) {
+        key_layout(page,rows,&count);
+        for(int i=0;i<count;i++)if(rows[i]==KB_SORT){key_page=page;listed=true;}
+    }
     click(KEY_ACTION+KB_SORT);assert(key_edit==KB_SORT);
     SDL_Event key;SDL_zero(key);key.type=SDL_EVENT_KEY_DOWN;key.key.scancode=SDL_SCANCODE_B;
     assert(handle_event(&key));assert(key_edit==-1&&key_binding[KB_SORT]==SDL_SCANCODE_B);
