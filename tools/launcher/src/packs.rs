@@ -81,6 +81,15 @@ fn directory(root: &Path, relative: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
+fn remove_leftover(path: &Path) -> Result<()> {
+    match fs::remove_dir_all(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => {
+            Err(e).with_context(|| path.display().to_string())
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
 fn catalogue_url() -> String {
     crate::source::Source::parse(crate::source::GITHUB_FIXTURE).unwrap().catalogue
@@ -464,6 +473,8 @@ impl Store {
                 .local(&m.locale)
                 .context("unmanaged or damaged directory")?;
             ensure!(!newer(&m.version, &current.meta.version), "older pack");
+            // The installed pack is valid, so an earlier copy is only a leftover.
+            remove_leftover(&old)?;
             fs::rename(&path, &old)?;
         }
         if let Err(e) = fs::rename(stage.path(), &path) {
@@ -475,7 +486,8 @@ impl Store {
         // The staging path no longer belongs to this transaction.
         let _ = stage.keep();
         if replacing {
-            fs::remove_dir_all(old)?;
+            // The pack is installed. The next update retries a locked leftover.
+            let _ = remove_leftover(&old);
         }
         Ok(())
     }
@@ -486,6 +498,8 @@ impl Store {
         if choice == locale || (choice == "auto" && self.legacy && locale == "es") {
             self.select("off")?;
         }
+        // Otherwise local() would restore the earlier copy.
+        remove_leftover(&self.dir.join(format!("{locale}.previous")))?;
         fs::remove_dir_all(self.dir.join(locale))?;
         Ok(())
     }
