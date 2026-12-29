@@ -114,6 +114,9 @@ static void pad_draw_wheel(void)
     const char* title=menus?(selected<0?tr("Menus","Menus"):game_text(modern_intgame_text(pad_menu_labels[selected])))
         :*hint?hint:tr("Raccourcis","Quick slots");
     const char* confirm=menus?tr("Relâcher RB / R1","Release RB / R1"):tr("Relâcher LB / L1","Release LB / L1");
+    /* X repeats the hero's last spell or skill; its line moves the others apart. */
+    bool repeat=!menus && !pad_binding.type && modern_last_action_available();
+    if(repeat)cy-=18;
     pad_wheel_text(2,title,cx,cy-(menus?41:49),202,64,ivory);
     if(pad_binding.type)pad_wheel_prompt(modern_pad_confirm(&gamepad),tr("Affecter","Assign"),cx,cy-3,GOLD);
     else {
@@ -125,5 +128,6 @@ static void pad_draw_wheel(void)
         pad_format_prompt(line, sizeof(line), pad_quickslot_bank_prompt(offset));
         pad_wheel_text(BUTTON_FONT,line,cx,cy+29,209,32,cream);
     }
+    if(repeat){pad_wheel_prompt(SDL_GAMEPAD_BUTTON_WEST,tr("Répéter","Repeat last"),cx,cy+55,cream);cy+=18;}
     pad_wheel_prompt(modern_pad_back(&gamepad),tr("Annuler","Cancel"),cx,cy+(menus?52:63),cream);
 }

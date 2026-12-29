@@ -280,7 +280,8 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Open pause menu | Escape |
 
 **Last action.** Shift + A repeats your hero's last choice from the spells and skills
-panels. It does nothing while a companion is selected.
+panels. With a controller, hold **LB / L1** and press **X / Square**. It does nothing
+while a companion is selected.
 
 **Inventory sorting.** Use the **Sort** button beside the search box to choose size,
 weight, value or type. It rearranges the inventory at once, and the arrange button
