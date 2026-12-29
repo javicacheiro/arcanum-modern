@@ -315,6 +315,12 @@ combat resumes the round with the same initiative order and remaining action
 points. You control the selected companion when their turn comes, even with
 **Auto allies** on. Your save remembers both settings.
 
+A fight that starts on its own ends on its own, about a second after its last
+opponent dies, surrenders or gets away. One who is knocked out still counts. If you
+leave combat before then, your companions leave them alone unless they get up. If you
+entered combat mode yourself, it stays on until you leave it. To always leave combat
+yourself, turn off **Combat ends automatically** in **Options → Game**.
+
 The **log** keeps conversations and fights in the order they happened, in both combat
 modes. Its filters show everything, conversations or combat. It is not part of a save:
 it starts empty when a game is loaded.

@@ -2443,6 +2443,8 @@ enum {
     EDGE_SCROLL_MORE_ACTION = 459,
     REPUTATIONS_LESS_ACTION = 676,
     REPUTATIONS_MORE_ACTION = 677,
+    COMBAT_END_LESS_ACTION = 674,
+    COMBAT_END_MORE_ACTION = 675,
 };
 
 static float options_game_frame_height(float height, float top, float canvas_height)
@@ -2483,7 +2485,7 @@ static void draw_menu(void)
     if(type==MM_WINDOW_NEW_CHAR || type==MM_WINDOW_PREGEN_CHAR) {draw_character_menu();return;}
     if(type==MM_WINDOW_LOAD_GAME || type==MM_WINDOW_SAVE_GAME) {draw_load_menu();return;}
     if(type==MM_WINDOW_CHAREDIT) {draw_character_sheet();return;}
-    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : 830) : 660;
+    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : options_tab == 0 ? 884 : 830) : 660;
     float x = (canvas_w-w)/2, y = (canvas_h-h)/2;
     float frame_h = h;
     if (options && options_tab == 0) {
@@ -2532,8 +2534,8 @@ static void draw_menu(void)
     if(options_tab==3)draw_key_options(ox,y,ow);
     else if(options_tab>=0){
         const char* sections[]={tr("Règles de jeu","Game rules"),tr("Image et messages","Visual effects and messages"),tr("Volume","Volume")};
-        option_section(ox,y+(options_tab==0?137:151),ow,sections[options_tab]);
-        float row=y+(options_tab==0?175:193);
+        option_section(ox,y+(options_tab==0?133:151),ow,sections[options_tab]);
+        float row=y+(options_tab==0?171:193);
         for(int i=0;i<8;i++){
             ModernOption option;
             if(!modern_options_state(i,&option))continue;
@@ -2551,6 +2553,15 @@ static void draw_menu(void)
                 fill((SDL_FRect){bx,row+39,bw*option.value/option.maximum,3},GOLD);
             }
             row+=options_tab==0?OPTIONS_GAME_ROW:62;
+            if(options_tab==0 && i==5) {
+                bool automatic=settings_get_value(&settings,MODERN_COMBAT_END_KEY)!=0,available=!tig_net_is_active();
+                MesFileEntry entry={.num=automatic?1:0};
+                const char* state=automatic?tr("Oui","Yes"):tr("Non","No");
+                if(option_boolean_file!=MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file,&entry))state=game_text(entry.str);
+                option_choice(ox,row,ow,tr("Fin de combat automatique","Combat ends automatically"),state,
+                    COMBAT_END_LESS_ACTION,COMBAT_END_MORE_ACTION,available,available,available);
+                row+=OPTIONS_GAME_ROW;
+            }
             if(options_tab==0 && i==1) {
                 bool enabled=!tig_net_is_active();
                 for (int camp=0;camp<2;camp++) {
@@ -3132,6 +3143,13 @@ void modern_ui_menu_tick(void)
             } else {
                 SDL_Log("Could not save the replacement media preference");
             }
+        }
+        break;
+    case COMBAT_END_LESS_ACTION:
+    case COMBAT_END_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            settings_set_value(&settings,MODERN_COMBAT_END_KEY,!settings_get_value(&settings,MODERN_COMBAT_END_KEY));
+            settings_save(&settings);
         }
         break;
     case EDGE_SCROLL_LESS_ACTION:

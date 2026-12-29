@@ -6,6 +6,7 @@
 #include "game/modern_progression.h"
 #include "game/modern_uap.h"
 #include "game/modern_autosave.h"
+#include "game/modern_combat_end.h"
 #include "game/modern_save_directory.h"
 #include "game/gamelib.h"
 #include "ui/modern_ui.h"
@@ -340,6 +341,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, DIFFICULTY_KEY, "1", difficulty_changed);
     settings_register(&settings, MODERN_ENEMY_AI_KEY, "0", NULL);
     settings_register(&settings, MODERN_ALLY_AI_KEY, "0", NULL);
+    settings_register(&settings, MODERN_COMBAT_END_KEY, "1", NULL);
     settings_register(&settings, MODERN_AI_PROMPT_KEY, "0", NULL);
     settings_register(&settings, MODERN_FOLLOWER_AUTO_PICKUP_KEY, "1", NULL);
     settings_register(&settings, MODERN_UNLIMITED_FOLLOWERS_KEY, "0", NULL);
@@ -434,6 +436,7 @@ void gamelib_reset(void)
     modern_companions_reset();
     modern_autosave_reset();
     modern_combat_log_reset();
+    modern_combat_end_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();
@@ -1293,6 +1296,7 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
     modern_companions_reset();
     modern_autosave_reset();
     modern_combat_log_reset();
+    modern_combat_end_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();

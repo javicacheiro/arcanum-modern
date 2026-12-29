@@ -61,6 +61,8 @@ static bool combat_can_exit_combat_mode(int64_t obj){assert(obj==1);return !unde
 static void combat_stop_party_object_attacks(int64_t obj){assert(obj==1&&!under_attack);stops++;}
 static void combat_critter_deactivate_combat_mode(int64_t obj){assert(obj==1);armed[1]=false;turn_based=false;}
 static void combat_critter_activate_combat_mode(int64_t obj){assert(obj==1);armed[1]=true;turn_based=true;activations++;}
+static bool entered;
+static void modern_combat_end_manual(bool on){assert(on==armed[1]);entered=on;}
 static void mes_get_msg(int file,MesFileEntry* entry){(void)file;assert(entry->num==24);entry->str="under attack";}
 static void intgame_message_window_display_msg(UiMessage* message){assert(message->type==UI_MSG_TYPE_FEEDBACK);feedback++;}
 static void sub_5517F0(void){}
@@ -117,6 +119,8 @@ int main(void){
   assert(click_icon()&&!turn_based&&!armed[1]&&!activations);
  }
  assert(icon_logs==2&&logs==4);
+ /* Combat mode chosen by the player is remembered as such. */
+ assert(!entered);intgame_combat_mode_toggle();assert(entered&&armed[1]&&activations==1);
  puts("PASS: tactical icon exits for hero and companion, respects threats and ignores stale clicks");
  puts("PASS: exit from idle/drawn companions and hero; hostile, animation and incapacitation guards; ordinary right-click does not start combat");
 }

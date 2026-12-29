@@ -5,6 +5,7 @@
 #include "ui/modern_ui.h"
 #include "ui/follower_ui.h"
 #include "game/modern_autosave.h"
+#include "game/modern_combat_end.h"
 #include "game/modern_progression.h"
 
 #define _USE_MATH_DEFINES
@@ -230,6 +231,7 @@ bool combat_tactical_enabled(void) { return tactical_enabled; }
 
 void combat_party_engage(int64_t source_obj, int64_t target_obj)
 {
+    modern_combat_end_engaged(source_obj, target_obj);
     if (!tactical_enabled || combat_turn_based_active || combat_realtime_active()) return;
     int64_t pc = player_get_local_pc_obj();
     if (pc == OBJ_HANDLE_NULL) return;
@@ -1479,6 +1481,13 @@ static bool combat_is_object_target(int64_t target)
         && !obj_type_is_critter(obj_field_int32_get(target, OBJ_F_TYPE));
 }
 
+/* Hitting someone who is knocked out would pull the party back into combat. */
+static bool combat_is_exit_target(int64_t target)
+{
+    return combat_is_object_target(target)
+        || (target != OBJ_HANDLE_NULL && obj_handle_is_valid(target) && critter_is_unconscious(target));
+}
+
 static void combat_stop_object_attack(int64_t actor)
 {
     bool stopped = false;
@@ -1488,7 +1497,7 @@ static void combat_stop_object_attack(int64_t actor)
      * player-directed attack may not have an AI combat focus yet. */
     if (anim_is_current_goal_type(actor, AG_ATTEMPT_ATTACK, &id)
         && anim_id_to_run_info(&id, &run_info)
-        && combat_is_object_target(run_info->goals[0].params[AGDATA_TARGET_OBJ].obj)) {
+        && combat_is_exit_target(run_info->goals[0].params[AGDATA_TARGET_OBJ].obj)) {
         stopped = anim_interrupt(&id, PRIORITY_5);
     }
     if (obj_field_int32_get(actor, OBJ_F_TYPE) != OBJ_TYPE_NPC) return;
