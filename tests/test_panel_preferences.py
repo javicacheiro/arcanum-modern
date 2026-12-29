@@ -22,9 +22,9 @@ def settings_function(name):
 
 
 settings = "\n".join(settings_function(name) for name in ("save_settings", "load_settings"))
-speed_enum = panels[panels.index("enum { MAP_SPEED_ACTION="):]
-speed_enum = speed_enum[:speed_enum.index("\n")]
-speed_action = panels[panels.index("    if(p==3 && action>=MAP_SPEED_ACTION"):]
+speed_enum = panels[panels.index("enum { MAP_SPEED_SLOWER="):panels.index("static void draw_map_speed(")]
+speed_enum = speed_enum.replace("static SDL_FRect map_speed_control;\n", "")
+speed_action = panels[panels.index("    if(p==3 && map_speed_action("):]
 speed_action = speed_action[:speed_action.index("\n") + 1]
 travel_state = ui[ui.index("enum { TRAVEL_SPEED_DEFAULT="):]
 travel_state = travel_state[:travel_state.index("static bool settings_loaded")]
@@ -117,8 +117,13 @@ int main(int argc, char** argv) {
         assert(expected && travel_speed==atoi(expected));
         if (action[5]) {
             int index=action[5]-'0';
-            assert(!speed_choice(MAP_SPEED_ACTION-1) && !speed_choice(MAP_SPEED_ACTION+4));
-            assert(speed_choice(MAP_SPEED_ACTION+index) && travel_speed==1<<index);
+            assert(!speed_choice(MAP_SPEED_SLOWER-1) && !speed_choice(MAP_SPEED_FASTER+1));
+            /* One step at a time, and neither end wraps round. */
+            for(int i=0;i<5;i++)assert(speed_choice(MAP_SPEED_SLOWER));
+            assert(travel_speed==1);
+            for(int i=0;i<5;i++)assert(speed_choice(MAP_SPEED_FASTER) && travel_speed==(i<3?2<<i:8));
+            assert(speed_choice(MAP_SPEED_SLOWER) && travel_speed==4);
+            travel_speed=1<<index;save_settings();
         }
     } else if (!strcmp(action,"save")) {
         save_settings();

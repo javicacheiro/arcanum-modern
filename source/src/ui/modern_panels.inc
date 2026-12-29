@@ -1388,26 +1388,31 @@ static void draw_travel_labels(const ModernMap* map,SDL_FRect dest,float scale)
     }
     if(!map_camera_local)travel_labels_log(scale,visible,moved,flipped,hidden);
 }
-/* Local-map route speed, before the route buttons. */
-enum { MAP_SPEED_ACTION=2430 };
+/* Local-map route speed, before the route buttons: the arrows of the options. */
+enum { MAP_SPEED_SLOWER=2430,MAP_SPEED_FASTER };
 static SDL_FRect map_speed_control;
+static bool map_speed_action(int action)
+{
+    if(action!=MAP_SPEED_SLOWER && action!=MAP_SPEED_FASTER)return false;
+    int speed=action==MAP_SPEED_FASTER?travel_speed*2:travel_speed/2;
+    if(speed>=1 && speed<=8){travel_speed=speed;save_settings();}
+    return true;
+}
 static void draw_map_speed(float x,float y,float width)
 {
-    const char* const labels[]={"1×","2×","4×","8×"};
-    const float gap=6;
+    const float selector=136,gap=8;
     map_speed_control=(SDL_FRect){0};
-    if(width<140)return;
-    if(width>=390) {
-        button_label(0,tr("Vitesse","Speed"),(SDL_FRect){x,y,width-256,50},true,GOLD);
-        x+=width-250;width=250;
-    } else {
-        float used=fminf(width,250);
-        x+=(width-used)/2;width=used;
-    }
+    if(width<selector)return;
     map_speed_control=(SDL_FRect){x,y,width,50};
-    float size=(width-3*gap)/4;
-    for(int i=0;i<4;i++)
-        button((SDL_FRect){x+i*(size+gap),y,size,50},MAP_SPEED_ACTION+i,labels[i],-1,travel_speed==1<<i,true);
+    /* Narrow windows keep the selector; its help still names it. */
+    if(width>=selector+gap+70)
+        button_label(0,tr("Vitesse du trajet","Travel speed"),(SDL_FRect){x,y,width-selector-gap,50},true,GOLD);
+    char value[8];
+    snprintf(value,sizeof(value),"%d×",travel_speed);
+    x+=width-selector;
+    button((SDL_FRect){x,y+7,36,36},MAP_SPEED_SLOWER,"<",-1,false,travel_speed>1);
+    button_label(1,value,(SDL_FRect){x+40,y,selector-80,50},true,(SDL_Color){240,224,191,255});
+    button((SDL_FRect){x+selector-36,y+7,36,36},MAP_SPEED_FASTER,">",-1,false,travel_speed<8);
 }
 static void draw_map(void)
 {
@@ -1992,7 +1997,7 @@ static bool panels_action(int action)
             && modern_map_local_state(&map_local) && !map_cache_prepare(&map))prepare_maps_manual(&map);
         return true;
     }
-    if(p==3 && action>=MAP_SPEED_ACTION && action<MAP_SPEED_ACTION+4){travel_speed=1<<(action-MAP_SPEED_ACTION);save_settings();return true;}
+    if(p==3 && map_speed_action(action))return true;
     if(p==3 && action==748){modern_map_route_clear();map_texture_time=0;return true;}
     if(p==3 && (action==749 || action==750)){map_zoom(action==749?0.8f:1.25f,map_destination.x+map_destination.w/2,map_destination.y+map_destination.h/2);return true;}
     if(action>=740 && action<=747 && p==3){
