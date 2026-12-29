@@ -170,7 +170,10 @@ static bool SDL_RenderCoordinatesFromWindow(SDL_Renderer* r,float x,float y,floa
 static void tig_mouse_set_position(int x,int y){(void)x;(void)y;}
 static void modern_pad_log(const char* label,int x,int y){(void)label;(void)x;(void)y;}
 static void modern_diagnostic_log_append(const char*a,const char*b,const char*c){(void)a;(void)b;(void)c;}
-static bool modern_follow_camera_active(void){return active;}
+static bool follow_camera=true;static unsigned journey;
+static bool follow_camera_possible(void){return active;}
+static bool modern_follow_camera_active(void){return follow_camera && active;}
+static unsigned modern_map_journey(int64_t actor){return actor==actor_id?journey:0;}
 static int64_t follow_control_actor(void){return actor_id;}
 static bool obj_handle_is_valid(int64_t a){return a!=0;}
 static void object_get_rect(int64_t a,int flags,TigRect* r){(void)a;(void)flags;*r=(TigRect){0};}
@@ -418,6 +421,27 @@ int main(void){
         scroll_by(dirs[i][0],dirs[i][1]);
         assert(location_origin_x==want_x && location_origin_y==want_y);
     }
+
+    /* The free camera only follows a map journey. */
+    reset(1760,-900);follow_camera=false;tick();
+    actor_x+=20;for(int i=0;i<30;i++)tick();
+    assert(location_origin_x==1760 && !follow_edge.active);
+    journey=1;for(int i=0;i<60;i++)tick();
+    assert(location_origin_x==actor_x && location_origin_y==actor_y);
+    actor_x-=20;for(int i=0;i<60;i++)tick();
+    assert(location_origin_x==actor_x);
+    /* Centering on the traveller, as Home does, keeps it. */
+    actor_x=1780;location_origin_x=1780;tick();actor_x=1760;for(int i=0;i<60;i++)tick();
+    assert(location_origin_x==1760 && !travel_view_freed);
+    /* Moving the view by hand frees it for the rest of this journey only. */
+    location_origin_x+=12;tick();assert(travel_view_freed==1 && !follow_edge.active);
+    for(int i=0;i<30;i++)tick();
+    assert(location_origin_x==1772 && !follow_render_dx && !follow_render_dy);
+    journey=2;for(int i=0;i<60;i++)tick();
+    assert(location_origin_x==1760);
+    /* Fights, menus and the end of the journey stop it where it is. */
+    active=0;actor_x=1780;tick();for(int i=0;i<30;i++)tick();assert(location_origin_x==1760);
+    active=1;journey=0;for(int i=0;i<30;i++)tick();assert(location_origin_x==1760);
     return 0;
 }
 '''
@@ -427,4 +451,4 @@ with tempfile.TemporaryDirectory() as tmp:
                     "-Werror", "-x", "c", "-", "-lm", "-o", str(exe)],
                    input=edge_code, text=True, check=True)
     subprocess.run([exe], check=True)
-print("PASS: follow edge return, baseline destination, scrolling effects and state changes")
+print("PASS: follow edge return, baseline destination, scrolling effects, state changes and map journeys")

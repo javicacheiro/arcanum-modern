@@ -46,6 +46,8 @@ void modern_map_local_tile_release(int index);
 void modern_map_route_clear(void);
 void modern_map_route_tick(void);
 void modern_map_route_cancel_tracking(void);
+/* A different number for every local-map journey; 0 when actor is not on one. */
+unsigned modern_map_journey(int64_t actor);
 
 typedef struct ModernTravelMap {
     int width,height,x,y;
