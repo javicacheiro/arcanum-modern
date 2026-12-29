@@ -914,6 +914,8 @@ static void pad_ui_tick(void)
     if(!pad_talk_valid())pad_talk_choice=-1;
     if(!modal && pad_world_ready()) {
         if(pad_talk_choice>=0){pad_talk_tick(pressed);return;}
+        bool resizing=tactical_log_drag_controller(pad_cursor_mode && (pressed&PAD_BUTTON(modern_pad_confirm(&gamepad))),
+            (gamepad.held&PAD_BUTTON(modern_pad_confirm(&gamepad)))!=0);
         if(!pad_radial && (pressed&(PAD_BUTTON(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)|PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)))) {
             pad_menu_radial=(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))!=0;
             pad_radial=true;pad_radial_slot=-1;pad_radial_actor=combat_input_actor();pad_radial_offset=0;
@@ -947,7 +949,7 @@ static void pad_ui_tick(void)
             pad_cursor_mode=false;
             if(!combat_critter_is_combat_mode_active(combat_input_actor()))pad_target=0;
         }
-        if(pressed&PAD_BUTTON(modern_pad_confirm(&gamepad)))pad_world_activate();
+        if(!resizing && (pressed&PAD_BUTTON(modern_pad_confirm(&gamepad))))pad_world_activate();
         tactical_pressed_actor=combat_input_actor();
         if(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST))pending_action=tactical_active()?1104:2;
         if(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_BACK))pending_action=0;

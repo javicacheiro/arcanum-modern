@@ -194,10 +194,9 @@ code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 code += r'''
 static int running_speed;
 typedef struct {int cap,rate;} ProgressionRules;
+static int log_width, log_height;
 static int text_scale,button_scale;
 static bool map_exits_visible;
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
 enum {ITEM_SORT_SIZE};static int inventory_sort_order;
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 enum { TRAVEL_SPEED_DEFAULT=1 };

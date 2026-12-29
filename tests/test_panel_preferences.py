@@ -46,6 +46,7 @@ typedef struct { int cap, rate; } ProgressionRules;
 static ProgressionRules rules;
 #define modern_progression_rules(defaults) rules
 #define modern_progression_set_rules(value,defaults) (rules=(value))
+static int log_width, log_height;
 static int text_scale, button_scale, game_encoding, inventory_compare_scroll, inventory_filter, stock_first;
 static bool follow_camera, skip_map_generation, settings_loaded;
 enum {ITEM_SORT_SIZE};static int inventory_sort_order;
@@ -53,8 +54,6 @@ static int modern_inventory_sort(void){return inventory_sort_order;}
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool map_exits_visible;
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];

@@ -364,8 +364,9 @@ entered combat mode yourself, it stays on until you leave it. To always leave co
 yourself, turn off **Combat ends automatically** in **Options → Game**.
 
 The **log** keeps conversations and fights in the order they happened, in both combat
-modes. Its filters show everything, conversations or combat. It is not part of a save:
-it starts empty when a game is loaded.
+modes. It is not part of a save: it starts empty when a game is loaded. Drag its
+borders to resize it. With a controller, point at a border with the right stick, hold
+**A / Cross** and move the stick.
 
 In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
