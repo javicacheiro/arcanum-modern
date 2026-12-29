@@ -153,6 +153,13 @@ static void draw_item_mark(ItemFitMark mark,float x,float y,float size)
     }
 }
 
+/* Upper left: the count is below and the merchant's mark on the right. */
+static void draw_item_fit(int64_t item,int64_t viewer,SDL_FRect area)
+{
+    ItemFitMark mark=item_fit_mark(item,viewer);
+    if(mark)draw_item_mark(mark,area.x+1,area.y+1,SDL_clamp(fminf(area.w,area.h)*.42f,14.f,22.f));
+}
+
 /* The reason opens the description and scrolls with it. Returns its rows. */
 static int draw_item_reason(int64_t item,int64_t viewer,SDL_FRect rect,int scroll)
 {

@@ -118,9 +118,7 @@ static char* item_error_str(int reason)
 }
 static float text_line_height(void){return line;}
 static void fill(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
-static const SDL_Color UI_RED_BORDER={180,40,29,255};
-static int frames; /* Two lines each. */
-static void outline(SDL_FRect r,SDL_Color c){(void)r;if(c.r==180)frames++;}
+static void outline(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
 static void ellipse(float x,float y,float a,float b,SDL_Color c){(void)x;(void)y;(void)a;(void)b;(void)c;discs++;}
 static bool SDL_RenderGeometry(void* r,void* t,const SDL_Vertex* v,int n,const int* i,int m)
 {(void)r;(void)t;(void)v;(void)m;if(i){assert(n==4);quads++;}else{assert(n==3);triangles++;}return true;}
@@ -138,7 +136,7 @@ static int menu_paragraph(const char* s,SDL_FRect r,int offset,SDL_Color c)
     }
     return rows;
 }
-''' + fit + function(panels, "inventory_weapon_warning") + r'''
+''' + fit + r'''
 typedef struct {int count,icon;char lines[20][2000];} ModernDetails;
 typedef struct {int count;} ModernRequirements;
 static ModernRequirements modern_written_requirements(int64_t a,int64_t b){(void)a;(void)b;return (ModernRequirements){0};}
@@ -231,15 +229,12 @@ int main(void)
     follower=VIRGIL;assert(mark(CLUB,HERO)==FIT_PENALTY);HAS(why(CLUB,HERO),"Virgil · Low strength -25");follower=0;reset();
     assert(mark(BOW,CHEST)==FIT_GOOD && mark(0,HERO)==FIT_GOOD && mark(BOW,0)==FIT_GOOD);
 
-    /* One red frame for a weapon that is too heavy and for armor that does not fit. */
-    SDL_FRect cell={0,0,80,80};frames=0;
-    inventory_weapon_warning(HERO,DAGGER,cell);assert(!frames);
-    inventory_weapon_warning(HERO,BOW,cell);inventory_weapon_warning(HERO,GUN,cell);assert(frames==4);
-    int checks;inventory_weapon_warning(HERO,MAIL,cell);checks=art_checks;
-    for(int i=0;i<60;i++)inventory_weapon_warning(HERO,MAIL,cell);
-    assert(frames==126 && art_checks==checks && !triangles && !discs); /* Cached, and no symbols. */
-    inventory_weapon_warning(VIRGIL,MAIL,cell);inventory_weapon_warning(0,MAIL,cell);assert(frames==126);
-    stats[HERO][STAT_STRENGTH]=15;ticks+=250;inventory_weapon_warning(HERO,BOW,cell);assert(frames==126);reset();
+    /* Marks: distinct shapes, cached, renewed for another character. */
+    draw_item_fit(BOW,HERO,(SDL_FRect){0,0,40,120});assert(triangles==2 && !discs);
+    int checks=art_checks;for(int i=0;i<60;i++)draw_item_fit(MAIL,HERO,(SDL_FRect){0,0,80,80});
+    assert(discs==180 && quads==60 && art_checks==checks);
+    draw_item_fit(MAIL,VIRGIL,(SDL_FRect){0,0,80,80});assert(quads==60);
+    stats[HERO][STAT_STRENGTH]=15;ticks+=250;triangles=0;draw_item_fit(BOW,HERO,(SDL_FRect){0,0,40,120});assert(!triangles);reset();
 
     /* The reason comes first and every row can be reached, even in a short card. */
     static ModernDetails d;d.count=9;d.icon=-1;strcpy(d.lines[0],"Bow");for(int i=1;i<9;i++)strcpy(d.lines[i],"line");
