@@ -57,16 +57,17 @@ static SDL_FRect bottom_bar_message_rect(void)
 }
 
 /* Counters must never truncate, including negative HP and large amounts. */
-static void bottom_bar_number(const char* label,SDL_FRect r)
+static void hud_number(const char* label,SDL_FRect r,SDL_Color color)
 {
     SDL_FRect ink=button_text_bounds(0,label);
     float scale=fminf(1,fminf(r.w/fmaxf(1,ink.w),r.h/fmaxf(1,ink.h)));
     float sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
     SDL_SetRenderScale(renderer,sx*scale,sy*scale);
     text_draw(0,label,(r.x+(r.w-ink.w*scale)/2)/scale-ink.x,
-        (r.y+(r.h-ink.h*scale)/2)/scale-ink.y,GOLD);
+        (r.y+(r.h-ink.h*scale)/2)/scale-ink.y,color);
     SDL_SetRenderScale(renderer,sx,sy);
 }
+static void bottom_bar_number(const char* label,SDL_FRect r) {hud_number(label,r,GOLD);}
 
 static void bottom_bar_resource(int value,int maximum,bool fatigue)
 {
@@ -99,6 +100,50 @@ static void bottom_bar_vitals(int64_t vitals)
     bottom_bar_resource(critter_fatigue_current(vitals),critter_fatigue_max(vitals),true);
 }
 
+/* Everything about the hovered object but its name and gauges. */
+static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)
+{
+    size_t used=0;
+    description[0]=0;
+    for(int i=0;i<detail->count;i++) {
+        if(!strcmp(detail->lines[i],detail->title))continue;
+        bool gauge=false;
+        for(int j=0;j<detail->bar_count;j++)if(detail->bar_lines[j]==i)gauge=true;
+        if(gauge)continue;
+        int written=snprintf(description+used,capacity-used,"%s%s",used?separator:"",detail->lines[i]);
+        if(written<0 || (size_t)written>=capacity-used)break;
+        used+=(size_t)written;
+    }
+}
+
+/* The name stays while a longer description cycles below it: a value such as
+ * "89/100" says nothing alone. Short lines share a row before cycling. */
+static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)
+{
+    char description[40100];
+    int visible=SDL_max(1,(int)(text.h/line_height+0.01f));
+    SDL_FRect measure={0,0,text.w,0};
+    const char* title=game_text(detail->title);
+    int title_rows=text_paragraph(0,line_height,title,measure,0,GOLD,false);
+    hover_description(detail,detail->bar_count?"   |   ":"\n",description,sizeof(description));
+    int rows=text_paragraph(0,line_height,game_text(description),measure,0,GOLD,false);
+    if(title_rows+rows>visible && !detail->bar_count) {
+        hover_description(detail,"   |   ",description,sizeof(description));
+        rows=text_paragraph(0,line_height,game_text(description),measure,0,GOLD,false);
+    }
+    if(rows)title_rows=SDL_min(title_rows,SDL_max(1,visible-1));
+    if(title_rows)text_paragraph(0,line_height,title,(SDL_FRect){text.x,text.y,text.w,(title_rows+0.01f)*line_height},0,GOLD,false);
+    int body=visible-title_rows;
+    if(!rows || body<=0)return;
+    /* Reset the cycle when a different object is inspected. */
+    static char previous[45000];static Uint64 since;
+    char inspected[45000];snprintf(inspected,sizeof(inspected),"%s\n%s",detail->title,description);
+    if(strcmp(previous,inspected)){SDL_strlcpy(previous,inspected,sizeof(previous));since=SDL_GetTicks();}
+    int offset=rows>body?((SDL_GetTicks()-since)/3500)%((rows+body-1)/body)*body:0;
+    text_paragraph(0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
+        (body+0.01f)*line_height},offset,GOLD,false);
+}
+
 static bool draw_bottom_hover(SDL_FRect content)
 {
     if(journal || native_panel() || (hud_region(mouse_x,mouse_y) && !modern_portrait_target()))return false;
@@ -119,32 +164,10 @@ static bool draw_bottom_hover(SDL_FRect content)
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});
     else if(detail->icon>=0)draw_art(detail->icon,(SDL_FRect){content.x,content.y+2,48,48},true);
     if(picture){content.x+=58;content.w-=58;}
-    char description[40100]="";size_t used=0;
-    for(int i=0;i<detail->count;i++) {
-        if(!strcmp(detail->lines[i],detail->title))continue;
-        bool gauge=false;
-        for(int j=0;j<detail->bar_count;j++)if(detail->bar_lines[j]==i)gauge=true;
-        if(gauge)continue;
-        int written=snprintf(description+used,sizeof(description)-used,"%s%s",
-            used?(detail->bar_count?"   |   ":"\n"):"",detail->lines[i]);
-        if(written<0 || (size_t)written>=sizeof(description)-used)break;
-        used+=(size_t)written;
-    }
     /* Use the common reading size. Reserve scaled rows for numeric gauges;
      * long translated descriptions paginate inside the black panel. */
     SDL_FRect text={content.x,content.y,content.w,content.h-bar_height-extra_height};
-    char body[45000];snprintf(body,sizeof(body),"%s%s%s",detail->title,*description?"\n":"",description);
-    const char* translated=game_text(body);
-    int rows=text_paragraph(0,line_height,translated,(SDL_FRect){0,0,text.w,0},0,GOLD,false);
-    int visible_rows=(int)(text.h/line_height);
-    /* Long descriptions cycle inside the panel instead of spilling over its
-     * frame. Reset the cycle when a different object is inspected. */
-    static char previous[45000];static Uint64 since;
-    if(strcmp(previous,body)){SDL_strlcpy(previous,body,sizeof(previous));since=SDL_GetTicks();}
-    int offset=0;
-    if(rows>visible_rows && visible_rows>0)
-        offset=((SDL_GetTicks()-since)/3500)%((rows+visible_rows-1)/visible_rows)*visible_rows;
-    text_paragraph(0,line_height,translated,text,offset,GOLD,false);
+    draw_hover_text(detail,text,line_height);
     float y=content.y+content.h-bar_height-extra_height;
     float gap=12,column=(content.w-gap*(detail->bar_count-1))/fmaxf(1,detail->bar_count);
     for(int j=0;j<detail->bar_count;j++) {
@@ -162,6 +185,27 @@ static bool draw_bottom_hover(SDL_FRect content)
     for(int i=0;i<detail->extra_count;i++)
         draw_art(detail->extra_icons[i],(SDL_FRect){content.x+i*24,y+bar_height,22,22},true);
     return true;
+}
+
+/* An opponent's turn must not reveal what it carries. */
+static int64_t bottom_bar_ammo_owner(int64_t actor)
+{
+    int64_t hero=player_get_local_pc_obj();
+    return actor && player_is_local_pc_obj(critter_pc_leader_get(actor))?actor:hero;
+}
+
+static void bottom_bar_ammo(int64_t owner,bool combat)
+{
+    int64_t weapon=item_wield_get(owner,ITEM_INV_LOC_WEAPON);
+    if(weapon==OBJ_HANDLE_NULL)return;
+    int type=item_weapon_ammo_type(weapon);
+    if(type==10000)return;
+    /* In combat the character buttons take the row below the purse, and the
+     * round recess on the right is free: icon above, count below. */
+    if(type>=0 && type<TIG_ART_AMMO_TYPE_COUNT)
+        draw_art(250+type,combat?bottom_bar_rect(1808,283,66,42):bottom_bar_rect(170,285,56,40),true);
+    char ammo[32];snprintf(ammo,sizeof(ammo),"%d",item_ammo_quantity_get(owner,type));
+    bottom_bar_number(ammo,combat?bottom_bar_rect(1798,328,86,32):bottom_bar_rect(230,280,185,51));
 }
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content);
@@ -199,7 +243,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
     top_bar_native_button(bottom_bar_rect(1774,36,134,136),5,472,true,available);
     top_bar_native_button(bottom_bar_rect(1657,138,134,136),6,473,true,available);
     if(combat) {
-        /* The unused recess is decorative; keep both character panels together. */
+        /* This recess holds the ammunition; keep both character panels together. */
         SDL_FRect circle=bottom_bar_rect(1791,275,100,102);
         ellipse(circle.x+circle.w/2,circle.y+circle.h/2,circle.w/2,circle.h/2,(SDL_Color){10,9,7,255});
         top_bar_native_button(bottom_bar_rect(174,294,90,96),1105,modern_intgame_icon(0),false,available);
@@ -207,7 +251,8 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
     } else top_bar_native_button(bottom_bar_rect(1774,258,134,136),8,471,true,available);
 
     draw_art(474,bottom_bar_rect(169,207,56,35),true);
-    char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(pc));
+    /* The purse is always the hero's, whoever is acting. */
+    char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(player_get_local_pc_obj()));
     bottom_bar_number(gold,bottom_bar_rect(230,198,185,51));
 
     SDL_FRect content=bottom_bar_message_rect();
@@ -230,13 +275,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         button_label(0,status,content,true,MUTED);
     }
     /* Ammunition stays visible even while a game message occupies the panel. */
-    int64_t weapon=item_wield_get(pc,ITEM_INV_LOC_WEAPON);
-    if(weapon!=OBJ_HANDLE_NULL && item_weapon_ammo_type(weapon)!=10000) {
-        int type=item_weapon_ammo_type(weapon);
-        if(type>=0 && type<TIG_ART_AMMO_TYPE_COUNT)draw_art(250+type,bottom_bar_rect(170,combat?258:285,combat?42:56,combat?28:40),true);
-        char ammo[32];snprintf(ammo,sizeof(ammo),"%d",item_ammo_quantity_get(pc,type));
-        bottom_bar_number(ammo,bottom_bar_rect(230,combat?258:280,185,combat?28:51));
-    }
+    bottom_bar_ammo(bottom_bar_ammo_owner(pc),combat);
     draw_experience_gauge(pc,bottom_bar_rect(547,116,1023,25));
     bottom_bar_vitals(vitals);
 }

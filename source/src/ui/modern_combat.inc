@@ -546,13 +546,35 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
     }
 }
 
+/* Drawn after the maintained spells, which start just below this bar. */
+static void draw_tactical_order_hint(void)
+{
+    if(modern_gamepad_pointer_parked())return;
+    for(int j=0;j<10;j++){
+        SDL_FRect rect=tactical_order_rect(j);
+        int64_t obj=tactical_order_actor(tactical_page*10+j);
+        if(!obj || !inside(rect,mouse_x,mouse_y))continue;
+        char name[1024];object_examine_display(obj,player_get_local_pc_obj(),name,sizeof(name));
+        hud_control_hint(game_text(name),rect,rect.x+rect.w/2,540);
+    }
+}
+
+/* The turn bar has a fixed size: larger reading text keeps the normal size here. */
+static void draw_tactical_order_name(const char* name,float x,float y,float width,SDL_Color color)
+{
+    float scale=fminf(1,100.0f/text_scale),sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
+    SDL_SetRenderScale(renderer,sx*scale,sy*scale);
+    text_compact(name,x/scale,y/scale,width/scale,false,color);
+    SDL_SetRenderScale(renderer,sx,sy);
+}
+
 static void draw_tactical_hud(void)
 {
     float tx=(canvas_w-930)/2;hud_frame((SDL_FRect){tx,10,930,66},false);
     char round[40];snprintf(round,sizeof(round),"%s %d",tactical_text(TC_ROUND),combat_turn_based_turn_get());
     fill((SDL_FRect){tx+29,18,77,22},(SDL_Color){18,12,8,255});
     outline((SDL_FRect){tx+29,18,77,22},MUTED);
-    text_compact(round,tx+32,19,71,true,(SDL_Color){247,230,194,255});
+    hud_number(round,(SDL_FRect){tx+32,19,71,20},(SDL_Color){247,230,194,255});
     button((SDL_FRect){tx+31,43,31,25},1101,"<",-1,false,tactical_page>0);
     button((SDL_FRect){tx+71,43,31,25},1102,">",-1,false,(tactical_page+1)*10<tactical_count);
     int64_t target=modern_portrait_target();
@@ -569,12 +591,9 @@ static void draw_tactical_hud(void)
         if(combat_shared_turn_available(obj))fill((SDL_FRect){x+2,70,70,3},GOLD);
         tactical_portrait(obj,(SDL_FRect){x+4,19,31,40});
         char name[1024];object_examine_display(obj,player_get_local_pc_obj(),name,sizeof(name));
-        text_compact(game_text(name),x+38,20,32,false,menu_control_color(rect,selected,true));
+        draw_tactical_order_name(game_text(name),x+38,20,32,menu_control_color(rect,selected,true));
         int hp=object_hp_max(obj);float fraction=hp>0?(float)object_hp_current(obj)/hp:0;
         fill((SDL_FRect){x+38,49,30*fmaxf(0,fminf(1,fraction)),4},(player_is_local_pc_obj(obj) || player_is_local_pc_obj(critter_pc_leader_get(obj)))?(SDL_Color){107,176,116,255}:(SDL_Color){190,74,57,255});
-        if(!modern_gamepad_pointer_parked() && inside(rect,mouse_x,mouse_y)){
-            hud_control_hint(game_text(name),rect,rect.x+rect.w/2,540);
-        }
     }
     int64_t actor=tactical_actor;if(!actor || !obj_handle_is_valid(actor))return;
     draw_bottom_bar(actor,combat_input_ready(actor),true,tactical_vitals);
