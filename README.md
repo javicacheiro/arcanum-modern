@@ -113,7 +113,9 @@ In **Game language**, choose a language such as [Français](docs/README.fr.md),
 [Español](docs/README.es.md), [Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
 An **Installed** entry switches immediately; **Download** installs and selects
 the pack. If a language is missing, choose **Manage languages… → Refresh**.
-The launcher sets the encoding automatically. Only the French pack includes campaign voices.
+The launcher sets the encoding automatically. The French and
+[German](https://github.com/adraenor/arcanum-renaissance-german-pack) packs include campaign voices.
+German requires Renaissance 2.7.4 or later and includes subtitles for films and ending slides.
 
 To import a ZIP offline, place it in `modern-ui/language-packs/`, open
 **Manage languages…**, find the ZIP with the arrows and choose **Import**, then
@@ -202,7 +204,7 @@ game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
 ask again** to hide the prompt.
 
-Start or resume generation from **Options → Graphics → HD maps**. Completed
+Start or resume generation from **Options → Graphics → Clearer local maps**. Completed
 tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
 in the game folder.
 
@@ -247,7 +249,8 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
-| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click the portrait |
+| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click a portrait |
+| Item menu: equip, read, use, send or drop | Right-click an item in your own inventory |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
 | Interact with scenery / attack it in combat | Left-click / Alt + left-click |
 | Choose a dialogue answer | 1–5, also on the number pad with Num Lock on |
@@ -258,13 +261,33 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
 When trading, select **Sellable** to see which items the merchant accepts.
-Items marked **!** cost more gold than the merchant has.
-Outside combat, press Tab or click the portrait to go through your party's
-inventories. The search and filter stay in place. Put down any item you are
+Items marked **!** cost more gold than the merchant has. Each shop has its own
+buying list. For example, inventors normally buy pocket watch parts and
+eyeglasses but decline Eye Gear. Expert Haggle bypasses these lists.
+Outside combat, press Tab or click a portrait above the window to go through your
+party's inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
 The character sheet works the same way and stays on the open tab. Points already
 spent are kept, as when you close it. To change your hero's portrait while you
 have companions, click **...** on it.
+
+Right-click an item to equip, take off, read or use it, send it to another party
+member, or drop it. The main action opens under the pointer, so a second click
+runs it. A greyed name cannot take the item, and the reason is shown beside it.
+Items cannot be sent during combat. In trades, containers and shared inventories,
+right-click still moves the item. With a controller, press **X / Square** for the same
+menu: move with the D-pad or left stick, choose with **A / Cross**, close with
+**B / Circle**. **Y / Triangle** still equips or uses the item directly.
+
+You can also drag an item onto a portrait above the window to give it to that
+person. The bar under each name shows their load. Anyone who cannot take the item
+is greyed. When the names do not fit, point at a portrait to read one.
+
+A triangle on an item means a penalty for the character shown, such as too little
+strength for a weapon. A barred red circle means that character cannot use it, for
+example armor of another size. A companion's belongings are judged for that
+companion. Highlight the item to read the reason. A refused item also explains why
+where you dropped it.
 
 **Companions.** Click a portrait to control a companion during exploration
 and real-time combat. A grouped companion leads the party, including your
@@ -320,7 +343,7 @@ In combat, a red outline marks your selected target.
 | Right stick | Point at objects, targets or map locations |
 | A / Cross | Confirm or interact with the object ahead or under the pointer |
 | B / Circle | Cancel or go back |
-| X / Square | Open inventory or assign a quick slot in the inventory, spells or skills panel |
+| X / Square | Open inventory. On an item in your own inventory, open its menu: use, assign a quick slot, send or drop. In trades, containers, spells and skills, assign a quick slot. |
 | Y / Triangle | Ready weapons, equip or remove gear, use or transfer an item, or open orders from a companion’s portrait |
 | Hold LB / L1 | Open quick slots. Hold LT / L2 for the second bar. |
 | Hold RB / R1 | Open the menu wheel |
@@ -357,15 +380,23 @@ portraits, inventory icons and cinematics. **When available** uses installed
 replacements by default.
 
 Replacement cinematics keep their original `.bik` filename in
-`modern-ui/hd-movies/`. If one cannot start within two seconds, the original
-plays instead. This limit covers the replacement file lookup, open, header and
+`modern-ui/hd-movies/`. The optional subfolders `800`, `1080` and `1440` hold the
+same names in different sizes. Before each movie the game takes the smallest size
+that fills the screen without enlargement, otherwise the largest one, then the
+loose file. Unusable files are skipped. If none can start within two seconds, the
+original plays instead. This limit covers the replacement file lookup, open, header and
 first decoded picture. Playback uses that same open file and the buffered
 first-picture packets. Closing a previous prepared movie is outside this
 startup limit, as are subsequent playback reads and final close. A blocked
 replacement is abandoned without waiting for it at game shutdown.
 
+**Subtitles** in **Options → Visual effects and messages** captions the
+cinematics and ending slides in the interface font. Renaissance ships
+English subtitles; the selected language pack supplies translated ones, and
+English is shown where a pack has none. See [language packs](docs/language-packs.md#3-translate-the-text).
+
 **Text size** adjusts the HUD, dialogues, descriptions and journal.
-**Button text** scales labels separately. Both range from 75% to 150%
+**Button label size** scales labels separately. Both range from 75% to 150%
 (default 100%). The journal’s **A− / A+** controls adjust reading size only.
 Long labels wrap or show their full text on hover. The original interface (F9)
 keeps its native fonts.
@@ -483,8 +514,9 @@ no original game data in its standard packages.
   based on Grand Fix by Double G (Gentle_Giant) and eml78, with Thorn’s Mini Fix.
 - [Ukrainian pack](https://github.com/ginkokun/arcanum-renaissance-ukrainian-pack) by ginkokun,
   based on [Arcanum UA](https://github.com/lu4nik/arcanum-ua) by Artem Sylchuk (lu4nik), CC BY-NC-SA 4.0.
-- [Italian pack](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack) by Tommaso (Sololuminoso),
-  based on his [arcanum-traduzione](https://github.com/Sololuminoso/arcanum-traduzione) project.
+- [Italian pack](https://github.com/adraenor/arcanum-renaissance-italian-pack) translated by
+  [Tommaso (Sololuminoso)](https://github.com/Sololuminoso/arcanum-traduzione) and adapted for Renaissance by
+  [Michele (MicheleLopsDev)](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack).
 - **Noto fonts**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate

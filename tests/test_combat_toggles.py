@@ -141,7 +141,7 @@ main = (ui / 'modern_ui.c').read_text()
 assert 'combat_turn_based_toggle();' in function(main, 'static void activate(int action)')
 assert main.count('combat_icons_load();') == main.count('combat_icons_free();') == 1
 # One hint at a time: the general key hint leaves these controls alone.
-assert 'if(binding>=0 && !combat_control_has_hint(action))' in main
+assert 'if(!combat_control_has_hint(action))action_binding_hint(' in main
 # The tutorial points at the companion toggle.
 assert 'target=1109;' in (ui / 'modern_tutorial_lessons.inc').read_text()
 print('PASS: both modes, actions, tutorial target and texture lifetime')
