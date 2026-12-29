@@ -254,6 +254,12 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
+**Inventory sorting.** Use the **Sort** button beside the search box to choose size,
+weight, value or type. It rearranges the inventory at once, and the arrange button
+and middle-click then use that order. Sorting by weight shows the weight of each
+stack. The heaviest and most valuable items come first. Smaller items can fill
+gaps, and a nearly full inventory falls back to sorting by size.
+
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
