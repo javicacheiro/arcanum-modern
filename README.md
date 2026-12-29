@@ -352,7 +352,7 @@ In combat, a red outline marks your selected target.
 | LB / RB (L1 / R1) on the character sheet | Switch party members. RT / R2 goes to the next section. Alone, LB / RB change section. |
 | LT / L2 on the character sheet | Hold and press left to remove a point or right to add one. Release the direction between adjustments. |
 | LB / RB (L1 / R1) in other panels | Cycle menu choices, tabs, journal chapters or schematic disciplines. Turn pages in key bindings. |
-| Start / Options | Pause menu |
+| Start / Options | Pause menu, with quick save and quick load |
 | Back / View | Open the journal or skip an optional gamepad tutorial lesson |
 
 When an NPC opens your inventory for identification or repair, highlight an item
