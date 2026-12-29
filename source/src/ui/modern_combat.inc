@@ -335,6 +335,7 @@ static bool tactical_region(float x,float y)
 static int64_t tactical_aimed;
 static bool tactical_preview_over_hud(void)
 {
+    if(gamepad.active && modern_gamepad_pointer_parked())return false; /* Nothing is pointed at. */
     /* A stick click locks the target independently of the last cursor position. */
     return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !tactical_aimed;
 }
@@ -377,6 +378,22 @@ static void tactical_tick(void)
                 :gamepad.active?pad_combat_preview(&tactical_preview):portrait_target_preview(&tactical_preview));
     }
 }
+/* Why the order under the pointer cannot be given, or NULL. */
+static const char* tactical_refusal(const ModernCombatPreview* p)
+{
+    static char text[512];
+    if(p->skill_blocked) {
+        char raw[256];
+        if(!intgame_firearms_requirement(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))return NULL;
+        from_game(raw,text,sizeof(text));
+        return text;
+    }
+    if(!p->in_range)return tactical_text(TC_RANGE);
+    if(p->blocked)return tr("Ligne de vue bloquée","Line of sight blocked");
+    if(!p->reachable)return tactical_text(TC_BLOCKED);
+    if(!p->resources)return tr("Fatigue insuffisante","Insufficient fatigue");
+    return p->affordable?NULL:tr("PA insuffisants","Insufficient AP");
+}
 static SDL_FPoint tactical_point(int64_t loc)
 {
     int64_t x,y;location_xy(loc,&x,&y);
@@ -407,8 +424,10 @@ static void draw_tactical_preview(void)
             if(i)SDL_RenderLine(renderer,last.x,last.y,pt.x,pt.y);last=pt;
         }
     }
-    char line[512];
-    const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):game_text(spell_name(modern_spell_selected()));
+    char line[1200],object[1024]="";
+    if(p->kind==3)object_examine_display(p->target,player_get_local_pc_obj(),object,sizeof(object));
+    const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):p->kind==3?game_text(object)
+        :game_text(spell_name(modern_spell_selected()));
     /* Movement is a quote: the original animation stack can charge a partial
      * first/last tile differently from the geometric path. */
     snprintf(line,sizeof(line),"%s  ·  %s %s%d %s",action,game_text(modern_intgame_text(15)),p->count>1?"~ ":"",p->cost,tactical_text(TC_AP));
@@ -446,7 +465,7 @@ static void draw_tactical_preview(void)
     float height=step*(1+(int)(*health!=0)+(int)(*detail!=0))+12;
     float width=fminf(900,fmaxf(text_measure(0,detail),fmaxf(text_measure(0,line),text_measure(0,health)))+42);
     float x=fminf(canvas_w-width-12,fmaxf(12,mouse_x-width/2)),y=fminf(bottom_bar_rect(0,0,0,0).y-12-height,mouse_y+36);
-    if(p->target && obj_handle_is_valid(p->target) && pad_target_locked()) {
+    if(p->target && obj_handle_is_valid(p->target) && gamepad.active && modern_gamepad_pointer_parked()) {
         x=(canvas_w-width)/2;
         y=bottom_bar_rect(0,0,0,0).y-12-height;
         TigRect target;object_get_rect(p->target,0,&target);
@@ -504,11 +523,12 @@ static SDL_FRect tactical_order_rect(int column)
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
 {
-    /* Inspection occupies only the upper part: turn controls never disappear. */
+    /* Inspection occupies only the upper part: turn controls never disappear.
+     * Above the bar, it leaves the active character here too. */
     float control_height=30,step=text_line_height();
     SDL_FRect info=content;info.h-=control_height+6;
     step=fminf(step,(info.h-12)/2);
-    if(!draw_bottom_hover(info)) {
+    if(!draw_bottom_hover(info) || hover_panel_above) {
         tactical_portrait(actor,(SDL_FRect){info.x,info.y+2,42,55});
         float x=info.x+52,width=info.w-52;
         char name[1024];object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));
@@ -517,16 +537,20 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
         char points[96];snprintf(points,sizeof(points),"%s  %d / %d",tactical_text(TC_AP),pa,maximum);
         button_label(1,points,(SDL_FRect){x,info.y+step,width*.46f,step},false,GOLD);
         bool preview=tactical_has_preview && tactical_preview.actor==actor && !native_panel() && !tactical_preview_over_hud();
-        int after=preview?pa-tactical_preview.cost:pa;
+        const char* refusal=preview?tactical_refusal(&tactical_preview):NULL;
+        /* A refused order spends nothing; points that are missing are still shown. */
+        int cost=preview && tactical_preview.reachable && tactical_preview.resources?tactical_preview.cost:0,after=pa-cost;
         char status[128]="";
         if(!ready)SDL_strlcpy(status,!combat_player_controls(actor) && player_is_local_pc_obj(critter_pc_leader_get(actor))
             ?tr("Tour du compagnon","Companion turn"):tactical_text(combat_player_controls(actor)?TC_BUSY:TC_WAIT),sizeof(status));
+        else if(refusal)SDL_strlcpy(status,refusal,sizeof(status));
         else if(preview)snprintf(status,sizeof(status),"%s %s%d %s",tr("Après :","After:"),tactical_preview.count>1?"~":"",SDL_max(0,after),tactical_text(TC_AP));
         button_label(0,status,(SDL_FRect){x+width*.47f,info.y+step,width*.53f,step},true,
-            preview && !tactical_preview.affordable?(SDL_Color){236,128,95,255}:MUTED);
+            refusal?(SDL_Color){236,128,95,255}:MUTED);
         int cells=SDL_min(maximum,30);
         for(int i=0;i<cells;i++)fill((SDL_FRect){x+i*width/cells,info.y+info.h-10,width/cells-3,8},
-            i*maximum<pa*cells?(preview && i*maximum>=after*cells?(SDL_Color){215,157,70,255}:(SDL_Color){126,173,108,255}):(SDL_Color){57,49,35,255});
+            i*maximum<pa*cells?(i*maximum>=after*cells?(SDL_Color){215,157,70,255}:(SDL_Color){126,173,108,255})
+                :i*maximum<cost*cells?(SDL_Color){236,70,48,255}:(SDL_Color){57,49,35,255});
     }
     float gap=6,log_width=content.w*.175f-2*gap;
     SDL_FRect log={content.x,content.y+content.h-(COMBAT_CONTROL_SIZE+control_height)/2,log_width,control_height};

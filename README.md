@@ -368,6 +368,12 @@ their own supplies, including rare consumables. Recognized quest items and
 scripted items are excluded from automatic consumption. Use manual control
 to save a particular item for later.
 
+**Action points.** During turns, the panel keeps the action points of whoever acts while you point at
+something: orange is the cost of the action, green what remains and red what is missing.
+If the action is not possible, the panel says why. Moves, attacks, spells, and using or
+picking up something in the world show their cost first; skills and inventory items do
+not. With a controller, the cost is that of what **A / Cross** would do.
+
 **Maps and journal.** Drag with the left or middle mouse button to pan. Middle-click or Ctrl + click the map to
 write a note there, or use **Note** to click or enter coordinates. With a controller, choose **Note → By click**, point
 with the right stick and press **A / Cross**. In the journal, star a quest to mark it as a favorite

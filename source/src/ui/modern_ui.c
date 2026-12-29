@@ -3511,7 +3511,8 @@ static void render_overlay(SDL_Renderer* target)
     else {
         if(!hud_hidden)draw_floating_health();
         draw_world_bubbles();
-        world_hover_rect=(SDL_FRect){0};
+        /* During turns the action quote still has to clear the last description. */
+        if(!hud || hud_hidden || !tactical_active())world_hover_rect=(SDL_FRect){0};
         if(!hud_region(mouse_x,mouse_y) && !hud)draw_world_hover();
         drawing_hud=true;
         draw_gameplay_hud();

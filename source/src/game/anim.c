@@ -7148,8 +7148,6 @@ bool sub_429450(AnimRunInfo* run_info)
     return true;
 }
 
-static bool attack_in_range(int64_t source_obj, int64_t target_obj);
-
 /* In real time the target can move between the decision, the wind-up
  * and the action frame. Leave pursuit to the next tactical decision. */
 static bool attack_still_valid(int64_t actor, int64_t target)
@@ -7378,7 +7376,7 @@ bool sub_4298D0(AnimRunInfo* run_info)
     return true;
 }
 
-static bool attack_in_range(int64_t source_obj, int64_t target_obj)
+bool attack_in_range(int64_t source_obj, int64_t target_obj)
 {
     int64_t source_loc;
     int64_t target_loc;
