@@ -40,7 +40,6 @@ enum { TIG_ART_TYPE_ITEM, TIG_ART_TYPE_INTERFACE, OBJ_F_ITEM_INV_AID, QUANTITY_F
 enum { ITEM_HANDLE = 1, ICON_AID = 10 };
 static const SDL_Color GOLD = {210, 178, 105, 255};
 static const SDL_Color MUTED = {163, 145, 111, 255};
-static const SDL_Color UI_RED_WASH = {104, 24, 18, 170};
 static const SDL_Color UI_RED_BORDER = {180, 40, 29, 255};
 static SDL_Texture texture;
 static SDL_Texture* skill_icons_texture;
@@ -166,7 +165,7 @@ static void frame(int x, int y, bool has_item, bool has_icon, bool draw_allowed)
     mouse_y = 45;
     inventory_hover = 0;
     reads = submissions = artwork = marker_fill = marker_outline = labels = 0;
-    inventory_grid(2, bounds, x, y, 1, 0);
+    inventory_grid(bounds, x, y, 1, 0, 2);
     assert(!clipped);
 }
 int main(int argc, char** argv)

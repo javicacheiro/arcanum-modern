@@ -9,14 +9,16 @@ typedef struct ItemFit {
     bool other; /* worn by someone else than the character shown */
 } ItemFit;
 
-/* A worn item concerns its wearer, any other the character being shown. */
+/* An item worn by someone or carried by a companion concerns them, any other
+ * the character being shown. */
 static ItemFit item_fit(int64_t item,int64_t viewer)
 {
     ItemFit fit={.critter=viewer};
     int64_t owner;
     if(!item || !viewer || !obj_handle_is_valid(item) || !obj_handle_is_valid(viewer))return fit;
-    bool worn=item_parent(item,&owner) && owner && IS_WEAR_INV_LOC(item_inventory_location_get(item));
-    if(worn)fit.critter=owner;
+    bool held=item_parent(item,&owner) && owner,worn=held && IS_WEAR_INV_LOC(item_inventory_location_get(item));
+    if(worn || (held && obj_type_is_critter(obj_field_int32_get(owner,OBJ_F_TYPE))
+        && player_is_local_pc_obj(critter_pc_leader_get(owner))))fit.critter=owner;
     fit.other=fit.critter!=viewer;
     if(!obj_type_is_critter(obj_field_int32_get(fit.critter,OBJ_F_TYPE)))return fit;
     fit.reason=item_unsuited(item,fit.critter);

@@ -28,6 +28,7 @@ set(ui_images
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/character-sheet.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/character-panels.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/confirmation.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/gamepad-buttons.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/gamepad-wheel.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/inventory-actions.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/../game/modern-ui/inventory-rack.png")
@@ -482,6 +483,10 @@ target_link_libraries(check-gamepad PRIVATE SDL3::SDL3)
 if(NOT MSVC)
     target_link_libraries(check-gamepad PRIVATE m)
 endif()
+
+add_executable(check-brightness EXCLUDE_FROM_ALL "../tests/test_brightness.c" "src/game/brightness.c" "src/game/settings.c")
+target_include_directories(check-brightness PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(check-brightness PRIVATE ${TIG_LIBRARY})
 
 add_executable(check-movie EXCLUDE_FROM_ALL "../tools/check-movie.c" "src/ui/modern_gamepad.c" "src/ui/modern_movie_file.c" "src/ui/modern_movie_worker.c")
 target_include_directories(check-movie PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
