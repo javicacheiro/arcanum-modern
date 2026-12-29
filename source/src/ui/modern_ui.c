@@ -2108,6 +2108,16 @@ static bool draw_main_menu(void)
 
 static bool tutorial_available;
 
+/* Quick save and quick load, for controllers and the mouse: shown after Continue. */
+enum { PAUSE_QUICK_SAVE_ACTION = 668, PAUSE_QUICK_LOAD_ACTION = 669 };
+static int pause_quick_key; /* Delivered to the game once the menu has closed. */
+static void pause_quick_buttons(SDL_FRect rect,float pitch)
+{
+    menu_button(rect,PAUSE_QUICK_SAVE_ACTION,tr("Sauvegarde rapide","Quick save"),!modern_tutorial_active());
+    rect.y+=pitch;
+    menu_button(rect,PAUSE_QUICK_LOAD_ACTION,tr("Chargement rapide","Quick load"),true);
+}
+
 static bool draw_navigation_menu(MainMenuWindowType type)
 {
     if(!ornate_menu_style())return false;
@@ -2119,7 +2129,9 @@ static bool draw_navigation_menu(MainMenuWindowType type)
     SDL_FRect title={bounds.x+640*scale,bounds.y+162*scale,392*scale,83*scale};
     main_menu_label(title,menu_text(pause?4000:type==MM_WINDOW_SINGLE_PLAYER?10:50),GOLD,false,true);
     bool replay=tutorial_available && type==MM_WINDOW_SINGLE_PLAYER;
-    float first=296+(5-info->num_buttons-(int)replay)*42;
+    bool quick=type==MM_WINDOW_MAINMENU_IN_PLAY;
+    float pitch=quick?75:84,height=quick?70:72;
+    float first=quick?246:296+(5-info->num_buttons-(int)replay)*42;
     if(replay) {
         SDL_FRect rect={bounds.x+645*scale,bounds.y+first*scale,382*scale,72*scale};
         menu_button(rect,680,tr("Tutoriel","Tutorial"),true);
@@ -2128,10 +2140,15 @@ static bool draw_navigation_menu(MainMenuWindowType type)
     for(int i=0;i<info->num_buttons;i++) {
         int index=pause?(i==0?info->num_buttons-1:i-1):i;
         bool hidden=true;tig_button_is_hidden(info->buttons[index].button_handle,&hidden);
-        SDL_FRect rect={bounds.x+645*scale,bounds.y+(first+i*84)*scale,382*scale,72*scale};
+        int row=quick && i>0?i+2:i;
+        SDL_FRect rect={bounds.x+645*scale,bounds.y+(first+row*pitch)*scale,382*scale,height*scale};
         int label=pause && i==0?34:info->num+index;
         bool saving=info->buttons[index].field_10==MM_WINDOW_SAVE_GAME;
         menu_button(rect,500+index,menu_text(label),!hidden && !(saving && modern_tutorial_active()));
+        if(quick && i==0) {
+            rect.y+=pitch*scale;
+            pause_quick_buttons(rect,pitch*scale);
+        }
     }
     return true;
 }
@@ -2668,7 +2685,9 @@ static void draw_menu(void)
         MainMenuWindowInfo* info=sub_5496C0(type);
         int count=info->num_buttons;
         bool replay=tutorial_available && type==MM_WINDOW_SINGLE_PLAYER;
-        float first=y+144+(5-count-(int)replay)*35;
+        bool quick=type==MM_WINDOW_MAINMENU_IN_PLAY;
+        float pitch=quick?64:81,height=quick?52:58;
+        float first=y+(quick?130:144+(5-count-(int)replay)*35);
         if(replay) {
             menu_button((SDL_FRect){x+55,first,w-110,58},680,tr("Tutoriel","Tutorial"),true);
             first+=81;
@@ -2682,7 +2701,9 @@ static void draw_menu(void)
             bool hidden=true;
             tig_button_is_hidden(info->buttons[index].button_handle,&hidden);
             bool saving=info->buttons[index].field_10==MM_WINDOW_SAVE_GAME;
-            menu_button((SDL_FRect){x+55,first+row*81,w-110,58},500+index,label,!hidden && !(saving && modern_tutorial_active()));
+            SDL_FRect rect={x+55,first+(quick && row>0?row+2:row)*pitch,w-110,height};
+            menu_button(rect,500+index,label,!hidden && !(saving && modern_tutorial_active()));
+            if(quick && row==0){rect.y+=pitch;pause_quick_buttons(rect,pitch);}
         }
         if(type!=MM_WINDOW_MAINMENU) centered(0,menu_text(pause?34:4003),canvas_w/2,y+h-46,MUTED);
         return;
@@ -3404,6 +3425,12 @@ void modern_ui_menu_tick(void)
     case 402: if(!locked) modern_mainmenu_activate(1); break;
     case 403: modern_mainmenu_activate(locked?0:2); break;
     case 404: modern_mainmenu_activate(locked?1:3); break;
+    case PAUSE_QUICK_SAVE_ACTION:case PAUSE_QUICK_LOAD_ACTION:
+        if(type==MM_WINDOW_MAINMENU_IN_PLAY) {
+            pause_quick_key=action==PAUSE_QUICK_SAVE_ACTION?SDL_SCANCODE_F7:SDL_SCANCODE_F8;
+            modern_mainmenu_activate(sub_5496C0(type)->num_buttons-1); /* Continue */
+        }
+        break;
     case 405: if(type==MM_WINDOW_OPTIONS)modern_options_return();else mainmenu_ui_close(true); break;
     case 406: if(!modern_graphics.deadline && modern_options_select(0))options_tab=0;break;
     case 407: if(!modern_graphics.deadline)options_tab=-1;break;
@@ -4832,9 +4859,21 @@ static void follow_walk_tick(void)
     follow_walk_log("blocked",pc,direction,held,taps,0);
 }
 
+/* The game's own handler saves or loads, with its rules and messages. */
+static void pause_quick_tick(void)
+{
+    if(!pause_quick_key || mainmenu_ui_is_active())return;
+    TigMessage message={.type=TIG_MESSAGE_KEYBOARD};
+    message.data.keyboard.scancode=pause_quick_key;
+    message.data.keyboard.key=pause_quick_key==SDL_SCANCODE_F7?SDLK_F7:SDLK_F8;
+    pause_quick_key=0;
+    tig_message_enqueue(&message);
+}
+
 void modern_ui_tick(void)
 {
     modern_ui_menu_tick();
+    pause_quick_tick();
     modern_map_route_tick();
     /* A turn change can clear pending actor commands, but the mode switch
      * belongs to the whole encounter, even during an enemy's action. */
