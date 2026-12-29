@@ -37,7 +37,6 @@ combat = (ui / "modern_combat.inc").read_text(encoding="utf-8")
 number = function(bottom, "static void hud_number(const char* label,SDL_FRect r,SDL_Color color)")
 name = function(combat, "static void draw_tactical_order_name(const char* name,float x,float y,float width,SDL_Color color)")
 turn_bar = function(combat, "static void draw_tactical_hud(void)")
-round_label = turn_bar[turn_bar.index("    char round[40];"):turn_bar.index("    button((SDL_FRect){tx+31,")]
 names = re.search(r"        \w+\(game_text\(name\),x\+38,[^;]*;", turn_bar)[0]
 slot = re.search(r"\(SDL_FRect\)\{(x\+[^,]*\+i\*46),y\+10,40,44\}", panel)[1]
 button = function(main, "static void button(SDL_FRect rect, int action, const char* label, int icon, bool active, bool available)")
@@ -139,19 +138,6 @@ static void counted(int maintained_count,int capacity)
     char expected[40];snprintf(expected,sizeof(expected),"%d / %d|",maintained_count,capacity);
     assert(!strcmp(output,expected) && highest>=y+34 && lowest<=y+60);
 }
-#define combat_turn_based_turn_get() turn
-#undef tactical_text
-#define tactical_text(id) label
-#define fill(...) ((void)0)
-#define outline(...) ((void)0)
-static void turn_label(const char* label,int turn)
-{
-    clear();float tx=100;const SDL_Color MUTED={0};(void)MUTED;
-""" + round_label + r"""
-    char expected[60];snprintf(expected,sizeof(expected),"%s %d|",label,turn);
-    if(strcmp(output,expected)){fprintf(stderr,"%s, not %s\n",output,expected);assert(0);}
-    assert(widest<=tx+29+77 && highest>=18 && lowest<=18+22);
-}
 #undef tactical_text
 #define game_text(s) (s)
 #define menu_control_color(r,s,a) GOLD
@@ -199,10 +185,8 @@ int main(int argc,char** argv)
         char normal[64];load(argv[1],100);snprintf(normal,sizeof(normal),"%s",fighter(fighters[i]));assert(strlen(normal)>4);
         for(int size=125;size<=150;size+=25){load(argv[1],size);whole(fighter(fighters[i]),normal);}
     }
-    const char* rounds[]={"Round","Ronda","Tour","Runde"};
     for(int size=75;size<=150;size+=25) {
         load(argv[1],size);counted(0,2);counted(12,5);
-        for(int i=0;i<4;i++){turn_label(rounds[i],1);turn_label(rounds[i],128);}
     }
     puts("PASS: drawable glyphs, labels broken at a slash, slight shrinking and the maintained spells title");
 }

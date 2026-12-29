@@ -32,7 +32,15 @@ tracker = "".join(function(native, name) for name in (
     "void sub_57EFA0(int type, int data, int64_t item_obj)",
     "bool hotkey_ui_save(TigFile* stream)", "bool hotkey_ui_load(GameLoadInfo* load_info)",
     "void modern_last_action_record(int64_t actor, int type, int data)",
-    "bool modern_last_action_repeat(void)"))
+    "bool modern_last_action_available(void)", "bool modern_last_action_repeat(void)"))
+
+# A controller repeats it from the quick slot wheel, which shows X only when there is something to repeat.
+pad = (ui / "modern_gamepad_ui.inc").read_text(encoding="utf-8")
+wheel = (ui / "modern_gamepad_wheel.inc").read_text(encoding="utf-8")
+choice = pad[pad.index("if(!pad_menu_radial && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST)) && modern_last_action_available()) {"):]
+assert "pad_radial=false;pending_action=952;" in choice[:choice.index("return;")]
+assert pad.index("if(!pad_menu_radial && (pressed") < pad.index("if(released&PAD_BUTTON(pad_menu_radial?")
+assert "bool repeat=!menus && !pad_binding.type && modern_last_action_available();" in wheel
 selector = function(combat, "static bool selector_spell_ap(int64_t actor)") \
     + function(combat, "static bool selector_spell_action(int action)")
 
@@ -157,11 +165,11 @@ static void activation(void)
     hotkey_ui_reset_recent_actions();sub_57EFA0(HOTKEY_SPELL,7,0);sub_57EFA0(HOTKEY_SPELL,3,0);
     for(int mode=0;mode<2;mode++) {
         turn_based=mode;activated=sounds=0;
-        assert(modern_last_action_repeat() && activated==1303 && sounds==1);
+        assert(modern_last_action_available() && modern_last_action_repeat() && activated==1303 && sounds==1);
         expect(HOTKEY_SPELL,3,HOTKEY_SPELL,7);
         /* Never with a companion, during an enemy turn or while writing. */
         activated=0;
-        actor=2;assert(!modern_last_action_repeat());
+        actor=2;assert(!modern_last_action_available() && !modern_last_action_repeat());
         actor=0;assert(!modern_last_action_repeat());actor=1;
         typing=true;assert(!modern_last_action_repeat());typing=false;
         menu=true;assert(!modern_last_action_repeat());menu=false;

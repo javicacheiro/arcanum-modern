@@ -108,6 +108,111 @@ with tempfile.TemporaryDirectory(prefix='renaissance-ui-test-') as directory:
         ], output
     print('PASS: website and Discord clicks, keyboard activation, held keys and tab order on all tabs')
 
+    def controller(steps, mode=0, offer=0, closable='true', settings=None, connect=True):
+        """Tap each control for one frame on a virtual SDL controller, see probe_pad in gamepad.h."""
+        body = ('pick:local:off\tEnglish\tOriginal\npick:info:es\tEspañol\tUnavailable\nlanguage\tManage languages…\t'
+                if mode == 3 else 'Line\n' * 40 if mode in (0, 2) else 'Status\nEmail')
+        state.write_text(f'100 false true {closable} {offer} {mode} 1 0 0\nReady\nVersion 2.7.3\nNews\nPlay\nAutomatic\n{body}',
+                         encoding='utf-8', newline='\n')
+        picker_state.write_text('1 0\nGame language: English\n\nCancel', encoding='utf-8', newline='\n')
+        state.with_suffix('.txt.privacy').write_text('Notice\r\n' * 20, encoding='utf-8', newline='')
+        with tempfile.TemporaryDirectory(prefix='renaissance-pad-test-') as root:
+            if settings is not None:
+                (Path(root)/'modern-ui').mkdir()
+                (Path(root)/'modern-ui/gamepad.ini').write_text(settings, encoding='utf-8')
+            script = ''.join(c if c in '.-' or c.isupper() or c == 'x' else c + '-' for c in steps).lower()
+            result = subprocess.run(
+                [str(args.renderer.resolve()), str(state), str(args.background.resolve()), str(args.font.resolve()),
+                 '--check-gamepad', ('c' + '.' * 12 if connect else '') + script + '.'],
+                cwd=root, env=dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_RENDER_DRIVER='software'),
+                text=True, encoding='utf-8', capture_output=True, timeout=60)
+        assert result.returncode == 0, (steps, result.stderr)
+        *actions, frame = result.stdout.splitlines()
+        return actions, frame
+
+    # Lower case taps, upper case holds until '-'. A confirms and B is Escape.
+    assert controller('a')[0] == ['play']
+    assert controller('dada')[0] == ['auto', 'website']
+    assert controller('rda')[0] == controller('>>a')[0] == ['website']
+    assert controller('la')[0] == ['releases']  # Backwards from Play, like Shift+Tab.
+    assert controller('ddddua')[0] == ['discord']
+    assert controller('b')[0] == ['quit']
+    assert controller('b', closable='false')[0] == []  # Busy: the window stays open, as with Escape.
+    # An offer or question: refuse, accept, or close without an answer.
+    assert controller('a', offer=1)[0] == ['play']
+    assert controller('da', offer=1)[0] == ['auto']
+    assert controller('b', offer=1)[0] == ['quit']
+    # Language list and language packs.
+    assert controller('dda', mode=3)[0] == ['language']
+    assert controller('dua', mode=3)[0] == ['pick:local:off']
+    assert controller('va', mode=3)[0] == ['pick:info:es']
+    assert controller('b', mode=3)[0] == ['close-picker']
+    assert controller('la', mode=2)[0] == ['refresh']
+    # A held direction repeats after a delay; a held button does not.
+    assert controller('R' + '.' * 9 + '-a')[0] == ['auto']
+    assert controller('R' + '.' * 13 + '-a')[0] == ['website']
+    assert controller('A' + '.' * 40 + '-')[0] == ['play']
+    assert controller('B' + '.' * 40 + '-', mode=3)[0] == ['close-picker']
+    # Scrolling: right stick by line, shoulders by page.
+    top = controller('.')[1]
+    assert len({top, controller('v')[1], controller(']')[1]}) == 3
+    assert controller('v^')[1] == controller('][')[1] == top
+    # Feedback form: the D-pad enters and leaves the fields, where A types nothing.
+    assert controller('la', mode=1)[0] == ['github']
+    for field in ('d' * 7, 'd' * 8):
+        assert controller(field + 'aa', mode=1) == controller(field, mode=1)
+    assert controller('d' * 9 + 'a', mode=1)[0] == ['feedback:']
+    # The privacy text opens in the window, scrolls and closes without quitting.
+    privacy = controller('ll', mode=1)[1]
+    opened = controller('lla', mode=1)
+    assert opened[0] == [] and opened[1] != privacy != controller('llav', mode=1)[1]
+    assert controller('llav', mode=1)[1] != opened[1]
+    for close in 'ab':
+        assert controller('lla' + close, mode=1) == ([], privacy)
+    assert controller('llabb', mode=1)[0] == ['quit']
+    # Hot-plugging. A button already held when the controller appears does nothing until released.
+    assert controller('xC' + '.' * 12 + 'a')[0] == ['play']
+    assert controller('Dx' + '.' * 40 + 'C' + '.' * 12 + 'a')[0] == ['auto']
+    assert controller('CA' + '.' * 20, connect=False)[0] == []
+    assert controller('CA' + '.' * 20 + '-a', connect=False)[0] == ['play']
+    # The game's settings: swapped confirm/back, automatic layout and disabled controller.
+    assert controller('b', settings='Enabled=1\nSwapConfirm=1\n')[0] == ['play']
+    assert controller('a', settings='Enabled=1\nSwapConfirm=1\n')[0] == ['quit']
+    assert controller('a', settings='Enabled=1\nSwapConfirm=-1\n')[0] == ['play']
+    assert controller('dab', settings='Enabled=0\n') == controller('.', connect=False)
+    # Without input the window is the same with or without a controller.
+    assert controller('.', connect=False)[1] == top
+    print('PASS: controller navigation, offers, language list, scrolling, repeat, privacy text, hot-plugging and settings')
+
+    def status_frame(status, mode=0, notes='Notes', styles=''):
+        state.write_text(f'100 false true true 0 {mode} 1 0 0{styles}\nReady\nVersion 2.7.3\nNews\nPlay\nAutomatic\n{notes}\nEmail',
+                         encoding='utf-8', newline='\n')
+        picker_state.write_text(f'1 0\nGame language: English\n{status}\nCancel', encoding='utf-8', newline='\n')
+        return subprocess.check_output(
+            [str(args.renderer.resolve()), str(state), str(args.background.resolve()),
+             str(args.font.resolve()), '--check-render'],
+            env=dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_RENDER_DRIVER='software'),
+        )
+
+    # The end of a long error is on screen on the News and Manage languages tabs.
+    error = 'Language change failed: https://example.org/' + 'language-pack/' * 12
+    for mode in (0, 2):
+        assert status_frame(error + 'first', mode) != status_frame(error + 'other', mode), mode
+        assert status_frame(error, mode, 'Notes') != status_frame(error, mode, 'Other'), mode
+    # Notes keep their styles below the error, and a short status leaves them alone.
+    assert status_frame(error, styles='|md1:0,5,1;') != status_frame(error)
+    assert status_frame('Language selected', styles='|md1:0,5,1;') != status_frame('Language selected')
+    # Beyond the visible rows the text scrolls; an overlong status is cut, not dropped.
+    assert status_frame('Ошибка ' * 2000) != status_frame('')
+    assert status_frame(error, 1) == status_frame(error + 'other', 1)
+    status_frame('Downloading', notes='Line\n' * 40)
+    subprocess.run(
+        [str(args.renderer.resolve()), str(state), str(args.background.resolve()),
+         str(args.font.resolve()), '--check-status'],
+        env=dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_RENDER_DRIVER='software'), check=True,
+    )
+    print('PASS: long language errors are readable in full, short ones and feedback are unchanged')
+
     def language_caption_frame(label):
         state.write_text('100 false true true 0 0 0 0 0\nReady\nVersion 2.6.2\nNews\nPlay\nAutomatic\nNotes',
                          encoding='utf-8', newline='\n')

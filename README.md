@@ -122,7 +122,9 @@ In **Game language**, choose a language such as [Français](docs/README.fr.md),
 [Español](docs/README.es.md), [Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
 An **Installed** entry switches immediately; **Download** installs and selects
 the pack. If a language is missing, choose **Manage languages… → Refresh**.
-The launcher sets the encoding automatically. Only the French pack includes campaign voices.
+The launcher sets the encoding automatically. The French and
+[German](https://github.com/adraenor/arcanum-renaissance-german-pack) packs include campaign voices.
+German requires Renaissance 2.7.4 or later and includes subtitles for films and ending slides.
 
 To import a ZIP offline, place it in `modern-ui/language-packs/`, open
 **Manage languages…**, find the ZIP with the arrows and choose **Import**, then
@@ -185,6 +187,7 @@ launcher. The panel shows more lines at the same text size.
 
 By default, the launcher waits for you to press **Play**. Check **Launch the game
 automatically** to start after the countdown. The launcher remembers your choice.
+With a controller, use the **D-pad**, **A** and **B**, and scroll with the right stick; writing feedback needs a keyboard.
 Choose **Play without updating** to use the installed version. An unavailable connection does not prevent playing. Updates preserve
 saves, settings, custom portraits and backgrounds; failed installations are rolled
 back. Opening the game executable directly also opens the launcher. The game
@@ -212,7 +215,7 @@ game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
 ask again** to hide the prompt.
 
-Start or resume generation from **Options → Graphics → HD maps**. Completed
+Start or resume generation from **Options → Graphics → Clearer local maps**. Completed
 tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
 in the game folder.
 
@@ -247,7 +250,7 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Stealth / pickpocket | Shift + H / P |
 | Ready / unready weapons | R |
 | Last active shortcut | Shift + A |
-| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click |
+| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click. With a controller: **R3**, **A / Cross**, then Attack |
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
@@ -278,7 +281,8 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Open pause menu | Escape |
 
 **Last action.** Shift + A repeats your hero's last choice from the spells and skills
-panels. It does nothing while a companion is selected.
+panels. With a controller, hold **LB / L1** and press **X / Square**. It does nothing
+while a companion is selected.
 
 **Inventory sorting.** Use the **Sort** button beside the search box to choose size,
 weight, value or type. It rearranges the inventory at once, and the arrange button
@@ -290,7 +294,9 @@ gaps, and a nearly full inventory falls back to sorting by size.
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
 When trading, select **Sellable** to see which items the merchant accepts.
-Items marked **!** cost more gold than the merchant has.
+Items marked **!** cost more gold than the merchant has. Each shop has its own
+buying list. For example, inventors normally buy pocket watch parts and
+eyeglasses but decline Eye Gear. Expert Haggle bypasses these lists.
 Outside combat, press Tab or click a portrait above the window to go through your
 party's inventories. The search and filter stay in place. Put down any item you are
 holding first. Closing the panel returns control to the character you had selected.
@@ -383,8 +389,8 @@ picking up something in the world show their cost first; skills and inventory it
 not. With a controller, the cost is that of what **A / Cross** would do.
 
 **Maps and journal.** Drag with the left or middle mouse button to pan. Middle-click or Ctrl + click the map to
-write a note there, or use **Note** to click or enter coordinates. With a controller, choose **Note → By click**, point
-with the right stick and press **A / Cross**. In the journal, star a quest to mark it as a favorite
+write a note there, or use **Note** to click or enter coordinates. With a controller, point
+with the right stick and press **X / Square**. In the journal, star a quest to mark it as a favorite
 or pin it to track it. The [Companions chapter](docs/companion-journal.md)
 shows each companion’s status and last known location.
 
@@ -416,7 +422,7 @@ In combat, a red outline marks your selected target.
 | LB / RB (L1 / R1) on the character sheet | Switch party members. RT / R2 goes to the next section. Alone, LB / RB change section. |
 | LT / L2 on the character sheet | Hold and press left to remove a point or right to add one. Release the direction between adjustments. |
 | LB / RB (L1 / R1) in other panels | Cycle menu choices, tabs, journal chapters or schematic disciplines. Turn pages in key bindings. |
-| Start / Options | Pause menu |
+| Start / Options | Pause menu, with quick save and quick load |
 | Back / View | Open the journal or skip an optional gamepad tutorial lesson |
 
 When an NPC opens your inventory for identification or repair, highlight an item
@@ -442,15 +448,23 @@ portraits, inventory icons and cinematics. **When available** uses installed
 replacements by default.
 
 Replacement cinematics keep their original `.bik` filename in
-`modern-ui/hd-movies/`. If one cannot start within two seconds, the original
-plays instead. This limit covers the replacement file lookup, open, header and
+`modern-ui/hd-movies/`. The optional subfolders `800`, `1080` and `1440` hold the
+same names in different sizes. Before each movie the game takes the smallest size
+that fills the screen without enlargement, otherwise the largest one, then the
+loose file. Unusable files are skipped. If none can start within two seconds, the
+original plays instead. This limit covers the replacement file lookup, open, header and
 first decoded picture. Playback uses that same open file and the buffered
 first-picture packets. Closing a previous prepared movie is outside this
 startup limit, as are subsequent playback reads and final close. A blocked
 replacement is abandoned without waiting for it at game shutdown.
 
+**Subtitles** in **Options → Visual effects and messages** captions the
+cinematics and ending slides in the interface font. Renaissance ships
+English subtitles; the selected language pack supplies translated ones, and
+English is shown where a pack has none. See [language packs](docs/language-packs.md#3-translate-the-text).
+
 **Text size** adjusts the HUD, dialogues, descriptions and journal.
-**Button text** scales labels separately. Both range from 75% to 150%
+**Button label size** scales labels separately. Both range from 75% to 150%
 (default 100%). The journal’s **A− / A+** controls adjust reading size only.
 Long labels wrap or show their full text on hover. The original interface (F9)
 keeps its native fonts.
@@ -592,8 +606,9 @@ no original game data in its standard packages.
   based on Grand Fix by Double G (Gentle_Giant) and eml78, with Thorn’s Mini Fix.
 - [Ukrainian pack](https://github.com/ginkokun/arcanum-renaissance-ukrainian-pack) by ginkokun,
   based on [Arcanum UA](https://github.com/lu4nik/arcanum-ua) by Artem Sylchuk (lu4nik), CC BY-NC-SA 4.0.
-- [Italian pack](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack) by Tommaso (Sololuminoso),
-  based on his [arcanum-traduzione](https://github.com/Sololuminoso/arcanum-traduzione) project.
+- [Italian pack](https://github.com/adraenor/arcanum-renaissance-italian-pack) translated by
+  [Tommaso (Sololuminoso)](https://github.com/Sololuminoso/arcanum-traduzione) and adapted for Renaissance by
+  [Michele (MicheleLopsDev)](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack).
 - **Noto fonts**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate

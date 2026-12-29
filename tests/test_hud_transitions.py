@@ -32,6 +32,7 @@ static void tig_video_set_cursor_overlay(void (*callback)(void)) { native_cursor
 static void tig_window_invalidate_rect(const void* rect) { assert(rect==NULL); redraws++; }
 static int mode=INTGAME_MODE_MAIN, rotating=ROTWIN_TYPE_MSG, pending_action=-1;
 static void modern_ui_menu_tick(void) {}
+static void pause_quick_tick(void) {}
 static void modern_map_route_tick(void) {}
 static void follow_walk_tick(void) {}
 static bool mainmenu_ui_is_active(void) { return menu; }

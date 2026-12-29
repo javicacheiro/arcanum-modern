@@ -3331,10 +3331,9 @@ static int intgame_called_shot(int64_t target)
 }
 
 /* The held key turns a conversation click into an attack. Outside combat only. */
-static bool intgame_force_attack_target(int64_t actor, int64_t target)
+static bool intgame_force_attack_allowed(int64_t actor, int64_t target)
 {
-    return modern_force_attack_key()
-        && intgame_mode_get() == INTGAME_MODE_MAIN
+    return intgame_mode_get() == INTGAME_MODE_MAIN
         && !intgame_attack_mode(actor)
         && inven_ui_drag_item_obj_get() == OBJ_HANDLE_NULL
         && target != OBJ_HANDLE_NULL && target != actor
@@ -3343,6 +3342,17 @@ static bool intgame_force_attack_target(int64_t actor, int64_t target)
         && !(obj_field_int32_get(target, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF))
         && !critter_is_dead(target)
         && !player_is_local_pc_obj(critter_pc_leader_get(target));
+}
+
+static bool intgame_force_attack_target(int64_t actor, int64_t target)
+{
+    return modern_force_attack_key() && intgame_force_attack_allowed(actor, target);
+}
+
+/* A click would start a conversation, and an attack is possible instead. */
+bool modern_intgame_talk_or_attack(int64_t actor, int64_t target)
+{
+    return intgame_force_attack_allowed(actor, target) && !combat_attacks_party(target, actor);
 }
 
 static bool intgame_force_attack_hovered(int64_t actor)
@@ -9308,8 +9318,10 @@ bool modern_world_resize(int width, int height, float anchor_x, float anchor_y)
     if (tig_window_is_hidden(dword_64C52C)) follower_ui_hide();
     /* Round the two anchor positions, not each incremental difference: a held
      * trigger must not accumulate half-pixel truncation on every frame. */
-    location_origin_reframe((int)(width*anchor_x)-(int)(old_width*anchor_x),
-        (int)(height*anchor_y)-(int)(old_height*anchor_y));
+    int reframe_x = (int)(width*anchor_x)-(int)(old_width*anchor_x);
+    int reframe_y = (int)(height*anchor_y)-(int)(old_height*anchor_y);
+    location_origin_reframe(reframe_x, reframe_y);
+    modern_follow_camera_reframe(reframe_x, reframe_y, width/2-old_width/2, height/2-old_height/2);
     object_hover_obj_set(OBJ_HANDLE_NULL);
     iso_invalidate_rect(&resize.content_rect);
     SDL_Renderer* renderer;

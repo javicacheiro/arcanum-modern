@@ -322,7 +322,7 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
         SDL_FRect footprint={r.x+cc*cell,r.y+rr*cell,iw*cell,ih*cell};
         if(inside(r,mouse_x,mouse_y) && inside(footprint,mouse_x,mouse_y)) {
             inventory_hover=obj;
-            fill(footprint,(SDL_Color){108,70,21,80});outline(footprint,GOLD);
+            fill(footprint, (SDL_Color) { 150, 98, 30, 105 });
         }
         tig_art_id_t icon_id = obj_field_int32_get(obj, OBJ_F_ITEM_INV_AID);
         ArtDrawResult art_result = draw_art_id(icon_id, icon, true);
@@ -448,7 +448,8 @@ static void equipment_slots(SDL_FRect r,int side,int mode,int64_t actor)
         int64_t obj=modern_inventory_at(xx,yy);
         if(obj && obj!=inven_ui_drag_item_obj_get()) {
             if(inside(slot,mouse_x,mouse_y)) {
-                inventory_hover=obj;fill(slot,(SDL_Color){108,70,21,80});outline(slot,SHEET_GOLD);
+                inventory_hover = obj;
+                fill(slot, (SDL_Color) { 150, 98, 30, 105 });
             }
             slot.x+=3;slot.y+=3;slot.w-=6;slot.h-=6;
             int art_field=OBJ_F_ITEM_INV_AID;
@@ -526,10 +527,15 @@ static void draw_requirements(const ModernRequirements* requirements,SDL_FRect r
     for(int i=0;i<requirements->count;i++) {
         const ModernExpertise* entry=&requirements->entries[i];
         const char* name=game_text(tech_discipline_name_get(entry->discipline));
-        char minimum[24];snprintf(minimum,sizeof(minimum),"%d+",entry->minimum);
-        inventory_value(row,name,minimum,entry->current>=entry->minimum?MENU_IVORY:UI_RED);
+        // The current expertise used to be available only on mouse hover.
+        // Show it on the row itself, including when using the controller.
+        char value[48];
+        snprintf(value, sizeof(value), "%d / %d+", entry->current, entry->minimum);
+        if (button_text_bounds(0, name).w + button_text_bounds(0, value).w + 12 > row.w)
+            snprintf(value, sizeof(value), "%d/%d+", entry->current, entry->minimum);
+        inventory_value(row, name, value, entry->current >= entry->minimum ? MENU_IVORY : UI_RED);
         if(inside(row,mouse_x,mouse_y))
-            snprintf(button_overflow_hint,sizeof(button_overflow_hint),"%s  %d / %d",name,entry->current,entry->minimum);
+            snprintf(button_overflow_hint, sizeof(button_overflow_hint), "%s  %d / %d+", name, entry->current, entry->minimum);
         row.y+=row.h;
     }
 }
@@ -739,7 +745,8 @@ static void inventory_stock(const ModernInventory* inv,SDL_FRect r)
         panel_region(row,slot,-1,0,0,2);
         if(!obj || obj==held)continue;
         if(inside(row,mouse_x,mouse_y)){
-            inventory_hover=obj;fill(row,UI_RED_WASH);outline(row,SHEET_GOLD);
+            inventory_hover = obj;
+            fill(row, UI_RED_WASH);
         }
         draw_art_id(obj_field_int32_get(obj,OBJ_F_ITEM_INV_AID),(SDL_FRect){row.x+6,row.y+3,60,row.h-6},true);
         draw_item_fit(obj,inv->pc,(SDL_FRect){row.x+2,row.y+1,50,row.h-2});
@@ -1613,8 +1620,8 @@ static void draw_map(void)
     if(memo_edit<0 && (speed_help || inside(navigation,mouse_x,mouse_y))) {
         char help[1024];
         if(speed_help)SDL_strlcpy(help,tr(
-            "Vitesse du trajet sur la carte locale : 1× allure habituelle, 2× course, 4× et 8× voyage rapide. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
-            "Travel speed along a local map route: 1× usual pace, 2× runs, 4× and 8× travel faster. Companions keep pace. Combat restores normal speed."),sizeof(help));
+            "Vitesse du trajet sur la carte locale : 1× allure habituelle ; 2×, 4× et 8× multiplient la vitesse de course. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
+            "Travel speed along a local map route: 1× usual pace; 2×, 4× and 8× multiply the running speed. Companions keep pace. Combat restores normal speed."),sizeof(help));
         else if(map.mode==1)snprintf(help,sizeof(help),tr(
             "Passez en « %s » pour choisir votre destination et lancer le déplacement automatique.",
             "Switch to “%s” to choose your destination and start automatic travel."),game_text(modern_map_text(501)));
@@ -1803,7 +1810,7 @@ static void draw_dialogue(void)
         SDL_FRect r=choices[i];
         bool selected=focus>=0?focus==800+i:inside(r,mouse_x,mouse_y) && inside(dialogue_view,mouse_x,mouse_y);
         SDL_Color color=selected?UI_RED:(SDL_Color){245,237,216,255};
-        if(selected){fill(r,UI_RED_WASH);outline(r,UI_RED_BORDER);}
+        if (selected) fill(r, UI_RED_WASH);
         char number[8];snprintf(number,sizeof(number),"%d",i+1);
         dialogue_paragraph(number,(SDL_FRect){x,r.y+4,28,text_line_height()},0,color);
         dialogue_paragraph(option,(SDL_FRect){x+40,r.y+4,width-48,r.h-8},0,color);
@@ -2183,18 +2190,18 @@ static void memo_place(float x,float y)
 
 /* Middle-click or Ctrl + click writes a note on the spot. Left and right
  * clicks keep plotting and deleting route points. */
+static void memo_quick_place(float x,float y)
+{
+    if(map_memo_count<64){memo_place(x,y);return;}
+    SDL_strlcpy(message_text,tr("Limite de 64 notes atteinte. Supprimez-en une d’abord.","You already have 64 notes. Delete one first."),sizeof(message_text));
+    message_time=SDL_GetTicks();
+}
 static bool memo_quick_event(SDL_Event* event)
 {
     if(event->type==SDL_EVENT_MOUSE_BUTTON_UP && memo_quick_button && event->button.button==memo_quick_button) {
         float dx=mouse_x-memo_quick_x,dy=mouse_y-memo_quick_y;
         memo_quick_button=0;
-        if(dx*dx+dy*dy<36 && !map_dragged && !memo_map_state.moving) {
-            if(map_memo_count<64)memo_place(memo_quick_x,memo_quick_y);
-            else {
-                SDL_strlcpy(message_text,tr("Limite de 64 notes atteinte. Supprimez-en une d’abord.","You already have 64 notes. Delete one first."),sizeof(message_text));
-                message_time=SDL_GetTicks();
-            }
-        }
+        if(dx*dx+dy*dy<36 && !map_dragged && !memo_map_state.moving)memo_quick_place(memo_quick_x,memo_quick_y);
         return event->button.button==SDL_BUTTON_LEFT;
     }
     if(event->type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return false;
