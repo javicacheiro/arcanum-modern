@@ -543,6 +543,10 @@ jobs:
     permissions:
       contents: write
       actions: read
+      # Sign the build record with this workflow's identity and store it.
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -565,9 +569,8 @@ jobs:
           digest-mismatch: error
           path: dist
           merge-multiple: true
-      - name: Create or update the draft release
+      - name: Prepare the release files
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python3 tools/update-index.py dist "$GITHUB_SHA" "$RELEASE_TAG" --stage packages
@@ -579,11 +582,6 @@ jobs:
             runtime_zips+=("$(basename "$zip")")
             mv "$zip" .
           done
-          notes_file="../docs/releases/${RELEASE_TAG#v}.md"
-          notes_args=(--generate-notes)
-          if test -f "$notes_file"; then
-            notes_args=(--notes-file "$notes_file")
-          fi
           files=(
             renaissance-update.json
             "${runtime_zips[@]}"
@@ -594,6 +592,24 @@ jobs:
             ArcanumModern-dependency-sources-linux-x64.zip
           )
           sha256sum "${files[@]}" > SHA256SUMS.txt
+      - name: Attest every file listed in SHA256SUMS.txt
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS.txt
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          # Upload exactly the attested files.
+          sha256sum --strict -c SHA256SUMS.txt
+          mapfile -t files < <(cut -c67- SHA256SUMS.txt)
+          notes_file="../docs/releases/${RELEASE_TAG#v}.md"
+          notes_args=(--generate-notes)
+          if test -f "$notes_file"; then
+            notes_args=(--notes-file "$notes_file")
+          fi
           if gh release view "$RELEASE_TAG" --json isDraft > release.json; then
             test "$(jq -r .isDraft release.json)" = true || { echo 'Refusing to replace a published release.' >&2; exit 1; }
             gh release upload "$RELEASE_TAG" "${files[@]}" SHA256SUMS.txt --clobber

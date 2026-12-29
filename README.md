@@ -107,6 +107,11 @@ Download the package for your platform from
 | macOS Intel | The build targets macOS 13 or later. Extract the x86_64 ZIP into the game folder and open **Arcanum Modern.app**. |
 | Linux x64 | Extract the ZIP into the game folder and run **Play Arcanum Renaissance.sh**, or enter `./"Play Arcanum Renaissance.sh"` in a terminal there. |
 
+To check that a downloaded release file was built by this repository, install the
+[GitHub CLI](https://cli.github.com) and run
+`gh attestation verify <file> --repo adraenor/arcanum-modern`.
+Releases published before attestations were introduced cannot be checked this way.
+
 Installation preserves the original executable, saved games and personal settings.
 Back up your saves before changing engines or installing game patches.
 
