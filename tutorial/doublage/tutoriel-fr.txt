@@ -97,6 +97,9 @@ Mission du garde : les sorties sont libres. Traversez vers l’est et combattez 
 [TUTORIAL_TURN]
 L’initiative détermine l’ordre en haut. Survolez une cible pour prévisualiser le coût en PA, attaquez puis terminez le tour.
 
+[TUTORIAL_TARGET]
+Dans la mêlée, survolez le portrait d’un ennemi en haut pour le repérer sur la carte. Cliquez sur le portrait pour l’attaquer.
+
 [TUTORIAL_AI]
 Basculez le contrôle du compagnon. En manuel, deux alliés dont les tours se suivent peuvent se partager le tour.
 
