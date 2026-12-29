@@ -398,6 +398,11 @@ are stored with your next save. Older saves start uncapped at 100% XP gain.
   the rate to combat and quest rewards after difficulty and background
   modifiers. Fractional points carry over to the next reward.
 
+**Reputations affect reactions**, also in **Options → Game**, is off by default. Turn
+it on so that people react to the reputations in your journal, as the game's rules
+describe. It applies at once to every reputation you already have: the worst ones can
+make a town attack on sight.
+
 | Path relative to the game folder | Contents |
 | --- | --- |
 | `modern-ui/settings.ini` | Interface and gameplay preferences |

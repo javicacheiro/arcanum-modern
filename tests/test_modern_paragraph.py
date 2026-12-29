@@ -87,9 +87,9 @@ static void compare(const char* lf,const char* crlf,float width)
 static void autopick_help(const char* help, float width)
 {
     const float x=215, panel_top=35;
-    /* All eight Game options, two AI settings, cap/rate, two save
+    /* All eight Game options, two AI settings, cap/rate, reputations, two save
      * settings, Companions heading, then the unlimited followers row. */
-    const float row=panel_top+175+(8+4+2+1)*33+40;
+    const float row=panel_top+175+(8+5+2+1)*OPTIONS_GAME_ROW+40;
     const float bottom=panel_top+options_game_frame_height(830,panel_top,900);
     assert(bottom<=900-8);
     const float back_x_end=x+OPTIONS_BACK_WIDTH;

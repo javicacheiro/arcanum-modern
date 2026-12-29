@@ -343,6 +343,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, MODERN_AI_PROMPT_KEY, "0", NULL);
     settings_register(&settings, MODERN_FOLLOWER_AUTO_PICKUP_KEY, "1", NULL);
     settings_register(&settings, MODERN_UNLIMITED_FOLLOWERS_KEY, "0", NULL);
+    settings_register(&settings, MODERN_REPUTATIONS_KEY, "0", NULL);
     settings_register(&settings, MODERN_AUTOSAVE_KEY, "1", modern_autosave_reset);
     difficulty_changed();
 

@@ -186,6 +186,9 @@ jobs:
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py
+      - name: Check reputation effects and greetings
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_reputation_reactions.py
       - name: Check rejected attacks and tactical fatigue estimates
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_attack.py

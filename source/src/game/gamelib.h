@@ -18,6 +18,7 @@
 #define MODERN_AI_PROMPT_KEY "modern expert ai prompt version"
 #define MODERN_FOLLOWER_AUTO_PICKUP_KEY "modern follower auto pickup"
 #define MODERN_UNLIMITED_FOLLOWERS_KEY "modern unlimited followers"
+#define MODERN_REPUTATIONS_KEY "modern reputations change reactions"
 
 #define BRIGHTNESS_KEY "brightness"
 #define TEXT_DURATION_KEY "text duration"
