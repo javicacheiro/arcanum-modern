@@ -48,6 +48,7 @@ static ModernDetails modern_hover_snapshot;
 static bool modern_details_passthrough, intgame_fullscreen = true, combat = true, alt;
 static int64_t modern_hover_object, stack[4], portrait;
 static int64_t modern_portrait_target(void) { return portrait; }
+static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static uint64_t qword_5C7280, target_flags;
 static int mode;
 static Uint64 ticks;

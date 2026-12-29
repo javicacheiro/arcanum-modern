@@ -90,6 +90,8 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define combat_realtime_active() (armed && realtime)
 #define combat_player_controls(obj) ((obj)==1)
 #define combat_input_ready(obj) (!blocked)
+#define intgame_force_attack_target(actor,obj) false /* See test_force_attack.py. */
+static bool intgame_force_attack_pressed;
 #define anim_is_attacking(obj,id,actor) (incoming)
 #define obj_type_is_critter(t) ((t)==OBJ_TYPE_NPC || (t)==OBJ_TYPE_PC)
 #define critter_is_active(obj) true
@@ -97,6 +99,7 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define player_is_pc_obj(obj) false
 #define player_is_local_pc_obj(obj) false
 #define tig_kb_get_modifier(m) (modifiers & (m))
+#define modern_alt_key(companion) ((companion) ? false : (modifiers & SDL_KMOD_ALT) != 0)
 #define tig_kb_is_key_pressed(key) (keys[key])
 #define intgame_mode_get() INTGAME_MODE_MAIN
 #define critter_pc_leader_get(obj) 0

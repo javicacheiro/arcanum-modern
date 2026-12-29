@@ -207,6 +207,7 @@ static bool follow_walk_steered_by_stick(int64_t actor);
 static void pad_ui_tick(void);
 static void pad_draw(void);
 static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key);
+static void key_slot_name(int slot,const char* shift,char* name,size_t capacity);
 static void draw_pad_options(float x,float y,float w);
 static bool pad_options_action(int action);
 static bool pad_world_ready(void);
@@ -2203,6 +2204,14 @@ static void option_button(SDL_FRect r,int action,const char* label,bool selected
         menu_control_color(r,selected,available));
 }
 
+/* Same plaque as a button, without its behaviour. */
+static void option_fixed(SDL_FRect r,const char* label)
+{
+    if(ornate_menu_style())menu_button_surface(r,true,false,false);
+    else {fill(r,(SDL_Color){35,25,18,245});outline(r,(SDL_Color){112,83,45,255});}
+    button_label(MENU_BUTTON_FONT,label,(SDL_FRect){r.x+8,r.y+3,r.w-16,r.h-6},true,(SDL_Color){128,190,235,255});
+}
+
 static float option_label_width(float w)
 {
     if(options_tab==3 && !key_gamepad)return fminf(w*.55f,fmaxf(300,15*text_size()));
@@ -3117,7 +3126,7 @@ void modern_ui_menu_tick(void)
     modern_graphics_tick();
     if (native_menu() && !confirming_menu && type==MM_WINDOW_MAINMENU && expert_prompt_tick()) return;
     if (native_menu() && !confirming_menu && tutorial_menu_tick(type)) return;
-    if (!native_menu() || pending_action<400 || pending_action>699) return;
+    if (!native_menu() || pending_action<400 || (pending_action>699 && !key_row_action(pending_action))) return;
     int action=pending_action;pending_action=-1;
     if(type==MM_WINDOW_OPTIONS && options_tab==0 && action>=684 && action<=687) {
         if(!tig_net_is_active() && !modern_graphics.deadline) {
@@ -3384,6 +3393,10 @@ static bool hud_region(float x,float y)
     return inside(top_bar_rect(0,0,TOP_BAR_SOURCE_WIDTH,TOP_BAR_SOURCE_HEIGHT),x,y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y);
 }
+bool modern_ui_covers_pointer(void)
+{
+    return enabled && (journal || native_panel() || mainmenu_ui_is_active() || (hud && hud_region(mouse_x,mouse_y)));
+}
 
 #include "modern_tutorial_lessons.inc"
 
@@ -3414,7 +3427,9 @@ static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key)
     else if(hk->type==HOTKEY_SKILL && hk->data>=0 && hk->data<4)
         SDL_strlcpy(name,sub_57A700(hk->data),sizeof(name));
     if(!*name)return;
-    if(show_key)snprintf(hint,capacity,"[%s%d] %s",slot>=10?tr("Maj + ","Shift + "):"",(slot+1)%10,game_text(name));
+    char key[128]="";
+    if(show_key)key_slot_name(slot,tr("Maj + ","Shift + "),key,sizeof(key));
+    if(*key)snprintf(hint,capacity,"[%s] %s",key,game_text(name));
     else SDL_strlcpy(hint,game_text(name),capacity);
     if(hk->type==HOTKEY_ITEM_SPELL && hk->data>=0 && hk->data<SPELL_COUNT) {
         SDL_strlcat(hint," · ",capacity);
@@ -3726,7 +3741,9 @@ static bool handle_event(SDL_Event* event)
         if (event->type == SDL_EVENT_KEY_UP) captured_keys[key] = false;
         return true;
     }
-    bool consumed = camera_consumed || view_slide_event(event) || handle_ui_event(event);
+    bool command_release = event->type == SDL_EVENT_KEY_UP && valid_key && key_command_held[key];
+    bool consumed = camera_consumed || view_slide_event(event) || key_screenshot_event(event) || (!command_release && handle_ui_event(event));
+    if (!consumed && keyboard) consumed = key_command_event(event);
     if (consumed && event->type == SDL_EVENT_KEY_DOWN && valid_key) captured_keys[key] = true;
     if (!consumed && event->type == SDL_EVENT_MOUSE_MOTION) pad_owns_pointer = false;
     return consumed;
@@ -3758,14 +3775,21 @@ static bool handle_binding_event(SDL_Event* event)
 {
     if((event->key.mod&(SDL_KMOD_CTRL|SDL_KMOD_ALT|SDL_KMOD_GUI)) || SDL_TextInputActive(window))return false;
     int key=event->key.scancode,mods=event->key.mod;
-    if(key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && !native_panel()
-        && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
+    if(key_answers_dialog(key))return false;
+    int slot=key_slot(key,mods);
+    if(slot>=0 && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) {
             tactical_pressed_actor=combat_input_actor();
-            pending_action=300+key-SDL_SCANCODE_1+((mods&SDL_KMOD_SHIFT)?10:0);
+            pending_action=300+slot;
         }
         return true;
     }
+    if(key_command_find(key,mods)==KB_FATE) { /* The same command as its button. */
+        if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && !native_panel() && intgame_mode_get()!=INTGAME_MODE_DIALOG)
+            pending_action=4;
+        return true;
+    }
+    if(key_command_find(key,mods)>=0)return false; /* Delivered to the engine. */
     for(int i=KB_UP;i<=KB_RIGHT;i++)if(key_is(i,key,mods)) {
         if(!modern_camera_enabled())return false;
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat && modern_follow_camera_active())
@@ -3822,7 +3846,8 @@ static bool handle_ui_event(SDL_Event* event)
     else if(event->type==SDL_EVENT_MOUSE_MOTION || event->type==SDL_EVENT_MOUSE_BUTTON_DOWN)pointer_outside=false;
     if(in_game && fonts[0].texture && !mainmenu_ui_is_active()
         && (event->type==SDL_EVENT_KEY_DOWN || event->type==SDL_EVENT_KEY_UP)
-        && event->key.scancode==SDL_SCANCODE_F9) {
+        && key_command_find(event->key.scancode,event->key.mod)==KB_INTERFACE
+        && !(key_types_text(event->key.scancode) && SDL_TextInputActive(window))) {
         if(event->type==SDL_EVENT_KEY_DOWN && !event->key.repeat) pending_action=999;
         return true;
     }
@@ -4018,6 +4043,7 @@ static SDL_Texture* make_material(bool paper)
 static bool modern_ui_start(void)
 {
     modern_health_reset();
+    key_reset_defaults(key_binding); /* Held keys also work without the modern interface. */
     if(SDL_getenv("ARCANUM_LEGACY_UI")) return false;
     if(tig_video_renderer_get(&renderer)!=TIG_OK || tig_video_window_get(&window)!=TIG_OK) return false;
     book_font_data=SDL_LoadFile("modern-ui/Book.ttf",&book_font_size);

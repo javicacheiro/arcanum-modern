@@ -27,21 +27,24 @@ static const char* sub_57A700(int n){assert(n>=0&&n<4);return "Discrétion";}
 static const char* game_text(const char* s){return s;}
 static void SDL_strlcpy(char* d,const char* s,size_t n){snprintf(d,n,"%s",s);}
 static void SDL_strlcat(char* d,const char* s,size_t n){size_t k=strlen(d);if(k<n)snprintf(d+k,n-k,"%s",s);}
+static bool unassigned;
+static void key_slot_name(int slot,const char* shift,char* name,size_t n){snprintf(name,n,"%s%s",unassigned||slot<10?"":shift,unassigned?"":slot%10==0?"F9":slot%10==9?"0":"?");}
 '''+body+r'''
 int main(void){
  char hint[4096];quickslot_hint(-1,hint,sizeof(hint),true);assert(!*hint);
  quickslot_hint(0,hint,sizeof(hint),true);assert(!*hint);
- slots[0]=(Hotkey){.type=HOTKEY_ITEM,.item_obj={1}};quickslot_hint(0,hint,sizeof(hint),true);assert(!strcmp(hint,"[1] Potion identifiée"));
+ slots[0]=(Hotkey){.type=HOTKEY_ITEM,.item_obj={1}};quickslot_hint(0,hint,sizeof(hint),true);assert(!strcmp(hint,"[F9] Potion identifiée"));
  slots[0].item_obj.obj=2;quickslot_hint(0,hint,sizeof(hint),true);assert(strstr(hint,"inconnue"));
  slots[0].item_obj.obj=3;quickslot_hint(0,hint,sizeof(hint),true);assert(!*hint);
- slots[0].item_obj.obj=0;quickslot_hint(0,hint,sizeof(hint),true);assert(!strcmp(hint,"[1] Potion épuisée"));
+ slots[0].item_obj.obj=0;quickslot_hint(0,hint,sizeof(hint),true);assert(!strcmp(hint,"[F9] Potion épuisée"));
  slots[9]=(Hotkey){.type=HOTKEY_SPELL,.data=2};quickslot_hint(9,hint,sizeof(hint),true);assert(!strcmp(hint,"[0] Soin léger"));
  slots[9].data=80;quickslot_hint(9,hint,sizeof(hint),true);assert(!*hint);
  slots[9]=(Hotkey){.type=HOTKEY_SKILL,.data=0};quickslot_hint(9,hint,sizeof(hint),true);assert(strstr(hint,"Discrétion"));
  slots[9]=(Hotkey){.type=HOTKEY_ITEM_SPELL,.data=2,.item_obj={1}};quickslot_hint(9,hint,sizeof(hint),true);assert(strstr(hint,"Potion identifiée")&&strstr(hint,"Soin léger"));
  slots[10]=slots[9];quickslot_hint(10,hint,sizeof(hint),false);assert(!strcmp(hint,"Potion identifiée · Soin léger"));
- quickslot_hint(10,hint,sizeof(hint),true);assert(!strcmp(hint,"[Maj + 1] Potion identifiée · Soin léger"));
- puts("PASS: empty/stale slots, identified objects, localized spell/skill names, item-spells and digit 0");
+ quickslot_hint(10,hint,sizeof(hint),true);assert(!strcmp(hint,"[Maj + F9] Potion identifiée · Soin léger"));
+ unassigned=true;quickslot_hint(9,hint,sizeof(hint),true);assert(!strcmp(hint,"Potion identifiée · Soin léger"));
+ puts("PASS: empty/stale slots, identified objects, localized spell/skill names, item-spells and assigned keys");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-hints-') as folder:

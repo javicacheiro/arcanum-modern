@@ -33,14 +33,19 @@ static int intgame_mode_get(void){return 0;}
 static void SDL_CaptureMouse(bool value){captured=value;}
 static QuickBinding binding_hover(void){return (QuickBinding){inside(buttons[0].rect,mouse_x,mouse_y)?source_type:HOTKEY_NONE,2,-1,0,7};}
 static int binding_slot_at(float x,float y){return inside((SDL_FRect){300,100,50,45},x,y)?9:-1;}
+/* Slot 1 to 9 on their digits, slot 10 moved to Z. */
+static int key_slot(int key,int mods){int slot=key==29?9:key>=SDL_SCANCODE_1&&key<SDL_SCANCODE_0?key-SDL_SCANCODE_1:-1;return slot<0?-1:slot+(mods&SDL_KMOD_SHIFT?10:0);}
 ''' + function + r'''
 static bool event(int type,float x,float y){mouse_x=x;mouse_y=y;SDL_Event e={.type=type};e.button.button=SDL_BUTTON_LEFT;return binding_event(&e);}
 static void reset(void){binding_drag=(QuickBinding){0};binding_pending=(QuickBinding){0};binding_pressed=binding_moved=binding_cancel=click_captured=captured=false;pending_action=pressed_action=binding_action=-1;}
 int main(void){
     mouse_x=mouse_y=30;source_type=HOTKEY_ITEM;
-    SDL_Event digit={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_0,false,SDL_KMOD_SHIFT}};
+    SDL_Event digit={.type=SDL_EVENT_KEY_DOWN,.key={29,false,SDL_KMOD_SHIFT}};
     assert(binding_event(&digit) && binding_pending.slot==19 && binding_pending.type==HOTKEY_ITEM);
     digit.key.mod=0;assert(binding_event(&digit) && binding_pending.slot==9);
+    digit.key.scancode=SDL_SCANCODE_1;assert(binding_event(&digit) && binding_pending.slot==0);
+    /* The key a slot no longer uses assigns nothing. */
+    binding_pending=(QuickBinding){0};digit.key.scancode=SDL_SCANCODE_0;binding_event(&digit);assert(!binding_pending.type);
     for(int type=HOTKEY_SKILL;type<=HOTKEY_SPELL;type++) {
         reset();source_type=type;
         assert(event(SDL_EVENT_MOUSE_BUTTON_DOWN,30,30));assert(captured&&binding_pressed&&pending_action==-1);

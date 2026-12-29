@@ -2,6 +2,7 @@
 """Exercise physical camera keys and modal/focus/text-input exclusions."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -16,7 +17,7 @@ code = r'''
 #include <stddef.h>
 enum { INTGAME_MODE_MAIN, INTGAME_MODE_SPELL, INTGAME_MODE_SKILL, INTGAME_MODE_ITEM,
        INTGAME_MODE_DIALOG, SDL_SCANCODE_COUNT=512 };
-enum {SDL_SCANCODE_W=26,SDL_SCANCODE_A=4,SDL_SCANCODE_S=22,SDL_SCANCODE_D=7,KB_UP=0};
+enum {SDL_SCANCODE_W=26,SDL_SCANCODE_A=4,SDL_SCANCODE_S=22,SDL_SCANCODE_D=7,SDL_SCANCODE_1=30,SDL_SCANCODE_0=39,SDL_SCANCODE_LSHIFT=225,SDL_SCANCODE_LALT=226,SDL_SCANCODE_RSHIFT=229,KB_UP=0};
 static int key_binding[]={26,4,22,7};
 enum { SDL_KMOD_CTRL=1, SDL_KMOD_ALT=2, SDL_KMOD_GUI=4, SDL_KMOD_SHIFT=8, KEY_SHIFT=1<<16 };
 static bool enabled=true, in_game=true, journal, searching, menu_suspended;
@@ -31,7 +32,7 @@ static void *SDL_GetKeyboardFocus(void){return focus;}
 static bool SDL_TextInputActive(void *w){(void)w;return typing;}
 static int SDL_GetModState(void){return mods;}
 static bool *SDL_GetKeyboardState(void *n){(void)n;return keys;}
-''' + helpers + source[start:end] + r'''
+''' + helpers.replace('static bool key_is_digit', '__attribute__((unused)) static bool key_is_digit') + source[start:end] + r'''
 int main(void){
     keys[26]=true; /* SDL physical W: Z on an AZERTY layout. */
     assert(modern_camera_key(26));assert(!modern_camera_key(4));
@@ -57,7 +58,7 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix='arcanum-camera-') as folder:
     path=Path(folder)
     (path/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'), '-std=c17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')), '-std=c17', '-Wall', '-Wextra', '-Werror',
                     str(path/'test.c'), '-o', str(path/'test')], check=True)
     subprocess.run([str(path/'test')], check=True)
 print('PASS: physical key state, release, modal panels, text input, focus and modifiers')

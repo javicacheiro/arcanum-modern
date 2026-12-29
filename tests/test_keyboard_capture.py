@@ -32,6 +32,9 @@ static bool tig_movie_is_playing(void) { return movie_playing; }
 static bool tactical_camera_event(SDL_Event* event) { (void)event; return false; }
 static bool view_slide_event(SDL_Event* event) { (void)event; return false; }
 static int dispatches;
+static int key_command_held[SDL_SCANCODE_COUNT];
+static bool key_command_event(SDL_Event* event) { (void)event; return false; }
+static bool key_screenshot_event(const SDL_Event* event) { (void)event; return false; }
 static bool handle_ui_event(SDL_Event* event) {
     (void)event;
     dispatches++;

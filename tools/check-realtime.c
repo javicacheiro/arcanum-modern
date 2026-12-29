@@ -174,7 +174,7 @@ int main(int argc,char** argv)
     SDL_SetWindowSize(window,1600,900);update_geometry();render_check(NULL);
     mainmenu_ui_window_type_set(MM_WINDOW_OPTIONS);mainmenu_ui_open();modern_ui_menu_tick();
     held_click(418);assert(options_tab==3);capture(argv[3],"keys-1");
-    held_click(420);assert(key_page==1);capture(argv[3],"keys-2");action_rect(480+KB_MODE);
+    held_click(420);assert(key_page==1);capture(argv[3],"keys-2");action_rect(KEY_ACTION+KB_MODE);
     mainmenu_ui_close(false);modern_ui_menu_tick();render_check(NULL);
     assert(party_count>0);ally=party_members[0];
     ObjectList nearby;object_list_vicinity(pc,OBJ_TM_NPC,&nearby);
