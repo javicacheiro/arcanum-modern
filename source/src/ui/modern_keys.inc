@@ -264,10 +264,16 @@ static void key_reset_defaults(int* bindings)
     for(int i=0;i<KB_COUNT;i++)bindings[i]=key_default(i);
     key_drop_repeated(bindings);
 }
+/* Colemak, Dvorak and BÉPO place command letters on the movement keys, where they never reach the command. */
+static void key_clear_shadowed(int* bindings)
+{
+    for(int i=0;i<KB_COUNT;i++)for(int move=KB_UP;move<=KB_RIGHT;move++)
+        if((i<KB_UP || i>KB_RIGHT) && bindings[i]==bindings[move])bindings[i]=0;
+}
 static void key_save(void)
 {
     FILE* f=fopen("modern-ui/keys.ini.tmp","w");if(!f)return;
-    fprintf(f,"version=2\n");
+    fprintf(f,"version=4\n");
     for(int i=0;i<KB_COUNT;i++)fprintf(f,"%d=%d\n",i,key_binding[i]);
     if(fclose(f)==0)SDL_RenamePath("modern-ui/keys.ini.tmp","modern-ui/keys.ini");
 }
@@ -294,20 +300,38 @@ static bool key_allowed_for(int i,int key)
     if(i>=KB_SLOT_1 && i<=KB_SLOT_10 && (key&KEY_SHIFT))return false; /* Shift selects the second bar. */
     return key_allowed(key) && (!(key&KEY_MOUSE) || i==KB_SORT);
 }
+/* Not for the main project: our test builds had no place for the party keys at
+ * first (version 2 with a long list), and then a log key at 34 (version 3). */
+static int key_test_build_id(int id,int version,int last)
+{
+    if(version==2 && last>KB_PARTY_NEXT && id>=KB_PARTY_PREVIOUS)id+=2;
+    if(version==3 || (version==2 && last>KB_PARTY_NEXT)) {
+        if(id==34)return -1;
+        if(id>34)id--;
+    }
+    return id;
+}
 static void key_load(void)
 {
-    key_reset_defaults(key_binding);
+    key_reset_defaults(key_binding);key_clear_shadowed(key_binding);
     FILE* f=fopen("modern-ui/keys.ini","r");if(!f)return;
     int next[KB_COUNT];memcpy(next,key_binding,sizeof(next));int i,k,version=0;bool sort_loaded=false;int legacy_sort=1;
     bool loaded[KB_COUNT]={0};
+    /* Only for keys saved by earlier test builds: see key_test_build_id. */
+    int saved[64],last=-1;for(i=0;i<64;i++)saved[i]=-1;
     char line[128];
     while(fgets(line,sizeof(line),f)) {
         if(sscanf(line,"version=%d",&k)==1)version=k;
         else if(sscanf(line,"inventory_middle_sort=%d",&k)==1) {
             if(k==0 || k==1)legacy_sort=k;
-        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<KB_COUNT && (!k || key_allowed_for(i,k))) {next[i]=k;loaded[i]=true;if(i==KB_SORT)sort_loaded=true;}
+        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<64 && k>=0){saved[i]=k;if(i>last)last=i;}
     }
     fclose(f);
+    for(int from=0;from<64;from++) {
+        k=saved[from];i=key_test_build_id(from,version,last);
+        if(k<0 || i<0 || i>=KB_COUNT || (k && !key_allowed_for(i,k)))continue;
+        next[i]=k;loaded[i]=true;if(i==KB_SORT)sort_loaded=true;
+    }
     if(!sort_loaded && !legacy_sort)next[KB_SORT]=0;
     // Migrate only the complete old default profile; preserve custom bindings.
     bool legacy=version<2;
@@ -317,6 +341,7 @@ static void key_load(void)
     if(legacy){int sort=next[KB_SORT];key_reset_defaults(next);next[KB_SORT]=sort;}
     for(int id=KB_LAST;id<KB_COUNT;id++)if(!loaded[id])
         for(i=0;i<KB_COUNT;i++)if(i!=id && (i<id || loaded[i]) && next[i]==next[id])next[id]=0;
+    key_clear_shadowed(next); /* Earlier versions saved these pairs. */
     for(i=0;i<KB_COUNT;i++)for(int j=0;j<i;j++)if(next[i] && next[i]==next[j])return;
     memcpy(key_binding,next,sizeof(next));
     if(legacy)key_save();
@@ -423,6 +448,7 @@ static bool key_options_action(int action)
             /* BÉPO places Z and W on the physical bracket keys. */
             key_drop_repeated(key_binding);
         }
+        key_clear_shadowed(key_binding);
         key_edit=-1;key_status[0]=0;key_save();return true;
     }
     return false;
