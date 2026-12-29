@@ -58,8 +58,8 @@ the same tile pathfinder and shared 200-step capacity as ground movement. It
 tries a long leg first, then shorter legs and nearby intermediate candidates
 when obstacle detours exceed that capacity. Planning is limited to 128 probes
 and 250 ms per click; a failed addition leaves the previous itinerary intact.
-Successive user-added destinations remain explicit stops. The map displays links
-between these stops; the native walker resolves terrain detours within each leg.
+Successive user-added destinations remain explicit stops. The map displays the
+way through these stops as `anim_preview_route_steps` finds it for each leg.
 
 `python3 tests/test_map_route.py` covers fewer automatic waypoints, long-leg
 fallback, append preservation, allocation growth, timeout and atomic failure.

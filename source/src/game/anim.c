@@ -5328,6 +5328,20 @@ bool anim_preview_route_segment(int64_t obj, int64_t from, int64_t to)
         && anim_find_path(obj, from, to, &path, 0, ANIM_PATH_PREVIEW);
 }
 
+int anim_preview_route_steps(int64_t obj, int64_t from, int64_t to, int8_t* rotations, int capacity)
+{
+    AnimPath path = {0};
+    path.field_CC = sizeof(path.rotations);
+    if (!obj || !obj_handle_is_valid(obj) || from == to || !anim_find_path(obj, from, to, &path, 0, ANIM_PATH_PREVIEW)) return 0;
+    /* Walking takes a few steps at a time, but the search leaves them all. */
+    int steps = 0;
+    while (from != to && steps < capacity && steps < (int)SDL_arraysize(path.rotations)) {
+        rotations[steps] = path.rotations[steps];
+        if (!location_in_dir(from, rotations[steps++], &from)) return 0;
+    }
+    return from == to ? steps : 0;
+}
+
 int anim_preview_journey(int64_t obj, int64_t from, const int64_t* goals, int count, int8_t* rotations, int capacity, int budget_ms, int64_t* to)
 {
     if (!obj || !obj_handle_is_valid(obj) || count <= 0) return 0;

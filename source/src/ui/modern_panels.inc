@@ -1525,13 +1525,16 @@ static void draw_map(void)
     if(local) {
         float origin_x=map_camera_active?0:map.origin_x,origin_y=map_camera_active?0:map.origin_y;
         float previous_x=0,previous_y=0;
+        for(int i=0,turn_x,turn_y;map_local.count>0 && modern_map_local_turn(i,&turn_x,&turn_y);i++) {
+            float xx=dest.x+(turn_x+origin_x-map.offset_x)*scale,yy=dest.y+(turn_y+origin_y-map.offset_y)*scale;
+            if(i)draw_route_line(previous_x,previous_y,xx,yy,(SDL_Color){235,193,100,255});
+            previous_x=xx;previous_y=yy;
+        }
         for(int i=0;i<=map_local.count;i++) {
             int point_x,point_y;
             if(!modern_map_local_point(i,&point_x,&point_y))break;
             float xx=dest.x+(point_x+origin_x-map.offset_x)*scale;
             float yy=dest.y+(point_y+origin_y-map.offset_y)*scale;
-            if(i)draw_route_line(previous_x,previous_y,xx,yy,(SDL_Color){235,193,100,255});
-            previous_x=xx;previous_y=yy;
             float radius=i==map_local.count && i?7:4;
             bool exit_point=i && i==map_local.count && modern_map_route_exits(map_exits);
             SDL_Color marker=exit_point?map_exit_blue:GOLD;
