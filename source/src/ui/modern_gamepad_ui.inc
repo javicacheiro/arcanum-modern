@@ -729,6 +729,17 @@ static void pad_item_menu_tick(Uint32 pressed,Uint64 now)
     modern_pad_barrier(&gamepad);
 }
 
+/* The first press shows the pointer on the map; with it there, a note is written or opened. */
+static void pad_map_note(void)
+{
+    int action=pad_cursor_mode?hit(mouse_x,mouse_y):-1;
+    if(!pad_cursor_mode || (!inside(memo_map_rect,mouse_x,mouse_y) && (action<2200 || action>=2264))) {
+        pad_cursor_mode=true;
+        mouse_x=memo_map_rect.x+memo_map_rect.w/2;mouse_y=memo_map_rect.y+memo_map_rect.h/2;
+    } else if(action>=2200 && action<2264)pending_action=action;
+    else if(action<0 && !memo_map_state.moving)memo_quick_place(mouse_x,mouse_y);
+}
+
 static void pad_ui_tick(void)
 {
     Uint64 now=SDL_GetTicks();
@@ -812,6 +823,9 @@ static void pad_ui_tick(void)
             modern_pad_log("loot-all",screen,pending_action);
             return;
         }
+    }
+    if(modal && native_panel()==3 && memo_edit<0 && !memo_menu_open && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST))) {
+        pad_map_note();modern_pad_log("map-note",screen,memo_edit);modern_pad_barrier(&gamepad);return;
     }
     if(modal && (native_panel()==2 || native_panel()==5) && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST))) {
         if(!pad_cursor_mode && pad_focus_index>=0) {
@@ -1314,7 +1328,7 @@ static void pad_draw(void)
     } else if(binding) {
         pad_glyph((SDL_FRect){x+368,y+6,28,28},SDL_GAMEPAD_BUTTON_WEST);
         pad_hint(0,pad_binding_hint(),(SDL_FRect){x+404,y+2,width-412,36},true,GOLD);
-    } else if(native_panel()==3)pad_hint(0,tr("[LS] : déplacer · LT / RT : zoom","[LS]: pan · LT / RT: zoom"),(SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
+    } else if(native_panel()==3)pad_hint(0,tr("[LS] : déplacer · LT / RT : zoom · [X] : note","[LS]: pan · LT / RT: zoom · [X]: note"),(SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
     if(!modal)pad_hint(0,(!combat && !tactical_active() && party_count>0)
         ? tr("LB : raccourcis · RB : menus · LT / RT : zoom · L3 : perso · Start : pause","LB: quick slots · RB: menus · LT / RT: zoom · L3: switch member · Start: pause")
         : tr("LB : raccourcis · RB : menus · LT / RT : zoom · Start : pause","LB: quick slots · RB: menus · LT / RT: zoom · Start: pause"),
