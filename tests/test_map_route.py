@@ -84,6 +84,18 @@ static int anim_preview_journey(int64_t obj,int64_t from,const int64_t* goals,in
     for(int i=0;i<journey_down;i++)rotations[n++]=0;
     *to=goal;return n;
 }
+/* Straight on, then down: one turn. */
+enum {WMAP_UI_MODE_TOWN=0};
+static bool wmap_ui_created=true;
+static int searches;
+static int anim_preview_route_steps(int64_t obj,int64_t from,int64_t to,int8_t* rotations,int capacity){
+    assert(obj==actor);searches++;
+    int across=(int)LOCATION_GET_X(to)-(int)LOCATION_GET_X(from),down=(int)LOCATION_GET_Y(to)-(int)LOCATION_GET_Y(from),n=0;
+    assert(across>=0 && down>=0 && across+down<=capacity);
+    while(across--)rotations[n++]=2;
+    while(down--)rotations[n++]=4;
+    return n;
+}
 ''' + source + r'''
 static void reset(void){
     if(wmap_ui_routes[0].waypoints!=wmap_ui_routes[0].initial_waypoints)free(wmap_ui_routes[0].waypoints);
@@ -154,6 +166,23 @@ int main(void){
     /* Somebody stands on the exact tile: one beside it will do. */
     reset();blocked=7;journey_down=400;closed=location_make(200,10);
     assert(modern_town_route_add(&target) && journey_goals==24);
+    /* The drawn way turns where the walk does, and is searched once. */
+    reset();int x,y;assert(!modern_map_local_turn(0,&x,&y) && !searches);
+    check_route(60,40,1);
+    assert(modern_map_local_turn(0,&x,&y) && x==10 && y==10 && modern_map_local_turn(1,&x,&y) && x==60 && y==10);
+    assert(modern_map_local_turn(2,&x,&y) && x==60 && y==40 && !modern_map_local_turn(3,&x,&y) && !modern_map_local_turn(-1,&x,&y));
+    for(int i=0;i<9;i++)modern_map_local_turn(0,&x,&y);
+    assert(searches==1);
+    check_route(90,40,2);assert(modern_map_local_turn(0,&x,&y) && searches==2 && modern_map_local_turn(3,&x,&y) && x==90 && y==40);
+    /* Removing a point keeps the rest; another one replaces it. */
+    route->length=1;assert(modern_map_local_turn(0,&x,&y) && searches==2 && !modern_map_local_turn(3,&x,&y));
+    check_route(60,90,2);assert(modern_map_local_turn(0,&x,&y) && searches==3 && modern_map_local_turn(3,&x,&y) && y==90);
+    /* Walking with the map open searches again now and then, not in every frame. */
+    player_loc=location_make(12,10);ticks=100;assert(modern_map_local_turn(0,&x,&y) && x==10 && searches==3);
+    ticks=600;assert(modern_map_local_turn(0,&x,&y) && x==12 && searches==5);
+    route->length=0;assert(!modern_map_local_turn(0,&x,&y));
+    wmap_ui_created=false;assert(!modern_map_local_turn(0,&x,&y));
+    free(town_line.turns);free(town_line.legs);
     reset();
 }
 '''
@@ -161,4 +190,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-map-route-') as directory:
     path=Path(directory);(path/'test.c').write_text(code)
     subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
-print('PASS: distant waypoints, diagonals, detours, places on blocked tiles, long ways round, 1000-point growth, appending, timeout and atomic failure')
+print('PASS: distant waypoints, diagonals, detours, places on blocked tiles, long ways round, the drawn way, 1000-point growth, appending, timeout and atomic failure')

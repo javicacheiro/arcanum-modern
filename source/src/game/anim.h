@@ -55,6 +55,8 @@ typedef enum BloodSplotchType {
 extern AnimGoalNode* anim_goal_nodes[];
 
 bool anim_preview_route_segment(int64_t obj, int64_t from, int64_t to);
+/* Its steps, at most capacity; 0 without a way. */
+int anim_preview_route_steps(int64_t obj, int64_t from, int64_t to, int8_t* rotations, int capacity);
 /* The steps of a whole journey to the nearest of some tiles, which *to receives. */
 int anim_preview_journey(int64_t obj, int64_t from, const int64_t* goals, int count, int8_t* rotations, int capacity, int budget_ms, int64_t* to);
 bool anim_preview_from_tile(int64_t obj, int64_t from, int64_t to, AnimPath* path);

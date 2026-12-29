@@ -69,6 +69,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
 - Local-map travel at 1×, 2×, 4× or 8× speed (**LB / RB** with a controller), with companions keeping pace.
 - Complete routes to any place that can be reached, around rivers, mountains and walls, from one point on the world or local map.
+- Complete routes to any place that can be reached, around rivers, mountains and walls, from one point on the world or local map, which shows the planned way.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
   using the installed game's text, plus playback of its original cinematics.

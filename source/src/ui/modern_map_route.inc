@@ -194,6 +194,74 @@ static int town_route_journey(int64_t actor,int64_t from,int64_t to,int64_t* poi
     return count;
 }
 
+/* The way as it will be walked: where it starts, turns and ends. Kept between
+ * frames, so that only a new part of the route is searched. */
+typedef struct TownLineLeg { int64_t to; int end; } TownLineLeg;
+static struct {
+    int64_t actor,from;
+    int64_t* turns;
+    TownLineLeg* legs;
+    int turn_count,turn_capacity,leg_count,leg_capacity;
+    Uint64 checked;
+} town_line;
+
+static bool town_line_grow(void** items,size_t size,int* capacity,int needed)
+{
+    if(needed<=*capacity)return true;
+    int next=*capacity?*capacity*2:256;
+    void* grown=realloc(*items,(size_t)next*size);
+    if(!grown)return false;
+    *items=grown;*capacity=next;
+    return true;
+}
+
+static bool town_line_turn(int64_t loc)
+{
+    if(!town_line_grow((void**)&town_line.turns,sizeof(*town_line.turns),&town_line.turn_capacity,town_line.turn_count+1))return false;
+    town_line.turns[town_line.turn_count++]=loc;
+    return true;
+}
+
+static void town_line_update(void)
+{
+    WmapRoute* route=&wmap_ui_routes[WMAP_ROUTE_TYPE_TOWN];
+    int64_t actor=combat_input_actor();
+    if(!actor || !route->length){town_line.leg_count=town_line.turn_count=0;return;}
+    int64_t from=obj_field_int64_get(actor,OBJ_F_LOCATION);
+    /* Somebody walking while the map is open does not search in every frame. */
+    if(town_line.leg_count && (actor!=town_line.actor || (from!=town_line.from && SDL_GetTicks()-town_line.checked>=500)))
+        town_line.leg_count=0;
+    int same=0;
+    while(same<town_line.leg_count && same<route->length && town_line.legs[same].to==route->waypoints[same].loc)same++;
+    town_line.leg_count=same;
+    if(!same) {
+        town_line.actor=actor;town_line.from=from;town_line.checked=SDL_GetTicks();town_line.turn_count=0;
+        if(!town_line_turn(from))return;
+    } else town_line.turn_count=town_line.legs[same-1].end;
+    for(int i=same;i<route->length;i++) {
+        int8_t rotations[PATH_ROUTE_MAX_STEPS];
+        int64_t at=i?route->waypoints[i-1].loc:from,to=route->waypoints[i].loc;
+        int steps=anim_preview_route_steps(actor,at,to,rotations,PATH_ROUTE_MAX_STEPS);
+        for(int step=0;step+1<steps;step++) {
+            location_in_dir(at,rotations[step],&at);
+            if(rotations[step+1]!=rotations[step] && !town_line_turn(at))return;
+        }
+        if(!town_line_turn(to)
+            || !town_line_grow((void**)&town_line.legs,sizeof(*town_line.legs),&town_line.leg_capacity,town_line.leg_count+1))return;
+        town_line.legs[town_line.leg_count++]=(TownLineLeg){to,town_line.turn_count};
+    }
+}
+
+/* Index 0 is where the way starts, and brings the line up to date. */
+bool modern_map_local_turn(int index,int* x,int* y)
+{
+    if(!wmap_ui_created || wmap_ui_mode!=WMAP_UI_MODE_TOWN)return false;
+    if(!index)town_line_update();
+    if(index<0 || index>=town_line.turn_count)return false;
+    townmap_loc_to_coords(&wmap_ui_tmi,town_line.turns[index],x,y);
+    return true;
+}
+
 static bool modern_town_route_add(WmapCoords* coords)
 {
     WmapRoute* route=&wmap_ui_routes[WMAP_ROUTE_TYPE_TOWN];

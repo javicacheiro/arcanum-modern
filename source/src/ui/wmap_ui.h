@@ -28,6 +28,8 @@ typedef struct ModernLocalMap {
 } ModernLocalMap;
 bool modern_map_local_state(ModernLocalMap* state);
 bool modern_map_local_point(int index,int* x,int* y);
+/* The turns of the planned way through all those points. */
+bool modern_map_local_turn(int index,int* x,int* y);
 typedef struct ModernMapExits ModernMapExits;
 typedef enum { MAP_UNKNOWN, MAP_TOWN, MAP_EXIT } ModernMapZone;
 ModernMapExits* modern_map_exits_create(void);
