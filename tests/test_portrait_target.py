@@ -29,7 +29,7 @@ outside = outside[:outside.index("pointer_outside=false;") + 23]
 tick = function(combat, "static void tactical_tick(void)")
 assert "portrait_target_reset();" in tick[:tick.index("enabled=true;")]
 assert tick.index("tactical_count=combat_turn_order") < tick.index("tactical_page=i/10;") < tick.index("tactical_camera_tick();") < tick.index("portrait_target_tick();") < tick.index("SDL_GetTicks()-tactical_preview_time>=80")
-preview = tick[tick.index("(gamepad.active?"):]
+preview = tick[tick.index("(tactical_aimed?"):]
 preview = preview[:preview.index(";")]
 over_hud = function(combat, "static bool tactical_preview_over_hud(void)")
 draw = function(combat, "static void draw_tactical_preview(void)")
@@ -66,7 +66,6 @@ enum { OBJ_HANDLE_NULL, HERO, ALLY, WOLF, BANDIT, GUARD, COUNT };
 enum { OBJ_F_TYPE, OBJ_F_LOCATION, OBJ_F_OFFSET_X, OBJ_F_OFFSET_Y, OBJ_TYPE_PC=15, OBJ_TYPE_NPC=16 };
 enum { INTGAME_MODE_MAIN, INTGAME_MODE_SPELL, INTGAME_MODE_SKILL, INTGAME_MODE_ITEM, INTGAME_MODE_DIALOG };
 enum { SDL_BUTTON_LEFT=1, SDL_BUTTON_MIDDLE, SDL_BUTTON_RIGHT };
-#define SDL_BUTTON_MASK(b) (1u<<((b)-1))
 enum { SDL_EVENT_MOUSE_MOTION=1, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP, SDL_EVENT_WINDOW_MOUSE_LEAVE,
     TIG_BUTTON_STATE_PRESSED=0, TIG_BUTTON_STATE_RELEASED };
 typedef struct { bool invalid,dead,hidden,offscreen,surrendered,attacks,grudge; int64_t leader; int id; } Actor;
@@ -76,7 +75,6 @@ static struct { bool moving; } tactical_camera;
 static bool turns=true,ready=true,menu_open,hud=true,hud_hidden,journal,click_captured,pointer_outside,pad_cursor_mode,pad_radial;
 static int panel_open,mode,orders,focused,shared,rings,outlines,logs;
 static int64_t input=HERO,tactical_actor=HERO,tactical_pressed_actor=HERO,ordered,silhouette,looked;
-static Uint32 world_buttons,hud_buttons;
 static int64_t order[128]; static int tactical_count,tactical_page,ww=800,wh=600,pressed_action=-1,pressed_button,pending_action=-1;
 static int maintained_pressed_id,maintained_page,maintained_count,maintained_ids[5]; static int64_t maintained_pressed_actor,maintained_actor;
 static Uint64 now; static char logged[32];
@@ -104,6 +102,9 @@ static bool combat_input_ready(int64_t o){return ready && !tactical_camera.movin
 static int intgame_mode_get(void){return mode;}
 static bool tactical_region(float x,float y){(void)x;return y<76;}
 static bool hud_region(float x,float y){return tactical_region(x,y);}
+static int64_t combat_panel_held(void){return 0;} /* Covered by test_hit_target.py. */
+static Uint32 world_buttons,hud_buttons;
+#define SDL_BUTTON_MASK(b) (1u<<((b)-1))
 static void combat_log_engagement(int64_t o,int64_t t,const char* s){assert(o==(input?input:HERO) && t);snprintf(logged,sizeof(logged),"%s",s);logs++;}
 static void sub_54EA80(TargetDescriptor* t){assert(!t->is_loc);ordered=t->obj;orders++;}
 static int64_t tactical_order_actor(int i){return i>=0 && i<tactical_count && obj_handle_is_valid(order[i])?order[i]:0;}
@@ -115,6 +116,7 @@ static int hotbar_offset(void){return 0;}
 static void menu_button_sound(int x,int y){(void)x;(void)y;assert(0);}
 static int64_t pad_target;
 static ObjectID pad_target_id;
+static int64_t pad_front_target(int64_t o){(void)o;return 0;}
 static bool modern_gamepad_pointer_parked(void){return gamepad.active && (!pad_cursor_mode || pad_radial);}
 """ + function(pad,"static bool pad_target_valid(int64_t actor)") + function(pad,"static bool pad_target_locked(void)") + function(pad,"static int64_t pad_locked_portrait(void)") + r"""
 static bool combat_shared_turn_select(int64_t o){if(o!=ALLY)return false;shared++;return true;}
@@ -127,9 +129,8 @@ static void SDL_RenderLines(void* r,const SDL_FPoint* p,int n){(void)r;
  for(int i=0;i<n;i++)assert(fabsf(p[i].x-400)<=64 && fabsf(p[i].y-300)<=34);rings++;}
 static void pad_draw_silhouette(int64_t o,TigRect r,float x,float y,SDL_Color c){(void)r;(void)x;(void)y;assert(c.r>200);silhouette=o;outlines++;}
 
+static int64_t tactical_aimed; /* No party portrait here. */
 static int64_t under=-1; /* -1: nothing a click would act on, 0: ground. */
-static int64_t tactical_aimed,pad_target;
-static int64_t combat_panel_held(void){return 0;} /* The pointer is never on the panel here. */
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=under;return under>=0;}
 static bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t t){(void)x;(void)y;p->target=t;return true;}
 """ + function(combat, "static SDL_FRect tactical_order_rect(int column)") + module + over_hud + function(pad, "static bool pad_combat_preview(ModernCombatPreview* preview)") + r"""
@@ -161,7 +162,6 @@ static bool handle(SDL_Event* event)
 """ + outside + buttons + r"""
     return false;
 }
-""" + function(main, "static void world_button_press(const SDL_Event* event,bool consumed)") + r"""
 static ModernCombatPreview tactical_preview;
 /* One frame: the order is known, then the pending click runs. */
 static void frame(void)
@@ -176,7 +176,7 @@ static bool button(int which,bool down)
 {
     SDL_Event e={down?SDL_EVENT_MOUSE_BUTTON_DOWN:SDL_EVENT_MOUSE_BUTTON_UP,{mouse_x*ww/canvas_w,mouse_y*wh/canvas_h,down,which}};
     held=down?held|1u<<which:held&~(1u<<which);
-    bool consumed=handle(&e);world_button_press(&e,consumed);return consumed;
+    return handle(&e);
 }
 static void press(int which){button(which,true);frame();}
 static void release(int which){button(which,false);frame();}
@@ -190,7 +190,7 @@ static void reset(void)
     a[ALLY].leader=HERO;a[WOLF].attacks=a[BANDIT].grudge=true;
     turns=ready=hud=true;menu_open=hud_hidden=journal=gamepad.active=pointer_outside=tactical_camera.moving=pad_cursor_mode=pad_radial=false;pad_target=0;panel_open=mode=0;
     tactical_count=5;for(int i=0;i<5;i++)order[i]=i+1;tactical_page=0;
-    world_buttons=hud_buttons=0;input=tactical_actor=HERO;pressed_action=pending_action=-1;held=0;click_captured=false;under=-1;
+    input=tactical_actor=HERO;pressed_action=pending_action=-1;held=0;click_captured=false;under=-1;
     portrait_target_reset();point(640,500);now+=PORTRAIT_SETTLE;frame();
     orders=focused=shared=rings=outlines=logs=0;ordered=looked=0;
 }

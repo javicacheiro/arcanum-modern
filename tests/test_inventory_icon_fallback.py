@@ -40,7 +40,6 @@ enum { TIG_ART_TYPE_ITEM, TIG_ART_TYPE_INTERFACE, OBJ_F_ITEM_INV_AID, QUANTITY_F
 enum { ITEM_HANDLE = 1, ICON_AID = 10 };
 static const SDL_Color GOLD = {210, 178, 105, 255};
 static const SDL_Color MUTED = {163, 145, 111, 255};
-static const SDL_Color UI_RED_WASH = {104, 24, 18, 170};
 static const SDL_Color UI_RED_BORDER = {180, 40, 29, 255};
 static SDL_Texture texture;
 static SDL_Texture* skill_icons_texture;

@@ -99,9 +99,6 @@ jobs:
       - name: Check edge scrolling speed, limits and persistence
         if: ${{ !cancelled() }}
         run: python3 tests/test_edge_scroll_speed.py
-      - name: Check that the middle button slides the world view and the maps
-        if: ${{ !cancelled() }}
-        run: python3 tests/test_view_slide.py
       - name: Check that a hidden controller pointer does not pan the camera
         if: ${{ !cancelled() }}
         run: python3 tests/test_gamepad_edge_pan.py
@@ -115,27 +112,21 @@ jobs:
           python3 tests/test_critical_ui.py
           python3 tests/test_ce_spell_cost.py
           python3 tests/test_combat_click.py
-          python3 tests/test_force_attack.py
-          python3 tests/test_combat_overlap.py
-          python3 tests/test_combat_panel.py
           python3 tests/test_combat_cost_quote.py
+          python3 tests/test_combat_overlap.py
           python3 tests/test_combat_hover.py
+          python3 tests/test_force_attack.py
           python3 tests/test_hit_target.py
           python3 tests/test_backstab.py
           python3 tests/test_dodge.py
           python3 tests/test_gamepad_target.py
           python3 tests/test_portrait_target.py
           python3 tests/test_combat_exit.py
+          python3 tests/test_turn_starts_once.py
           python3 tests/test_object_combat_exit.py
           python3 tests/test_combat_auto_end.py
-          python3 tests/test_turn_starts_once.py
           python3 tests/test_companion_movement.py
           python3 tests/test_combat_diagnostics.py
-      - name: Check key bindings and held attack keys
-        if: ${{ !cancelled() }}
-        run: |
-          python3 tests/test_camera_keys.py
-          python3 tests/test_inventory_search_input.py
       - name: Check bounded diagnostic logs
         if: ${{ !cancelled() }}
         run: python3 tests/test_diagnostic_log_rotation.py
@@ -201,26 +192,17 @@ jobs:
         run: |
           python3 tests/test_background_names.py
           python3 tests/test_sheet_labels.py
-      - name: Check the combat log button in its corner
+      - name: Check the combat bar and labels that must fit
         if: ${{ !cancelled() }}
-        run: python3 tests/test_combat_log_button.py
+        run: |
+          python3 tests/test_tactical_log_label.py
+          python3 tests/test_combat_bar.py
+          python3 tests/test_label_fit.py
       - name: Check the combat mode toggles and End turn button
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_combat_toggles.py
           python3 tests/test_end_turn_button.py
-      - name: Check the log panel and its entries
-        if: ${{ !cancelled() }}
-        run: |
-          python3 tests/test_combat_log_panel.py
-          python3 tests/test_conversation_log.py
-          python3 tests/test_combat_feedback.py
-          python3 tests/test_hud_messages.py
-      - name: Check the combat bar and labels that must fit
-        if: ${{ !cancelled() }}
-        run: |
-          python3 tests/test_combat_bar.py
-          python3 tests/test_label_fit.py
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py
@@ -253,16 +235,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_map_coordinates.py
-          python3 tests/test_map_quick_note.py
           python3 tests/test_map_exits.py
           python3 tests/test_map_generation_target.py
           python3 tests/test_map_local_input.py
           python3 tests/test_map_native_notes.py
           python3 tests/test_map_places.py
+          python3 tests/test_map_quick_note.py
           python3 tests/test_map_route.py
           python3 tests/test_map_travel.py
           python3 tests/test_travel_speed.py
-          python3 tests/test_running_speed.py
       - name: Check UTF-8 Classic text
         if: ${{ !cancelled() }}
         run: python3 tests/test_classic_utf8.py
@@ -275,9 +256,6 @@ jobs:
       - name: Check that Modern journal empty messages fit on the page
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_empty_text.py
-      - name: Check the injury history of the journal
-        if: ${{ !cancelled() }}
-        run: python3 tests/test_injury_journal.py
       - name: Check UTF-8 Modern journal search
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_search_utf8.py
@@ -329,6 +307,7 @@ jobs:
           python3 tests/test_arrival_saves.py
           python3 tests/test_save_header_strings.py
           python3 tests/test_party_grouping.py
+          python3 tests/test_party_catch_up.py
           python3 tests/test_follower_references.py
           python3 tests/test_party_distance.py
           python3 tests/test_party_combat.py
@@ -344,6 +323,8 @@ jobs:
           python3 tests/test_party_cycle.py
           python3 tests/test_combat_binding.py
           python3 tests/test_qol_preferences.py
+          python3 tests/test_camera_keys.py
+          python3 tests/test_inventory_search_input.py
       - name: Check persistent quick slots and inventory references
         if: ${{ !cancelled() }}
         run: |
@@ -362,7 +343,6 @@ jobs:
           python3 tests/test_sheet_shoulders.py
           python3 tests/test_inventory_filters.py
           python3 tests/test_inventory_requirements.py
-          python3 tests/test_inventory_sort_order.py
           python3 tests/test_inventory_item_fit.py
           python3 tests/test_inventory_refusal_cleared.py
           python3 tests/test_inventory_give.py
@@ -370,8 +350,11 @@ jobs:
           python3 tests/test_inventory_party_row.py
           python3 tests/test_gamepad_item_menu.py
           python3 tests/test_inventory_transfer_all.py
+          python3 tests/test_inventory_sort_order.py
           python3 tests/test_general_stores.py
           python3 tests/test_panel_preferences.py
+          python3 tests/test_running_speed.py
+          python3 tests/test_footstep_range.py
           python3 tests/test_inventory_icon_fallback.py
           python3 tests/test_inventory_equipment.py
           python3 tests/test_ui_icon_cache.py

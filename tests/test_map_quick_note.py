@@ -12,6 +12,15 @@ events = source[source.index("static bool panels_event(SDL_Event* event)\n{"):]
 order = [events.index(name) for name in ("memo_menu_event(event)", "memo_event(event)", "memo_quick_event(event)", "map_drag_event(")]
 assert order == sorted(order)
 
+# A controller places a note from the Note menu: its Confirm on the map is a plain
+# left click, which the shortcut lets through to the placement below it.
+gamepad = (Path(__file__).resolve().parents[1] / "source/src/ui/modern_gamepad_ui.inc").read_text(encoding="utf-8")
+confirm = gamepad[gamepad.index("static void pad_activate_focus("):gamepad.index("static void pad_cancel(")]
+assert "point.button.button=SDL_BUTTON_LEFT" in confirm and "panels_event(&point)" in confirm
+assert events.index("memo_quick_event(event)") < events.index("memo_place(mouse_x,mouse_y);")
+# The mouse shortcut is not advertised to a controller.
+assert "else if(!gamepad.active && memo_edit<0 && inside(note_button,mouse_x,mouse_y))" in source
+
 code = r"""
 #include <assert.h>
 #include <stdbool.h>
@@ -67,14 +76,17 @@ int main(void)
     assert(!send(SDL_EVENT_MOUSE_MOTION, 0, 340, 200) && !send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 340, 200) && memo_edit < 0);
     /* Neither is a drag that comes back to where it started. */
     send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_MIDDLE, 300, 200); map_dragged = true;
-    send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 300, 200); assert(memo_edit < 0 && !memo_quick_button); map_dragged = false;
+    send(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_MIDDLE, 300, 200); assert(memo_edit < 0 && !memo_quick_button);
+    /* An earlier pan does not block the next note. */
+    mods = SDL_KMOD_CTRL; assert(map_dragged && click(SDL_BUTTON_LEFT, 300, 200)); mods = 0;
     /* Outside the map, over a control or a note, while panning, moving or editing. */
     assert(!click(SDL_BUTTON_MIDDLE, 50, 200));
     button_at = 2203; assert(!click(SDL_BUTTON_MIDDLE, 300, 200)); button_at = -1;
     map_pressed = true; assert(!click(SDL_BUTTON_MIDDLE, 300, 200)); map_pressed = false;
     memo_map_state.moving = true; assert(!click(SDL_BUTTON_MIDDLE, 300, 200)); memo_map_state.moving = false;
     memo_edit = 3; assert(!send(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_MIDDLE, 300, 200)); memo_edit = -1;
-    memo_placing = true; assert(click(SDL_BUTTON_MIDDLE, 300, 200) && !memo_placing);
+    memo_placing = true; assert(!click(SDL_BUTTON_LEFT, 300, 200) && memo_placing);
+    assert(click(SDL_BUTTON_MIDDLE, 300, 200) && !memo_placing);
     map_memo_count = 64; assert(!click(SDL_BUTTON_MIDDLE, 300, 200) && strstr(message_text, "64 notes") && message_time == 5);
     puts("PASS: middle-click and Ctrl + click notes; route clicks, drags, controls, travel, editing and the limit respected");
 }

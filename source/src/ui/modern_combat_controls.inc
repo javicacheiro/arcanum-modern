@@ -3,7 +3,7 @@
  * dithered arrow changes brightness with the window size. */
 enum {COMBAT_ICON_COMPANIONS,COMBAT_ICON_TURNS,COMBAT_ICON_END,COMBAT_ICON_COUNT};
 static SDL_Texture* combat_icons[COMBAT_ICON_COUNT];
-#define COMBAT_CONTROL_SIZE 38.0f
+#define COMBAT_CONTROL_SIZE 34.0f
 
 static bool combat_icon_person(float u,float v,float grow)
 {
@@ -53,11 +53,9 @@ static void combat_icons_free(void)
     for(int i=0;i<COMBAT_ICON_COUNT;i++){SDL_DestroyTexture(combat_icons[i]);combat_icons[i]=NULL;}
 }
 
-/* Companions and turn-based: a column at the right of the panel during turns.
- * In real time a row, where the place of End turn stays empty. */
-static SDL_FRect combat_control_rect(SDL_FRect content,int slot,bool turn_based)
+/* Companions, turn-based and End turn, whose place stays empty in real time. */
+static SDL_FRect combat_control_rect(SDL_FRect content,int slot)
 {
-    if(turn_based)return (SDL_FRect){content.x+content.w-COMBAT_CONTROL_SIZE,content.y+8+slot*46,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
     const float gap=8,main_gap=22;
     float width=3*COMBAT_CONTROL_SIZE+gap+main_gap;
     float x=content.x+(content.w-width)/2+slot*(COMBAT_CONTROL_SIZE+gap)+(slot==2?main_gap-gap:0);
@@ -100,20 +98,21 @@ static void draw_combat_toggles(SDL_FRect content,bool turn_based)
     bool available=!tig_net_is_active(),manual=!combat_companion_ai_get();
     /* Real time ignores this setting: show it, but do not offer it. */
     bool pending=turn_based && combat_companion_ai_pending();
-    SDL_FRect companions=combat_control_rect(content,0,turn_based),turns=combat_control_rect(content,1,turn_based);
+    SDL_FRect companions=combat_control_rect(content,0),turns=combat_control_rect(content,1);
     combat_toggle(companions,1109,COMBAT_ICON_COMPANIONS,manual,pending,available && turn_based);
     combat_toggle(turns,1112,COMBAT_ICON_TURNS,turn_based,false,available && intgame_mode_get()!=INTGAME_MODE_DIALOG);
     combat_toggle_hint(companions,tr("Compagnons manuels","Manual companions"),manual,"",
         pending?tr("Compagnons : changement après l’action en cours","Companions: change after the current action")
         :turn_based?"":tr("Tour par tour seulement : en temps réel, les autres compagnons agissent seuls",
             "Turn-based only: in real time, the other companions act on their own"));
-    combat_toggle_hint(turns,combat_mode_text(1),turn_based,key_binding[KB_MODE]?key_name(KB_MODE):"","");
+    combat_toggle_hint(turns,combat_mode_text(1),turn_based,!gamepad.active && key_binding[KB_MODE]?key_name(KB_MODE):"","");
 }
 
 /* An action, not a setting: a green arrow, never lit red. A gold rim marks it
  * as the main control while the turn can be ended. */
-static void draw_end_turn_button(SDL_FRect r,bool ready)
+static void draw_end_turn_button(SDL_FRect content,bool ready)
 {
+    SDL_FRect r=combat_control_rect(content,2);
     float cx=r.x+r.w/2,cy=r.y+r.h/2,side=r.w*.6f;
     SDL_FRect glyph={cx-side/2,cy-side/2,side,side};
     bool hovered=inside(r,mouse_x,mouse_y);
@@ -123,7 +122,7 @@ static void draw_end_turn_button(SDL_FRect r,bool ready)
     if(ready && hovered && pressed_action!=1100)ellipse(cx,cy,r.w*.43f,r.h*.43f,(SDL_Color){255,220,140,38});
     combat_icon_draw(COMBAT_ICON_END,glyph,ready?(SDL_Color){88,205,98,255}:(SDL_Color){44,74,40,255});
     if(!hovered)return;
-    char hint[256];const char* key=key_binding[KB_END]?key_name(KB_END):"";
+    char hint[256];const char* key=gamepad.active?"L3":key_binding[KB_END]?key_name(KB_END):"";
     snprintf(hint,sizeof(hint),"%s%s%s%s",tactical_text(TC_END),*key?"  [":"",key,*key?"]":"");
     hud_control_hint(hint,bottom_bar_rect(0,0,0,0),cx,700);
 }

@@ -43,18 +43,17 @@ bool modern_map_position_coords(int* west,int* south);
 void modern_map_local_mouse(int x,int y,int event,int radius);
 void* modern_map_local_tile(int index);
 void modern_map_local_tile_release(int index);
+/* The actor travelling a local-map route, or null. */
+int64_t modern_map_travel_actor(void);
 void modern_map_route_clear(void);
 void modern_map_route_tick(void);
 void modern_map_route_cancel_tracking(void);
 /* Movement steps to run in the time of one. Applies to the actor travelling a
  * local-map route and to the party following it; 1 for everyone else. */
 int modern_map_travel_boost(int64_t obj, int64_t followed);
-/* The actor travelling a local-map route, or null. */
-int64_t modern_map_travel_actor(void);
 /* The traveller whose pace obj keeps on a route faster than 1x, or null. It
- * lasts until the followers have joined a traveller who has arrived. */
+ * lasts a little longer for the followers of a traveller who has arrived. */
 int64_t modern_map_travel_guide(int64_t obj, int64_t followed);
-void modern_map_travel_follow_tick(const int64_t* members, int count);
 
 typedef struct ModernTravelMap {
     int width,height,x,y;

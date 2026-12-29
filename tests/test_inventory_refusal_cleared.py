@@ -42,6 +42,8 @@ typedef struct {int type,field_8,field_58,field_5C,field_60;int64_t field_68;
     ObjectID field_10,field_28,field_40,field_70,field_88,field_A0;} Packet81;
 enum {HERO=1,CHEST,SWORD,OLD,GOLD};
 static int64_t parent[8];static int place[8];
+static void modern_weapon_choice_input_begin(int64_t a,int64_t b){(void)a;(void)b;}
+static void modern_weapon_choice_input_end(int64_t i){(void)i;}
 static int check_remove,check_insert,moved,refused;static bool room=true,works=true;
 static int64_t inven_ui_pc_obj=HERO,qword_681450,qword_682C78,qword_6813A8=CHEST,qword_739F70,qword_739F78,qword_739F68,inven_ui_drag_item_obj;
 static int dword_739F80,dword_681440,dword_739F84,dword_739F60,dword_739F58,dword_6810FC,dword_68346C;
@@ -87,8 +89,6 @@ static int64_t obj_pool_perm_lookup(ObjectID id){return id.type==OID_TYPE_NULL?0
 static int64_t sub_529520(void){return 0;}
 static bool tig_net_is_active(void){return false;}
 static bool tig_net_is_host(void){return false;}
-static void modern_weapon_choice_input_begin(int64_t a,int64_t b){assert(a);(void)b;}
-static void modern_weapon_choice_input_end(int64_t i){(void)i;}
 static void tig_net_send_app_all(void* p,size_t n){assert(p&&n);}
 static void tig_debug_printf(const char* t,...){assert(t);}
 static void object_examine(int64_t a,int64_t b,char* t){assert(a&&b&&t);}

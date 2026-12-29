@@ -53,17 +53,16 @@ static int modern_inventory_sort(void){return inventory_sort_order;}
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool map_exits_visible;
-static bool journal, dirty, journal_favorites, journal_favorites_default;
-enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
-enum { LOG_LINES_MAX = 99 };
-static int tactical_log_state,tactical_log_lines,tactical_log_filter;
 enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
+static int tactical_log_filter;
+static bool journal, dirty, journal_favorites, journal_favorites_default;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];
 #define tig_mouse_set_button(button,down) ((void)0)
 #define modern_intgame_action(action) modern_ui_journal_open()
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
+static int running_speed;
 typedef enum { GAME_TEXT_CP1252, GAME_TEXT_CP1250, GAME_TEXT_CP1251, GAME_TEXT_UTF8 } GameTextEncoding;
 #define parse_game_encoding(name) game_text_encoding_is_utf8(name)
 #define inventory_search_focus(on) (inventory_searching=(on))
@@ -132,10 +131,6 @@ int main(int argc, char** argv) {
     } else {
         assert(!strcmp(action,"check"));
     }
-    /* Open at its smallest height unless saved otherwise. */
-    assert(tactical_log_state==atoi(getenv("EXPECT_LOG")?getenv("EXPECT_LOG"):"1"));
-    assert(tactical_log_lines==atoi(getenv("EXPECT_LINES")?getenv("EXPECT_LINES"):"0"));
-    assert(tactical_log_filter==atoi(getenv("EXPECT_FILTER")?getenv("EXPECT_FILTER"):"0"));
     const char* legacy=getenv("EXPECT_LEGACY");
     static const char* const names[]={"windows-1252","windows-1250","windows-1251"};
     if(legacy)assert(!strcmp(legacy_encoding_known?names[legacy_encoding]:"none",legacy));
@@ -161,15 +156,15 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run([exe, *flags, action], cwd=folder, env=env, check=True)
 
     launch()
-    # Route speed defaults to 4x, survives relaunches and rejects other values.
-    speed = 4
+    # Route speed defaults to 1x, survives relaunches and rejects other values.
+    speed = 1
     for index in range(4):
         launch(action=f"speed{index}", EXPECT_SPEED=str(speed))
         speed = 1 << index
         launch(action="speed", EXPECT_SPEED=str(speed))
     for invalid in ("0", "3", "5", "16", "8x", ""):
         ini.write_text(f"MapTravelSpeed={invalid}\n")
-        launch(action="speed", EXPECT_SPEED="4")
+        launch(action="speed", EXPECT_SPEED="1")
     ini.unlink()
     ini.write_text("TextScale=125\nButtonTextScale=150\nFollowCamera=1\nSkipMapGeneration=1\n"
                    "LevelCap=100\nXPGain=75\nGameEncoding=utf-8\n")
@@ -192,21 +187,6 @@ with tempfile.TemporaryDirectory() as work:
         ini.write_text(f"InventorySort={stored}\n")
         launch(action="save")
         assert f"InventorySort={kept}\n" in ini.read_text()
-    # Open or closed is kept apart from the height. The tall log of older files opens tall.
-    for text, log, lines in (("CombatLog=0\n", "0", "0"), ("CombatLog=1\n", "1", "0"), ("CombatLog=2\n", "1", "99"),
-                             ("CombatLog=0\nCombatLogLines=6\n", "0", "6"), ("CombatLogLines=12\n", "1", "12")):
-        ini.write_text(text)
-        launch(action="save", EXPECT_LOG=log, EXPECT_LINES=lines)
-        assert f"CombatLog={log}\nCombatLogLines={lines}\n" in ini.read_text()
-        launch(EXPECT_LOG=log, EXPECT_LINES=lines)
-    for choice in "012":
-        ini.write_text(f"LogFilter={choice}\n")
-        launch(action="save", EXPECT_FILTER=choice)
-        assert f"LogFilter={choice}\n" in ini.read_text()
-    for invalid in ("LogFilter=3", "LogFilter=-1", "LogFilter=1x", "CombatLog=3", "CombatLog=-1", "CombatLog=2x", "CombatLog=", "CombatLogLines=-1", "CombatLogLines=100", "CombatLogLines=5x"):
-        ini.write_text(invalid + "\n")
-        launch()
-    ini.unlink()
 
     # The code page of older saves survives every rewrite of the file. The
     # variable wins for one launch and is never stored.

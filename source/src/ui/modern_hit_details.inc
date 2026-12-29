@@ -8,7 +8,7 @@ static void modern_hit_details(int64_t viewer,int64_t target,ModernDetails* deta
     if(actor==target || critter_is_dead(target)
         || mode==INTGAME_MODE_SPELL || mode==INTGAME_MODE_SKILL || mode==INTGAME_MODE_ITEM)return;
     /* A click never attacks the party unless the attack is forced. */
-    if(!tig_kb_get_modifier(SDL_KMOD_ALT)
+    if(!modern_alt_key(false)
         && (player_is_local_pc_obj(target) || player_is_local_pc_obj(critter_pc_leader_get(target))))return;
     int64_t weapon=item_wield_get(actor,ITEM_INV_LOC_WEAPON);
     if(!modern_weapon_usable(actor,weapon)) {

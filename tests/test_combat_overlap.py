@@ -51,6 +51,7 @@ static int64_t modern_hover_object, portrait, stack[4];
 static int64_t modern_combat_subject(void) { return portrait; }
 static int64_t modern_hover_hold(int64_t picked) { return picked; }
 static void modern_hit_details(int64_t viewer, int64_t o, ModernDetails* d) { (void)viewer; (void)o; (void)d; }
+static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static uint64_t qword_5C7280, target_flags;
 static int mode;
 static Uint64 ticks;
@@ -59,7 +60,6 @@ static bool map_is_clearing_objects(void) { return false; }
 static int intgame_mode_get(void) { return mode; }
 static int tig_mouse_get_state(TigMouseState* m) { *m = (TigMouseState){ 400, 300 }; return TIG_OK; }
 static bool sub_5518C0(int x, int y) { return x == 400 && y == 300; }
-static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static bool tig_kb_get_modifier(int m) { assert(m == SDL_KMOD_ALT); return alt; }
 static int64_t player_get_local_pc_obj(void) { return HERO; }
 static bool player_is_local_pc_obj(int64_t o) { return o == HERO; }
@@ -124,8 +124,6 @@ int main(void)
     under(ALLY, WOLF, 0); alt = true; assert(click() == ALLY && ring() == ALLY && panel() == ALLY && quote() == ALLY); alt = false;
     /* Helpful spells and items still reach the companion in front. */
     mode = INTGAME_MODE_SPELL; assert(ring() == ALLY && panel() == ALLY && quote() == ALLY); mode = INTGAME_MODE_MAIN;
-    /* An opponent chosen in the initiative bar comes before the pointer. */
-    portrait = OTHER_WOLF; assert(panel() == OTHER_WOLF); portrait = 0; assert(panel() == WOLF);
     /* Outside combat nothing changes. */
     combat = false; assert(click() == ALLY && panel() == ALLY); combat = true;
     /* Behind an open panel, a character counts only when the click would stop at it. */

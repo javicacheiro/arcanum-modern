@@ -33,14 +33,14 @@ static SDL_FRect inventory_face;
 static bool inventory_can_switch_member(const ModernInventory* inv);
 static bool inventory_switch_member(bool next,bool temporary);
 static void inventory_member_tick(int panel);
-static void sheet_switch_member(bool next);
-static void sheet_member_tick(int panel);
 static void inventory_party_layout(SDL_FRect panel);
 static bool inventory_party_visible(void);
 static bool inventory_party_event(SDL_Event* event);
 static void inventory_party_tick(void);
 static void draw_inventory_party(const ModernInventory* inv);
 static void draw_inventory_party_hint(const ModernInventory* inv);
+static void sheet_switch_member(bool next);
+static void sheet_member_tick(int panel);
 static void inventory_search_focus(bool on)
 {
     inventory_searching=on;if(on)SDL_StartTextInput(window);else SDL_StopTextInput(window);
@@ -283,6 +283,8 @@ static bool inventory_search_event(SDL_Event* event)
     return false;
 }
 
+#include "modern_weapon_mark.inc"
+
 static void panel_backdrop(void)
 {
     fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){15,12,10,255});
@@ -296,7 +298,6 @@ static const char* actor_name(int64_t obj)
     return game_text(text);
 }
 #include "modern_item_fit.inc"
-#include "modern_weapon_mark.inc"
 
 static bool item_menu_open(int64_t item);
 
@@ -343,17 +344,19 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
             }
         }
         int quantity_field;
-        if(sub_462410(obj,&quantity_field)!=-1) {
+        bool stack=sub_462410(obj,&quantity_field)!=-1;
+        if(stack) {
             char quantity[32];snprintf(quantity,sizeof(quantity),"%d",obj_field_int32_get(obj,quantity_field));
             text_draw(0,quantity,icon.x+3,icon.y+icon.h-17,GOLD);
         }
         if(modern_inventory_sort()==ITEM_SORT_WEIGHT) {
             int64_t owner;char weight[24];
             snprintf(weight,sizeof(weight),"%d",item_weight(obj,item_parent(obj,&owner)?owner:OBJ_HANDLE_NULL));
-            /* Shrink on small cells so the stack count below stays readable. */
+            /* At the bottom, clear of warnings; above the count of a stack, shrunk on small cells. */
             float size=fonts[0].size,scale=fminf(.85f,fmaxf(.55f,(icon.h-18)/size));
-            fill((SDL_FRect){icon.x,icon.y,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
-            text_draw_scaled(0,weight,icon.x+3,icon.y,SHEET_IVORY,scale);
+            float top=stack?icon.y:icon.y+icon.h-size*scale-3;
+            fill((SDL_FRect){icon.x,top,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
+            text_draw_scaled(0,weight,icon.x+3,top,SHEET_IVORY,scale);
         }
         if(modern_inventory_sale_status(obj)==SALE_SHORT_ON_GOLD) {
             /* Keep the native price quote on hover and the stack count visible. */
@@ -938,9 +941,8 @@ static void draw_inventory(void)
     }
     if(mainmenu_ui_is_active())menu_button((SDL_FRect){left,y+footer,220,48},737,menu_text(7002),true);
     menu_button((SDL_FRect){x+w-275,y+footer,240,48},730,menu_text(260),true);
-    if(inventory_face.w>0 && inside(inventory_face,mouse_x,mouse_y)) {
+    if(inventory_face.w>0 && inside(inventory_face,mouse_x,mouse_y))
         hud_control_hint(key_member_hint(),inventory_face,inventory_face.x+inventory_face.w/2,360);
-    }
     if(inv.merchant && inside(sale_button,mouse_x,mouse_y))
         hud_control_hint(tr("« ! » signifie que le marchand manque d’or.","“!” means the merchant is short on gold."),sale_button,sale_button.x+sale_button.w/2,510);
     weapon_mark_hint();
@@ -1542,6 +1544,7 @@ static void draw_map(void)
         dest.x+(native.offset_x-native.origin_x-map.offset_x)*scale,
         dest.y+(native.offset_y-native.origin_y-map.offset_y)*scale,
         native.width*scale,native.height*scale};
+    /* Places go under the native overlay, which keeps the party's crosses. */
     if(local)draw_travel_markers(&map,dest,scale);
     if(map_texture)SDL_RenderTexture(renderer,map_texture,&src,&overlay);
     if(local) {
@@ -1590,7 +1593,7 @@ static void draw_map(void)
     text_in_button(navigation,743,tr(game_text(modern_map_text(512)),"Follow the plotted route"),false,map.mode!=1);
     if(memo_placing)button_label(0,tr("Cliquez sur la carte pour placer la note.","Click the map to place your note."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     else if(*message_text && SDL_GetTicks()-message_time<12000)button_label(0,message_text,(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
-    else if(memo_edit<0 && inside(note_button,mouse_x,mouse_y))button_label(0,tr("Raccourci : clic molette ou Ctrl + clic sur la carte.","Shortcut: middle-click or Ctrl + click the map."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
+    else if(!gamepad.active && memo_edit<0 && inside(note_button,mouse_x,mouse_y))button_label(0,tr("Raccourci : clic molette ou Ctrl + clic sur la carte.","Shortcut: middle-click or Ctrl + click the map."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     char position[128],hover[128];int west,south;
     if(modern_map_position_coords(&west,&south))snprintf(position,sizeof(position),tr("Position : %d O, %d S","Position: %d W, %d S"),west,south);
     else snprintf(position,sizeof(position),"%s",tr("Position : —","Position: —"));
@@ -1610,8 +1613,8 @@ static void draw_map(void)
     if(memo_edit<0 && (speed_help || inside(navigation,mouse_x,mouse_y))) {
         char help[1024];
         if(speed_help)SDL_strlcpy(help,tr(
-            "Vitesse du trajet sur la carte locale : 1× marche, 2× course, 4× et 8× voyage rapide. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
-            "Travel speed along a local map route: 1× walks, 2× runs, 4× and 8× travel faster. Companions keep pace. Combat restores normal speed."),sizeof(help));
+            "Vitesse du trajet sur la carte locale : 1× allure habituelle, 2× course, 4× et 8× voyage rapide. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
+            "Travel speed along a local map route: 1× usual pace, 2× runs, 4× and 8× travel faster. Companions keep pace. Combat restores normal speed."),sizeof(help));
         else if(map.mode==1)snprintf(help,sizeof(help),tr(
             "Passez en « %s » pour choisir votre destination et lancer le déplacement automatique.",
             "Switch to “%s” to choose your destination and start automatic travel."),game_text(modern_map_text(501)));
@@ -2016,13 +2019,13 @@ static bool panels_action(int action)
         else modern_inventory_action(action-730);
         return true;
     }
-    if(p==3 && action>=MAP_SPEED_ACTION && action<MAP_SPEED_ACTION+4){travel_speed=1<<(action-MAP_SPEED_ACTION);save_settings();return true;}
     if(p==3 && action==751) {
         ModernMap map;
         if(memo_edit<0 && modern_map_state(&map) && map.townmap>0 && !map.moving
             && modern_map_local_state(&map_local) && !map_cache_prepare(&map))prepare_maps_manual(&map);
         return true;
     }
+    if(p==3 && action>=MAP_SPEED_ACTION && action<MAP_SPEED_ACTION+4){travel_speed=1<<(action-MAP_SPEED_ACTION);save_settings();return true;}
     if(p==3 && action==748){modern_map_route_clear();map_texture_time=0;return true;}
     if(p==3 && (action==749 || action==750)){map_zoom(action==749?0.8f:1.25f,map_destination.x+map_destination.w/2,map_destination.y+map_destination.h/2);return true;}
     if(action>=740 && action<=747 && p==3){
@@ -2201,6 +2204,7 @@ static bool memo_quick_event(SDL_Event* event)
         || memo_edit>=0 || map_pressed || memo_map_state.moving
         || !inside(memo_map_rect,mouse_x,mouse_y) || hit(mouse_x,mouse_y)>=0)return false;
     memo_quick_button=event->button.button;memo_quick_x=mouse_x;memo_quick_y=mouse_y;
+    map_dragged=false; /* Forget the previous pan. */
     return event->button.button==SDL_BUTTON_LEFT; /* The middle button can also start a pan. */
 }
 

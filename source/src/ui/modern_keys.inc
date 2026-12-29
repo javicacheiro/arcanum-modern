@@ -4,7 +4,7 @@ enum {KB_INVENTORY,KB_JOURNAL,KB_CHARACTER,KB_MAP,KB_SPELLS,KB_SKILLS,
     KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_COMBAT,KB_SORT,KB_LAST,KB_MODE,KB_HUD,KB_PARTY_PREVIOUS,KB_PARTY_NEXT,
     /* Engine commands: the assigned key is delivered as its original key. */
     KB_QUICK_SAVE,KB_QUICK_LOAD,KB_BARS,KB_SCREENSHOT,KB_OPTIONS,KB_CENTER,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,
-    KB_INTERFACE,KB_RUN,KB_FORCE_ATTACK,KB_LOG,
+    KB_INTERFACE,KB_RUN,KB_FORCE_ATTACK,
     KB_ORDER_WALK,KB_ORDER_ATTACK,KB_ORDER_CLOSE,KB_ORDER_SPREAD,KB_ORDER_BACK_OFF,KB_ORDER_FOLLOW,
     KB_SLOT_1,KB_SLOT_2,KB_SLOT_3,KB_SLOT_4,KB_SLOT_5,KB_SLOT_6,KB_SLOT_7,KB_SLOT_8,KB_SLOT_9,KB_SLOT_10,
     KB_NEXT,KB_PREVIOUS,KB_ALT,KB_FATE,KB_COUNT};
@@ -16,7 +16,7 @@ static const int key_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_L,SDL_SCANCODE_C,SD
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_R,KEY_MOUSE|SDL_BUTTON_MIDDLE,SDL_SCANCODE_A|KEY_SHIFT,SDL_SCANCODE_SPACE,
     SDL_SCANCODE_U,SDL_SCANCODE_LEFTBRACKET,SDL_SCANCODE_RIGHTBRACKET,
     SDL_SCANCODE_F7,SDL_SCANCODE_F8,SDL_SCANCODE_F10,SDL_SCANCODE_F12,SDL_SCANCODE_O,SDL_SCANCODE_HOME,
-    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X,SDL_SCANCODE_LSHIFT,SDL_SCANCODE_B,
+    SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH,SDL_SCANCODE_F9,SDL_SCANCODE_X,SDL_SCANCODE_LSHIFT,
     SDL_SCANCODE_F1,SDL_SCANCODE_F2,SDL_SCANCODE_F3,SDL_SCANCODE_F4,SDL_SCANCODE_F5,SDL_SCANCODE_F6,
     SDL_SCANCODE_1,SDL_SCANCODE_2,SDL_SCANCODE_3,SDL_SCANCODE_4,SDL_SCANCODE_5,
     SDL_SCANCODE_6,SDL_SCANCODE_7,SDL_SCANCODE_8,SDL_SCANCODE_9,SDL_SCANCODE_0,
@@ -26,19 +26,19 @@ static const int key_legacy_defaults[]={SDL_SCANCODE_I,SDL_SCANCODE_J,SDL_SCANCO
     SDL_SCANCODE_E,SDL_SCANCODE_W,SDL_SCANCODE_A,SDL_SCANCODE_S,SDL_SCANCODE_D,SDL_SCANCODE_SPACE|KEY_SHIFT,KEY_MOUSE|SDL_BUTTON_MIDDLE};
 /* Shortcuts that cannot be reassigned, listed for reference. */
 enum {KF_FIRST=200,KF_IN_PLACE=KF_FIRST,KF_CANCEL,KF_SKILL_SELF,KF_SPELL_SELF,KF_DRAG,KF_HIGHLIGHT,KF_TYPE_ORDER,KF_PORTRAIT,
-    KF_RUN,KF_PAN,KF_ZOOM,KF_BANK,KF_ASSIGN,KF_STACK,KF_ITEM_MENU,KF_NOTE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,KF_CLOSE,KF_PAUSE,KF_END};
+    KF_RUN,KF_PAN,KF_ZOOM,KF_BANK,KF_ASSIGN,KF_STACK,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,KF_CLOSE,KF_PAUSE,KF_END};
 enum {KG_FIRST=300,KG_MENUS=KG_FIRST,KG_COMBAT,KG_ACTIONS,KG_PARTY,KG_MOVE,KG_SLOTS,KG_INVENTORY,KG_PANELS,KG_GAME};
 /* Display order is independent of the persisted binding IDs. Each KG_ heading starts a group. */
 enum {KEY_ROWS_PER_PAGE=10};
 static const int key_rows[]={
     KG_MENUS,KB_INVENTORY,KB_JOURNAL,KB_CHARACTER,KB_MAP,KB_SPELLS,KB_SKILLS,KB_SCHEMATICS,KB_REST,KB_FATE,
-    KG_COMBAT,KB_COMBAT,KB_MODE,KB_END,KB_FORCE_ATTACK,KB_ALT,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,KB_LOG,KF_IN_PLACE,KF_CANCEL,
-    KG_ACTIONS,KB_PARTY_PREVIOUS,KB_PARTY_NEXT,KB_STEALTH,KB_STEAL,KF_SKILL_SELF,KF_SPELL_SELF,KF_DRAG,KF_HIGHLIGHT,
+    KG_COMBAT,KB_COMBAT,KB_MODE,KB_END,KB_FORCE_ATTACK,KB_AIM_HEAD,KB_AIM_ARM,KB_AIM_LEG,KF_IN_PLACE,KF_CANCEL,
+    KG_ACTIONS,KB_PARTY_PREVIOUS,KB_PARTY_NEXT,KB_STEALTH,KB_STEAL,KF_SKILL_SELF,KF_SPELL_SELF,KB_ALT,KF_DRAG,KF_HIGHLIGHT,
     KG_PARTY,KB_ORDER_WALK,KB_ORDER_ATTACK,KB_ORDER_CLOSE,KB_ORDER_SPREAD,KB_ORDER_BACK_OFF,KB_ORDER_FOLLOW,KF_TYPE_ORDER,KF_PORTRAIT,
     KG_MOVE,KB_UP,KB_LEFT,KB_DOWN,KB_RIGHT,KB_RUN,KF_RUN,KB_CENTER,KF_PAN,KF_ZOOM,
     KG_SLOTS,KB_SLOT_1,KB_SLOT_2,KB_SLOT_3,KB_SLOT_4,KB_SLOT_5,KB_SLOT_6,KB_SLOT_7,KB_SLOT_8,KB_SLOT_9,KB_SLOT_10,KF_BANK,KF_ASSIGN,KB_LAST,
-    KG_INVENTORY,KB_SORT,KB_NEXT,KB_PREVIOUS,KF_STACK,KF_ITEM_MENU,
-    KG_PANELS,KF_CLOSE,KF_NOTE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,
+    KG_INVENTORY,KB_SORT,KB_NEXT,KB_PREVIOUS,KF_STACK,
+    KG_PANELS,KF_CLOSE,KF_ROUTE,KF_PAGES,KF_ANSWER,KF_QUANTITY,
     KG_GAME,KB_QUICK_SAVE,KB_QUICK_LOAD,KB_OPTIONS,KF_PAUSE,KB_SCREENSHOT,KB_HUD,KB_INTERFACE,KB_BARS};
 /* Fills one page and returns the number of pages. A group moves to the next page
  * if it does not fit, and repeats its heading when it needs more than one. */
@@ -107,15 +107,15 @@ static const char* key_label(int i)
     if(i==KB_ALT)return tr("Attaquer un décor ou un compagnon (maintenir)","Attack scenery or a companion (hold)");
     if(i==KB_FATE)return game_text(modern_intgame_text(1008));
     if(i>=KB_QUICK_SAVE) {
-        const char* fr[]={"Sauvegarde rapide","Chargement rapide","Barres compactes (interface classique)",
+        const char* commands_fr[]={"Sauvegarde rapide","Chargement rapide","Barres compactes (interface classique)",
             "Capture d’écran","Options","Centrer sur le personnage","Viser la tête (maintenir)","Viser les bras (maintenir)",
             "Viser les jambes (maintenir)","Interface moderne / classique","Courir / marcher par défaut",
-            "Forcer l’attaque (maintenir)","Afficher / masquer l’historique"};
-        const char* en[]={"Quick save","Quick load","Compact bars (classic interface)",
+            "Forcer l’attaque (maintenir)"};
+        const char* commands_en[]={"Quick save","Quick load","Compact bars (classic interface)",
             "Screenshot","Options","Center on character","Aim at head (hold)","Aim at arms (hold)",
             "Aim at legs (hold)","Modern / classic interface","Run / walk by default",
-            "Force attack (hold)","Show / hide log"};
-        return tr(fr[i-KB_QUICK_SAVE],en[i-KB_QUICK_SAVE]);
+            "Force attack (hold)"};
+        return tr(commands_fr[i-KB_QUICK_SAVE],commands_en[i-KB_QUICK_SAVE]);
     }
     if(i<8)return game_text(modern_intgame_text(labels[i]));
     if(i==KB_STEALTH || i==KB_STEAL)return game_text(sub_57A700(i==KB_STEALTH?0:1));
@@ -210,13 +210,13 @@ static const char* key_fixed_label(int i)
     const char* fr[]={"Attaquer sans se déplacer","Annuler le ciblage ou quitter le combat",
         "Utiliser soi-même une compétence","Lancer un sort sur soi","Tirer un corps ou un objet","Mettre les objets en évidence (maintenir)",
         "Écrire un ordre (interface classique)","Ordres d’un compagnon","Courir ou marcher, à l’inverse du choix par défaut","Déplacer la vue","Zoomer",
-        "Deuxième barre de raccourcis (maintenir)","Affecter un raccourci","Transférer une pile","Menu d’un objet","Écrire une note sur la carte",
+        "Deuxième barre de raccourcis (maintenir)","Affecter un raccourci","Transférer une pile",
         "Supprimer un point du trajet","Tourner les pages ou défiler","Choisir une réponse","Saisir une quantité (interface classique)",
         "Fermer un panneau","Menu de pause"};
     const char* en[]={"Attack without moving","Cancel targeting or leave combat",
         "Use a skill yourself","Cast a spell on yourself","Drag a body or an item","Highlight objects (hold)",
         "Type a party order (classic interface)","Orders for one companion","Run or walk, opposite of the default","Move the view","Zoom",
-        "Second quick-slot bar (hold)","Assign a quick slot","Transfer a stack","Item menu","Write a note on a map",
+        "Second quick-slot bar (hold)","Assign a quick slot","Transfer a stack",
         "Delete a route point","Turn pages or scroll","Choose a dialogue answer","Enter a quantity (classic interface)",
         "Close a panel","Pause menu"};
     return tr(fr[i-KF_FIRST],en[i-KF_FIRST]);
@@ -226,7 +226,7 @@ static const char* key_fixed_name(int i)
     static char name[128];
     switch(i) {
     case KF_IN_PLACE:case KF_SPELL_SELF:case KF_STACK:return tr("Maj + clic","Shift + click");
-    case KF_CANCEL:case KF_ROUTE:case KF_ITEM_MENU:return tr("Clic droit","Right-click");
+    case KF_CANCEL:case KF_ROUTE:return tr("Clic droit","Right-click");
     case KF_SKILL_SELF:case KF_RUN:return tr("Ctrl + clic","Ctrl + click");
     case KF_DRAG: /* Follows the key assigned to KB_ALT. */
         if(!key_binding[KB_ALT])return tr("Aucune","None");
@@ -238,7 +238,6 @@ static const char* key_fixed_name(int i)
     case KF_ZOOM:return tr("Molette","Mouse wheel");
     case KF_BANK:return tr("Maj","Shift");
     case KF_ASSIGN:return tr("Survol + touche","Hover + slot key");
-    case KF_NOTE:return tr("Ctrl + clic / Clic molette","Ctrl + click / Middle click");
     case KF_PAGES:return tr("Page haut / Page bas","Page Up / Page Down");
     case KF_ANSWER:return "1 - 5";
     case KF_QUANTITY:return tr("Pavé numérique","Number pad");
@@ -255,23 +254,26 @@ static int key_default(int i)
         return SDL_GetScancodeFromKey('a'+key-SDL_SCANCODE_A,NULL)|(binding&KEY_SHIFT);
     return binding;
 }
+/* On some layouts a default is also a movement key or an earlier command, which keeps it. */
+static void key_drop_repeated(int* bindings)
+{
+    for(int i=KB_SORT;i<KB_COUNT;i++)for(int j=0;j<i;j++)if(bindings[i]==bindings[j])bindings[i]=0;
+}
 static void key_reset_defaults(int* bindings)
 {
     for(int i=0;i<KB_COUNT;i++)bindings[i]=key_default(i);
+    key_drop_repeated(bindings);
 }
 /* Colemak, Dvorak and BÉPO place command letters on the movement keys, where they never reach the command. */
 static void key_clear_shadowed(int* bindings)
 {
     for(int i=0;i<KB_COUNT;i++)for(int move=KB_UP;move<=KB_RIGHT;move++)
         if((i<KB_UP || i>KB_RIGHT) && bindings[i]==bindings[move])bindings[i]=0;
-    /* The aiming keys are places on the keyboard, where BÉPO has a letter of an earlier command. */
-    for(int i=KB_LAST;i<KB_COUNT;i++)for(int j=0;j<i;j++)
-        if(bindings[i] && bindings[i]==bindings[j] && bindings[i]==key_default(i) && bindings[j]==key_default(j))bindings[i]=0;
 }
 static void key_save(void)
 {
     FILE* f=fopen("modern-ui/keys.ini.tmp","w");if(!f)return;
-    fprintf(f,"version=3\n");
+    fprintf(f,"version=4\n");
     for(int i=0;i<KB_COUNT;i++)fprintf(f,"%d=%d\n",i,key_binding[i]);
     if(fclose(f)==0)SDL_RenamePath("modern-ui/keys.ini.tmp","modern-ui/keys.ini");
 }
@@ -298,27 +300,36 @@ static bool key_allowed_for(int i,int key)
     if(i>=KB_SLOT_1 && i<=KB_SLOT_10 && (key&KEY_SHIFT))return false; /* Shift selects the second bar. */
     return key_allowed(key) && (!(key&KEY_MOUSE) || i==KB_SORT);
 }
+/* Not for the main project: our test builds had no place for the party keys at
+ * first (version 2 with a long list), and then a log key at 34 (version 3). */
+static int key_test_build_id(int id,int version,int last)
+{
+    if(version==2 && last>KB_PARTY_NEXT && id>=KB_PARTY_PREVIOUS)id+=2;
+    if(version==3 || (version==2 && last>KB_PARTY_NEXT)) {
+        if(id==34)return -1;
+        if(id>34)id--;
+    }
+    return id;
+}
 static void key_load(void)
 {
     key_reset_defaults(key_binding);key_clear_shadowed(key_binding);
     FILE* f=fopen("modern-ui/keys.ini","r");if(!f)return;
     int next[KB_COUNT];memcpy(next,key_binding,sizeof(next));int i,k,version=0;bool sort_loaded=false;int legacy_sort=1;
     bool loaded[KB_COUNT]={0};
-    int saved[KB_COUNT];memset(saved,-1,sizeof(saved));
-    int last=-1;
+    /* Only for keys saved by earlier test builds: see key_test_build_id. */
+    int saved[64],last=-1;for(i=0;i<64;i++)saved[i]=-1;
     char line[128];
     while(fgets(line,sizeof(line),f)) {
         if(sscanf(line,"version=%d",&k)==1)version=k;
         else if(sscanf(line,"inventory_middle_sort=%d",&k)==1) {
             if(k==0 || k==1)legacy_sort=k;
-        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<KB_COUNT && k>=0){saved[i]=k;if(i>last)last=i;}
+        } else if(sscanf(line,"%d=%d",&i,&k)==2 && i>=0 && i<64 && k>=0){saved[i]=k;if(i>last)last=i;}
     }
     fclose(f);
-    /* Test builds saved the longer list before the party member keys had a place in it. */
-    int shift=version<3 && last>KB_PARTY_NEXT?2:0;
-    for(int from=0;from<KB_COUNT;from++) {
-        i=from<KB_PARTY_PREVIOUS?from:from+shift;k=saved[from];
-        if(k<0 || i>=KB_COUNT || (k && !key_allowed_for(i,k)))continue;
+    for(int from=0;from<64;from++) {
+        k=saved[from];i=key_test_build_id(from,version,last);
+        if(k<0 || i<0 || i>=KB_COUNT || (k && !key_allowed_for(i,k)))continue;
         next[i]=k;loaded[i]=true;if(i==KB_SORT)sort_loaded=true;
     }
     if(!sort_loaded && !legacy_sort)next[KB_SORT]=0;
@@ -434,8 +445,8 @@ static bool key_options_action(int action)
             key_binding[KB_SORT]=sort;
             const char* keys=action==422?"zqsd":"wasd";
             for(int j=0;j<4;j++)key_binding[KB_UP+j]=SDL_GetScancodeFromKey(keys[j],NULL);
-            /* The kept sorting key may be one that the preset hands back. */
-            for(int j=0;j<KB_COUNT;j++)if(j!=KB_SORT && key_binding[j]==sort)key_binding[KB_SORT]=0;
+            /* BÉPO places Z and W on the physical bracket keys. */
+            key_drop_repeated(key_binding);
         }
         key_clear_shadowed(key_binding);
         key_edit=-1;key_status[0]=0;key_save();return true;
@@ -447,7 +458,7 @@ static int key_for_action(int action)
     switch(action){case 2:case 1104:return KB_INVENTORY;case 0:return KB_JOURNAL;
     case 1:case 1105:return KB_CHARACTER;case 3:return KB_MAP;case 6:return KB_SPELLS;
     case 7:case 1103:return KB_COMBAT;case 5:return KB_SKILLS;case 8:return KB_SCHEMATICS;case 9:return KB_REST;
-    case 952:return KB_LAST;case 731:return KB_SORT;case 951:return KB_STEALTH;case 950:return KB_STEAL;case 1100:return KB_END;case 1112:return KB_MODE;case 1106:return KB_LOG;case 4:return KB_FATE;default:return -1;}
+    case 952:return KB_LAST;case 731:return KB_SORT;case 951:return KB_STEALTH;case 950:return KB_STEAL;case 1100:return KB_END;case 1112:return KB_MODE;case 4:return KB_FATE;default:return -1;}
 }
 
 /* Extra Shift is ignored unless that combination has its own action, as with
@@ -532,11 +543,6 @@ static bool key_command_event(SDL_Event* event)
         key_command_held[key]=-1;
         return true;
     }
-    if(command==KB_LOG) {
-        if(!event->key.repeat)tactical_log_toggle();
-        key_command_held[key]=-1;
-        return true;
-    }
     /* Held keys are read from the keyboard state. The inventory and the sheet handle their own two keys. */
     if(command==KB_FORCE_ATTACK || command==KB_ALT || command==KB_NEXT || command==KB_PREVIOUS) {
         key_command_held[key]=-1;
@@ -568,6 +574,8 @@ static bool key_screenshot_event(const SDL_Event* event)
     return true;
 }
 /* Held aiming key: 0 head, 1 arms, 2 legs. */
+/* Empty without a key. */
+static const char* key_aim_name(int location) {return key_binding[KB_AIM_HEAD+location]?key_name(KB_AIM_HEAD+location):"";}
 bool modern_aim_key(int location)
 {
     int binding=key_binding[KB_AIM_HEAD+location],mods=SDL_GetModState();

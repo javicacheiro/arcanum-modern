@@ -56,8 +56,8 @@ int main(void){
   if(context==2)menu_suspended=true;
   if(context==3)slide=true;
   if(context==4)tactical=true;
-  if(context==5)view_sliding=true;
-  if(context==6)steered=false;
+  if(context==5)steered=false;
+  if(context==6)view_sliding=true;
   before=pans;modern_free_camera_keep_visible(1);assert(pans==before);
   follow_camera=false;allowed=true;menu_suspended=slide=tactical=view_sliding=false;steered=true;
  }
@@ -116,7 +116,8 @@ typedef struct {float x,y,length;} ModernPadVector;
 static struct {bool enabled,active,focused;ModernPadVector left;} gamepad={true,true,true,{0,0,0}};
 static WmapRoute wmap_ui_routes[1];
 static int wmap_ui_worldmap_mes_file;
-static bool follow_camera,menu_suspended,view_sliding,pad_radial,keys[4];
+static bool dialog_ui_is_local_pc_in_dialog(void){return false;}
+static bool view_sliding,follow_camera,menu_suspended,pad_radial,keys[4];
 static unsigned follow_walk_taps;
 static int64_t selected,positions[3],origin_x,origin_y;
 static int width=1920,height=1080,serial,advances;
@@ -138,20 +139,6 @@ static void wmap_ui_close(void){}
 static bool obj_handle_is_valid(int64_t obj){return obj==1||obj==2;}
 static bool critter_is_active(int64_t obj){return obj_handle_is_valid(obj);}
 static int critter_encumbrance_level_get(int64_t obj){(void)obj;return 0;}
-/* The original pace: neither the faster map journeys nor their catching up. */
-enum {ENCUMBRANCE_LEVEL_SIGNIFICANT=4,OBJ_F_TYPE=100,OBJ_F_NPC_FLAGS,OBJ_F_CURRENT_AID,OBJ_TYPE_NPC=16,ONF_AI_WAIT_HERE=1,TIG_ART_ANIM_STAND=0,TIG_ART_ANIM_WALK};
-static int modern_ui_travel_speed(void){return 0;}
-static int modern_ui_running_speed(void){return 0;}
-static int64_t critter_pc_leader_get(int64_t obj){(void)obj;assert(false);return 0;}
-static int64_t critter_leader_get(int64_t obj){(void)obj;assert(false);return 0;}
-static int64_t modern_party_follow_target(int64_t obj,int64_t leader){(void)obj;(void)leader;assert(false);return 0;}
-static int64_t anim_pace_guide(int64_t obj,int64_t target){(void)obj;(void)target;assert(false);return 0;}
-static int64_t object_dist(int64_t a,int64_t b){(void)a;(void)b;assert(false);return 0;}
-static int tig_art_id_anim_get(int aid){(void)aid;assert(false);return 0;}
-static int critter_fatigue_current(int64_t obj){(void)obj;assert(false);return 0;}
-static bool anim_goal_follow_obj(int64_t obj,int64_t target){(void)obj;(void)target;assert(false);return false;}
-static bool sub_45B300(void){assert(false);return false;}
-static bool dialog_ui_is_local_pc_in_dialog(void){return false;}
 static bool pad_world_ready(void){return true;}
 static bool pad_aiming(void){return false;}
 static bool tactical_active(void){return false;}

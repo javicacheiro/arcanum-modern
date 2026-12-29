@@ -341,7 +341,11 @@ int main(int argc, char** argv)
     }
 
     gamelib_splash_clear();
-    modern_ui_init();
+    if (!modern_ui_init()) {
+        // Without the modern interface there are no key bindings to read.
+        TigVideoScreenshotSettings screenshotter = { .key = SDL_SCANCODE_F12 };
+        tig_video_screenshot_set_settings(&screenshotter);
+    }
     if (startup_gamepad) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     char* map_executable = modern_maps_executable(argv[0]);
     bool maps_continue = worlded_test || modern_ui_prepare_maps(map_executable);

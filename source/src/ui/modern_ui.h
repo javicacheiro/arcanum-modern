@@ -55,10 +55,10 @@ void modern_ui_exit(void);
 bool modern_ui_enabled(void);
 /* Local-map route speed relative to walking: 1, 2, 4 or 8. 0 keeps the native pace. */
 int modern_ui_travel_speed(void);
-/* Running speed outside combat, as a multiple of the native pace: 1, 2, 4 or 8. */
-int modern_ui_running_speed(void);
 bool modern_ui_take_pause_request(void);
 void modern_ui_gamepad_barrier(void);
+/* Running speed outside combat, as a multiple of the native pace: 1, 2, 4 or 8. */
+int modern_ui_running_speed(void);
 void modern_mainmenu_pause_start(void);
 void modern_tutorial_load(void);
 bool modern_tutorial_skip_movie(const char* path);
@@ -144,10 +144,10 @@ const char* modern_logbook_tab_label(int tab);
 const char* modern_ui_translate(const char* fr,const char* en);
 char* modern_ui_character_sheet_title(void);
 /* Warning after a load restored default progression rules, in the game's encoding. */
+const char* modern_ui_progression_recovered_notice(char* buffer,size_t capacity);
 const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity);
 void modern_ui_save_label(bool quick, char* buffer, size_t capacity);
 void modern_ui_arrival_label(const char* place, bool first, char* buffer, size_t capacity);
-const char* modern_ui_progression_recovered_notice(char* buffer,size_t capacity);
 bool modern_ui_item_description(int64_t object,char* result,size_t capacity);
 /* Floating text: the classic font selects a glyph per byte. Returns the text
  * to give it, or NULL when only the native face can show this UTF-8 line. */
@@ -172,7 +172,7 @@ typedef struct ModernDetails {
     struct ModernHit {
         bool shown,dark_sight,magic_weapon;
         int64_t actor;
-        int chance,aim,armor,count,location;
+        int location,chance,aim,armor,count;
         int strength,minimum_strength,distance,range,clear_distance,interference;
         unsigned int injuries;
         struct {int kind,icon,amount;} penalties[8];
@@ -185,12 +185,10 @@ void modern_examine_end(void);
 void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* details);
 const ModernDetails* modern_hover_details(void);
 int64_t modern_portrait_target(void);
-/* Whoever is chosen by other means than the figure under the pointer. */
 int64_t modern_combat_subject(void);
-int64_t modern_hover_target(void);
-/* Part of the body chosen in the panel for this target, as a hit location. */
-int modern_aim_choice(int64_t target);
 int64_t modern_hover_hold(int64_t picked);
+int64_t modern_hover_target(void);
+int modern_aim_choice(int64_t target);
 int64_t modern_click_character(int x,int y);
 void modern_map_pan(int dx,int dy);
 int modern_fate_count(void);

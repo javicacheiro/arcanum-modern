@@ -25,20 +25,23 @@ def function(source, signature):
 aimed = function(party, "static int64_t party_aimed(void)")
 gate = function(combat, "static bool tactical_preview_over_hud(void)")
 tick = function(combat, "static void tactical_tick(void)")
-choice = tick[tick.index("(gamepad.active?"):]
+choice = tick[tick.index("(tactical_aimed?"):]
 choice = choice[:choice.index(";")]
 settle = "    tactical_aimed=party_aimed();\n"
 assert tick.index(settle) < tick.index("tactical_preview_over_hud()")
 draw = function(combat, "static void draw_tactical_preview(void)")
-assert "hud_panel" not in draw
-# The panel describes the target, so its portrait does not open a second box.
-subject = function((root / "source/src/ui/modern_portrait_target.inc").read_text(encoding="utf-8"), "int64_t modern_combat_subject(void)")
-assert "pc!=tactical_aimed" in party and "obj!=tactical_aimed" in party and party.count("party_hint=tip;hud_panel(tip);") == 2
+place = draw[draw.index("    } else if(tactical_aimed) {") + len("    } else "):]
+place = place[:place.index("\n    }\n") + 7]
+assert party.count("party_hint=tip;hud_panel(tip);") == 2
 
 # The engine's own dispatch, which must explain a refusal like a click on the figure.
 intgame = (root / "source/src/ui/intgame.c").read_text(encoding="utf-8")
 start = intgame.index("void sub_54EA80(TargetDescriptor* td)\n{")
 dispatch = "static " + intgame[start:intgame.index("\n}\n", start) + 3]
+
+# Confirm on a controller, whose pointer the right stick moves over the portraits.
+pad = (root / "source/src/ui/modern_gamepad_ui.inc").read_text(encoding="utf-8")
+confirm = function(pad, "static void pad_world_activate(void)")
 
 code = r"""
 #include <assert.h>
@@ -102,8 +105,8 @@ typedef struct { int64_t target; } ModernCombatPreview;
 static struct { bool active; } gamepad;
 static int64_t party_menu_obj,party_members[2]={ALLY,HERO};
 static int party_count=1,over=-1;static bool pad_locked;
-static float mouse_x,mouse_y;
-static ModernCombatPreview tactical_preview;
+static float mouse_x,mouse_y,canvas_w=1200;
+static SDL_FRect party_hint={114,103,300,43};static ModernCombatPreview tactical_preview;
 static bool party_region(float x,float y){(void)x;(void)y;return over>=0;}
 static bool hud_region(float x,float y){(void)x;(void)y;return over!=-1;}
 #define tactical_region hud_region
@@ -111,8 +114,8 @@ static bool drawing; /* The list of buttons starts empty. */
 static int hit(float x,float y){(void)x;(void)y;return drawing?-1:over;}
 static bool pad_target_locked(void){return pad_locked;}
 static int64_t modern_portrait_target(void){return OBJ_HANDLE_NULL;}
-static int64_t pad_target=GONE;
-static int64_t combat_panel_held(void){return 0;}
+static int64_t combat_panel_held(void){return OBJ_HANDLE_NULL;}
+static bool parked;static bool modern_gamepad_pointer_parked(void){return parked;}
 static bool pad_combat_preview(ModernCombatPreview* p){p->target=GONE;return true;}
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=STRANGER;return true;}
 static bool portrait_target_preview(ModernCombatPreview* p){return modern_combat_preview(p);}
@@ -125,7 +128,18 @@ static bool modern_party_can_control(int64_t o){(void)o;return true;}
 static void follow_walk_stop(void){}
 static int party_companion_rows(void){return 6;}
 static bool party_active(void){return true;}
-""" + module + party[party.index("static int64_t party_button_object("):party.index("/* Whoever a click on the portrait")] + aimed + "static int64_t tactical_aimed;\n" + subject + gate + r"""
+""" + module + party[party.index("static int64_t party_button_object("):party.index("/* Whoever a click on the portrait")] + aimed + "static int64_t tactical_aimed;\n" + gate + r"""
+static int64_t tactical_pressed_actor;
+static int pending_action=-1;static bool pad_cursor_mode=true;static int64_t pad_target;
+static bool critter_is_active(int64_t o){return o==input;}
+static bool pad_portrait_action(int action,bool look){assert(!look);return action>=1200 && action<1328;}
+static bool pad_target_valid(int64_t actor){(void)actor;return false;}
+static int64_t pad_front_target(int64_t actor){(void)actor;return 0;}
+#define modern_map_route_cancel_tracking() ((void)0)
+#define modern_pad_barrier(gamepad) ((void)0)
+#define modern_pad_log(...) ((void)0)
+#define modern_intgame_gamepad_point(...) assert(0)
+""" + confirm + r"""
 /* Whose price is shown, or nobody's. */
 static int64_t quoted(int button)
 {
@@ -134,23 +148,31 @@ static int64_t quoted(int button)
     assert(hidden==tactical_preview_over_hud());if(hidden)return 0;
     tactical_preview.target=0;return """ + choice + r"""?tactical_preview.target:0;
 }
+static float placed(float width,float height)
+{
+    float x=0,y=0;
+    """ + place + r"""
+    assert(x>=8 && x+width<=canvas_w-12);return y;
+}
 static void quotes(void)
 {
-    turns=true;
     party_menu_obj=0;
     for(mode=INTGAME_MODE_SPELL;mode<=INTGAME_MODE_ITEM;mode++) {
         assert(quoted(2730)==HERO && quoted(1800)==ALLY);
         assert(!quoted(1801) && !quoted(1930)); /* Not a member, or a page button. */
         assert(quoted(-1)==STRANGER && !quoted(-2)); /* The world, and the rest of the interface. */
         party_menu_obj=ALLY;assert(!quoted(1800) && !quoted(2730));party_menu_obj=0;
-        gamepad.active=true;assert(!quoted(1800));pad_locked=true;assert(quoted(1800)==GONE);gamepad.active=pad_locked=false;
+        /* A controller's pointer aims at portraits too, unless a target is locked. */
+        gamepad.active=true;assert(quoted(1800)==ALLY && quoted(2730)==HERO && quoted(-1)==GONE);
+        parked=pad_locked=true;assert(quoted(1800)==GONE);gamepad.active=parked=pad_locked=false;
     }
     /* Nothing is being aimed: portraits have no price. */
     mode=INTGAME_MODE_MAIN;assert(!quoted(2730) && !quoted(1800));
-    /* The panel describes the same target as the price, during turns. */
-    turns=true;tactical_aimed=HERO;assert(modern_combat_subject()==HERO);
-    pad_locked=true;assert(modern_combat_subject()==GONE);pad_locked=false;
-    turns=false;assert(!modern_combat_subject());tactical_aimed=0;
+    /* Clear of the description, on the other side when the bar is near. */
+    tactical_aimed=HERO;
+    assert(placed(500,93)==154 && placed(1100,93)==154);
+    gamepad.active=true;assert(placed(500,93)==238);gamepad.active=false;
+    party_hint.y=560;assert(placed(500,93)==459);
 }
 static void reset(int m,bool t){mode=m;turns=t;ready=true;refuse=dialog_refused=false;input=hero=HERO;selected=0;
     targets=selects=focused=shared=0;targeted=0;rejection=0;healed=0;}
@@ -170,6 +192,12 @@ int main(void)
         /* An older refusal is not repeated for another reason. */
         rejection=0;healed=0;click(o);assert(targets==3 && !healed);
         reset(m,t);ready=false;click(o);assert(targets==!t && !selects && (!t || mode==m));
+    }
+    /* The same with a controller alone. */
+    for(int t=0;t<2;t++)for(int m=INTGAME_MODE_SPELL;m<=INTGAME_MODE_ITEM;m++)for(int64_t o=HERO;o<=ALLY;o++) {
+        reset(m,t);over=o==HERO?2730:1800;party_action_obj=0;pending_action=-1;
+        pad_world_activate();assert(pending_action==over && party_action(pending_action));
+        assert(targets==1 && targeted==o && !selects && !shared && !focused);
     }
     /* Without anything to target the portraits select and center as before. */
     reset(INTGAME_MODE_MAIN,false);click(HERO);assert(selects==1 && !targets);

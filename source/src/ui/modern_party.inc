@@ -50,7 +50,7 @@ static void party_tick(void)
     if(combat_realtime_active())party_menu_obj=0;
     party_count=modern_followers_get(party_members,128);
     modern_party_follow_tick(party_members,party_count);
-    modern_map_travel_follow_tick(party_members,party_count);
+    modern_party_catch_up_tick(party_members,party_count);
     int comp_rows=party_companion_rows();
     int pages=(party_count+comp_rows-1)/comp_rows;
     if(party_page>=pages)party_page=pages>0?pages-1:0;
@@ -83,7 +83,7 @@ static void draw_party(void)
         fill((SDL_FRect){hr.x+6,bar_y+6,82*fmaxf(0,fminf(1,ftmax>0?(float)ft/ftmax:0)),3},(SDL_Color){83,113,213,255});
         char values[60];snprintf(values,sizeof(values),"%d / %d",hp,max);
         button_label(0,values,(SDL_FRect){hr.x+4,bar_y+12,hr.w-8,text_line_height()},true,GOLD);
-        if(inside(hr,mouse_x,mouse_y) && !party_menu_obj && pc!=tactical_aimed){
+        if(inside(hr,mouse_x,mouse_y) && !party_menu_obj){
             button_overflow_hint[0]=0;
             char detail[1200];
             snprintf(detail,sizeof(detail),"%s  ·  %s : %d / %d  ·  %s : %d / %d  ·  %s",
@@ -131,7 +131,7 @@ static void draw_party(void)
         fill((SDL_FRect){r.x+6,bar_y+6,82*fmaxf(0,fminf(1,ftmax>0?(float)ft/ftmax:0)),3},(SDL_Color){83,113,213,255});
         char values[60];snprintf(values,sizeof(values),"%d / %d",hp,max);
         button_label(0,values,(SDL_FRect){r.x+4,bar_y+12,r.w-8,text_line_height()},true,GOLD);
-        if(inside(r,mouse_x,mouse_y) && !party_menu_obj && obj!=tactical_aimed){
+        if(inside(r,mouse_x,mouse_y) && !party_menu_obj){
             /* This complete description also covers truncated names/values. */
             button_overflow_hint[0]=0;
             char detail[1200];snprintf(detail,sizeof(detail),"%s  ·  %s : %d / %d  ·  %s : %d / %d%s%s",game_text(name),character_text(106),hp,max,character_text(107),ft,ftmax,exploration?"  ·  ":"",!exploration?"":modern_party_detached(obj)?tr("Détaché — cliquer / pour regrouper","Ungrouped — click / to group"):tr("Groupé — cliquer = pour détacher","Grouped — click = to ungroup"));
@@ -277,7 +277,7 @@ static int64_t party_button_object(int action)
 /* Whoever a click on the portrait under the pointer would target. */
 static int64_t party_aimed(void)
 {
-    if(gamepad.active || !party_targeting() || party_menu_obj || !party_region(mouse_x,mouse_y))return OBJ_HANDLE_NULL;
+    if(modern_gamepad_pointer_parked() || !party_targeting() || party_menu_obj || !party_region(mouse_x,mouse_y))return OBJ_HANDLE_NULL;
     int action=hit(mouse_x,mouse_y);
     return action==2730?player_get_local_pc_obj():action>=1800 && action<1928?party_button_object(action):OBJ_HANDLE_NULL;
 }

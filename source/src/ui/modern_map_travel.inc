@@ -2,10 +2,10 @@ static int64_t town_travel_actor,town_travel_destination;
 static int64_t* town_travel_points;
 static int town_travel_count,town_travel_next,town_travel_map;
 static Uint64 town_travel_idle_since;
-/* After an arrival, the traveller whose companions are still on their way. */
+/* After an arrival, the traveller whose companions may still be on their way. */
 static int64_t town_arrived_actor;
 static Uint64 town_arrived_until;
-enum {TOWN_ARRIVAL_WAIT_MS=10000,TOWN_FOLLOW_CHECK_MS=100,TOWN_FOLLOW_DISTANCE=4,TOWN_CATCH_UP_DISTANCE=7,TOWN_CATCH_UP_LIMIT=3};
+enum {TOWN_ARRIVAL_WAIT_MS=10000,TOWN_CATCH_UP_DISTANCE=7,TOWN_CATCH_UP_LIMIT=3};
 
 void modern_map_route_cancel_tracking(void)
 {
@@ -21,17 +21,15 @@ static void town_route_feedback(void)
     intgame_message_window_display_msg(&message);
 }
 
-/* Walking is 1x and running 2x. Faster speeds run with extra movement steps. */
+/* 1x is the usual pace, which follows Always Run. 2x runs; faster speeds add movement steps. */
 static bool town_route_move(int64_t actor,int64_t to)
 {
     int speed=tig_net_is_active()?0:modern_ui_travel_speed();
-    if(!speed)return anim_goal_move_to_tile(actor,to);
-    if(speed>1 && critter_encumbrance_level_get(actor)<ENCUMBRANCE_LEVEL_SIGNIFICANT)
+    if(speed<2)return anim_goal_move_to_tile(actor,to);
+    if(critter_encumbrance_level_get(actor)<ENCUMBRANCE_LEVEL_SIGNIFICANT)
         return anim_goal_run_to_tile(actor,to);
     return anim_goal_walk_to_tile(actor,to);
 }
-
-int64_t modern_map_travel_actor(void) {return town_travel_actor;}
 
 int64_t modern_map_travel_guide(int64_t obj,int64_t followed)
 {
@@ -56,33 +54,6 @@ int modern_map_travel_boost(int64_t obj,int64_t followed)
      * more share of steps for every few tiles behind. */
     int64_t behind=object_dist(obj,guide)/TOWN_CATCH_UP_DISTANCE;
     return boost*(1+(int)(behind<TOWN_CATCH_UP_LIMIT?behind:TOWN_CATCH_UP_LIMIT));
-}
-
-/* Companions otherwise notice that their guide has left, or is no longer within
- * a short walk, only at their next heartbeat, up to five seconds later. */
-static bool town_companion_behind(int64_t obj)
-{
-    int64_t target=modern_party_follow_target(obj,critter_leader_get(obj));
-    if(!target || !anim_pace_guide(obj,target) || !critter_is_active(obj)
-        || object_dist(obj,target)<=TOWN_FOLLOW_DISTANCE)return false;
-    if(obj_field_int32_get(obj,OBJ_F_TYPE)==OBJ_TYPE_NPC
-        && (obj_field_int32_get(obj,OBJ_F_NPC_FLAGS)&ONF_AI_WAIT_HERE))return false;
-    int anim=tig_art_id_anim_get(obj_field_int32_get(obj,OBJ_F_CURRENT_AID));
-    if(anim==TIG_ART_ANIM_STAND || (anim==TIG_ART_ANIM_WALK && critter_fatigue_current(obj)>0
-        && critter_encumbrance_level_get(obj)<ENCUMBRANCE_LEVEL_SIGNIFICANT))anim_goal_follow_obj(obj,target);
-    return true;
-}
-
-void modern_map_travel_follow_tick(const int64_t* members,int count)
-{
-    static Uint64 next_check;
-    Uint64 now=SDL_GetTicks();
-    if((!town_travel_actor && !town_arrived_actor && modern_ui_running_speed()<2) || now<next_check || sub_45B300()
-        || dialog_ui_is_local_pc_in_dialog())return;
-    next_check=now+TOWN_FOLLOW_CHECK_MS;
-    bool behind=town_companion_behind(player_get_local_pc_obj());
-    for(int i=0;i<count;i++)if(town_companion_behind(members[i]))behind=true;
-    if(!behind)town_arrived_actor=OBJ_HANDLE_NULL;
 }
 
 static bool modern_town_route_start(void)
@@ -155,3 +126,5 @@ void modern_map_route_tick(void)
         modern_map_route_cancel_tracking();town_route_feedback();
     }
 }
+
+int64_t modern_map_travel_actor(void) {return town_travel_actor;}

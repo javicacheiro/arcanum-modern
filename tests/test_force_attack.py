@@ -115,9 +115,9 @@ static void combat_log_engagement(int64_t actor, int64_t target, const char* out
 #define intgame_mode_get() (mode)
 #define combat_log_object_attack(...) assert(false) /* Objects are never attacked here. */
 #define modern_force_attack_key() (force_key)
-#define modern_aim_choice(target) 0
-#define modern_hover_target() 0
 #define modern_aim_key(location) (shot==(location)+1)
+#define modern_aim_choice(target) HIT_LOC_TORSO
+#define modern_hover_target() OBJ_HANDLE_NULL
 #define object_hover_obj_get() (hovered)
 #define tig_mouse_get_state(m) ((m)->x=(m)->y=1,TIG_OK)
 #define sub_5518C0(x,y) (!off_world)

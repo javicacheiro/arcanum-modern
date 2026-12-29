@@ -135,7 +135,7 @@ static void act(int type, int options_tab, int action)
 static void menu(void)
 {
     /* One row below the other combat settings, and only there. On by default. */
-    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 100 + OPTIONS_GAME_ROW) == (tab == 0 && i == 5));
+    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 131) == (tab == 0 && i == 5));
     assert(shown.rows == 1 && shown.y == 100 && !strcmp(shown.label, "Combat ends automatically") && !strcmp(shown.value, "On"));
     assert(shown.left == COMBAT_END_LESS_ACTION && shown.right == COMBAT_END_MORE_ACTION && shown.less && shown.more && shown.enabled);
     /* Either arrow changes it, and it is kept for the next start. */

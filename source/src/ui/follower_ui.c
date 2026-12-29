@@ -42,6 +42,7 @@ static void party_stop_following(int64_t obj)
 }
 
 #include "ui/modern_party_control.inc"
+#include "ui/modern_party_catch_up.inc"
 
 /**
  * The maximum number of followers visible at one time in the panel.

@@ -208,11 +208,11 @@ static int pad_value_pair(int action)
                 return EDGE_SCROLL_LESS_ACTION;
             }
         } else if(options_tab==0 && action>=684 && action<=687)return action&~1;
-        else if(options_tab==0 && (action==RUNNING_SPEED_LESS_ACTION || action==RUNNING_SPEED_MORE_ACTION))
-            return RUNNING_SPEED_LESS_ACTION;
+        else if(options_tab==0 && (action==REPUTATIONS_LESS_ACTION || action==REPUTATIONS_MORE_ACTION))return REPUTATIONS_LESS_ACTION;
         else if(options_tab==0 && (action==COMBAT_END_LESS_ACTION || action==COMBAT_END_MORE_ACTION))
             return COMBAT_END_LESS_ACTION;
-        else if(options_tab==0 && (action==REPUTATIONS_LESS_ACTION || action==REPUTATIONS_MORE_ACTION))return REPUTATIONS_LESS_ACTION;
+        else if(options_tab==0 && (action==RUNNING_SPEED_LESS_ACTION || action==RUNNING_SPEED_MORE_ACTION))
+            return RUNNING_SPEED_LESS_ACTION;
         else if(options_tab==0 && action>=476 && action<=479) {
             return action<=477?476:478;
         } else if(options_tab==OPTIONS_SAVES_TAB && action>=QUICK_SAVES_ACTION && action<=PERIODIC_SAVES_ACTION+1) {
@@ -522,10 +522,17 @@ static void pad_cycle_target(void)
     modern_pad_log("target-cycle",count,count?next:-1);
 }
 
+static int64_t pad_front_target(int64_t actor);
 static bool pad_combat_preview(ModernCombatPreview* preview)
 {
     int64_t portrait=modern_portrait_target();
     if(portrait)return modern_combat_preview_at(preview,0,0,portrait);
+    int64_t actor=combat_input_actor();
+    /* Without a pointer or a chosen target, Confirm acts on what is just ahead. */
+    if(!pad_cursor_mode && !pad_target_valid(actor) && intgame_mode_get()==INTGAME_MODE_MAIN) {
+        int64_t ahead=pad_front_target(actor);
+        return ahead && modern_combat_preview_at(preview,0,0,ahead);
+    }
     return modern_combat_preview_at(preview,(int)(mouse_x*hrp_iso_window_width_get()/canvas_w),
         (int)(mouse_y*hrp_iso_window_height_get()/canvas_h),pad_target_valid(combat_input_actor())?pad_target:0);
 }

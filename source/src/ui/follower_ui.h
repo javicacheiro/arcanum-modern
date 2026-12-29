@@ -43,6 +43,8 @@ bool modern_party_can_control(int64_t obj);
 int64_t modern_party_vitals_actor(int64_t previous, int64_t actor);
 int64_t modern_party_follow_target(int64_t obj, int64_t leader);
 void modern_party_follow_tick(const int64_t* members, int count);
+/* Sends the party after a guide in fast travel without waiting for its heartbeat. */
+void modern_party_catch_up_tick(const int64_t* members, int count);
 bool modern_party_select(int64_t obj);
 void modern_followers_sync(bool hidden);
 int modern_followers_get(int64_t* objects, int capacity);

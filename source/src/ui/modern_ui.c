@@ -96,13 +96,6 @@
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
 
-/* The log during a fight, and the size that showing it restores. */
-enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
-/* Lines added to the smallest log; the screen limits what is shown. */
-enum { LOG_LINES_MAX = 99 };
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_state = LOG_OPEN, tactical_log_lines, tactical_log_filter;
-
 typedef struct NativeFont {
     SDL_Texture* texture;
     stbtt_packedchar glyphs[GLYPH_COUNT];
@@ -245,13 +238,13 @@ static void hotbar_event(const SDL_Event* event)
     }
 }
 
+static int running_speed=1;
 static bool skip_map_generation;
 static void prepare_maps_manual(const ModernMap* target);
 static void save_settings(void);
 static void load_settings(void);
-enum { TRAVEL_SPEED_DEFAULT=4 };
+enum { TRAVEL_SPEED_DEFAULT=1 };
 static int travel_speed=TRAVEL_SPEED_DEFAULT;
-static int running_speed=1;
 static bool settings_loaded;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
@@ -265,10 +258,6 @@ static int native_panel(void);
 static bool panels_event(SDL_Event* event);
 static bool panels_action(int action);
 static bool tactical_active(void);
-static SDL_FRect tactical_log_rect(void);
-static float tactical_log_clear_width(float width);
-static float tactical_log_hint_x(SDL_FRect tip,float x,float y);
-static void tactical_log_toggle(void);
 static bool maintained_region(float x,float y);
 static bool party_region(float x,float y);
 static int64_t party_aimed(void);
@@ -465,7 +454,6 @@ const char* modern_ui_progression_recovered_notice(char* buffer, size_t capacity
     return buffer;
 }
 
-/* Used in save file names, so in the game's own text encoding. */
 const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity)
 {
     to_encoding(floating_text_encoding(),
@@ -474,6 +462,7 @@ const char* modern_ui_no_quick_save_notice(char* buffer, size_t capacity)
     return buffer;
 }
 
+/* Used in save file names, so in the game's own text encoding. */
 void modern_ui_save_label(bool quick, char* buffer, size_t capacity)
 {
     const char* text = quick ? modern_ui_translate("Sauvegarde rapide", "Quick save")
@@ -749,7 +738,6 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
     float y=anchor.y>canvas_h/2?anchor.y-height-6:anchor.y+anchor.h+6;
     SDL_FRect tip={fmaxf(8,fminf(canvas_w-width-8,center_x-width/2)),
         fmaxf(8,fminf(canvas_h-height-8,y)),width,height};
-    tip.x=tactical_log_hint_x(tip,center_x,anchor.y);
     if(anchor.y>canvas_h/2)tip.y=hover_panel_clear(tip);
     hud_panel(tip);
     button_label(0,label,(SDL_FRect){tip.x+12,tip.y+10,tip.w-24,tip.h-20},true,GOLD);
@@ -1089,8 +1077,6 @@ static bool control_symbol(SDL_FRect rect,const char* label,bool available,bool 
         {88,507,294,292},{512,599,315,112},{924,524,324,260},{1411,524,303,256}
     };
     if(!control_icons_texture || !label)return false;
-    /* The close cross is the plus sign, turned. */
-    bool cross=!strcmp(label,"×");if(cross)label="+";
     int index=-1;
     for(int i=0;i<8;i++)if(strcmp(label,labels[i])==0){index=i;break;}
     if(index<0)return false;
@@ -1102,7 +1088,7 @@ static bool control_symbol(SDL_FRect rect,const char* label,bool available,bool 
     SDL_Color tint=available && highlighted?UI_RED:(SDL_Color){brightness,brightness,brightness,255};
     SDL_SetTextureColorMod(control_icons_texture,tint.r,tint.g,tint.b);
     SDL_SetTextureAlphaMod(control_icons_texture,available?255:140);
-    SDL_RenderTextureRotated(renderer,control_icons_texture,&src,&dst,cross?45:0,NULL,SDL_FLIP_NONE);
+    SDL_RenderTexture(renderer,control_icons_texture,&src,&dst);
     return true;
 }
 
@@ -1671,6 +1657,8 @@ static bool draw_portrait(int number,SDL_FRect rect);
 static bool hud_fixed_region(float x,float y);
 static bool hud_region(float x,float y);
 static SDL_FRect bottom_bar_rect(float x,float y,float w,float h);
+enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
+static int tactical_log_filter;
 static SDL_FRect bottom_bar_message_rect(void);
 
 static bool hud_message_visible(void)
@@ -1688,7 +1676,7 @@ static bool hud_message_expanded(void)
 
 static void draw_hud_message(void)
 {
-    float width=tactical_log_clear_width(fminf(940,canvas_w-80));
+    float width=fminf(940,canvas_w-80);
     SDL_FRect content={(canvas_w-width)/2+16,0,width-32,0};
     int rows=menu_paragraph(message_text,content,0,GOLD);
     content.h=rows*text_line_height();
@@ -2491,19 +2479,19 @@ enum {
     OPTIONS_BACK_WIDTH = 144,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
-    RUNNING_SPEED_LESS_ACTION = 672,
-    RUNNING_SPEED_MORE_ACTION = 673,
+    REPUTATIONS_LESS_ACTION = 676,
+    REPUTATIONS_MORE_ACTION = 677,
+    COMBAT_END_LESS_ACTION = 674,
+    COMBAT_END_MORE_ACTION = 675,
     OPTIONS_TAB_COUNT = 6,
     OPTIONS_SAVES_TAB = 4,
     SAVES_TAB_ACTION = 690,
     QUICK_SAVES_ACTION = 692,
     PERIODIC_MINUTES_ACTION = 694,
     PERIODIC_SAVES_ACTION = 696,
-    COMBAT_END_LESS_ACTION = 674,
-    COMBAT_END_MORE_ACTION = 675,
     ARRIVAL_SAVES_ACTION = 698,
-    REPUTATIONS_LESS_ACTION = 676,
-    REPUTATIONS_MORE_ACTION = 677,
+    RUNNING_SPEED_LESS_ACTION = 672,
+    RUNNING_SPEED_MORE_ACTION = 673,
 };
 
 #include "modern_saves_options.inc"
@@ -3201,18 +3189,18 @@ void modern_ui_menu_tick(void)
             }
         }
         break;
-    case RUNNING_SPEED_LESS_ACTION:
-    case RUNNING_SPEED_MORE_ACTION:
-        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
-            running_speed=SDL_clamp(action==RUNNING_SPEED_MORE_ACTION?running_speed*2:running_speed/2,1,8);
-            save_settings();
-        }
-        break;
     case COMBAT_END_LESS_ACTION:
     case COMBAT_END_MORE_ACTION:
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
             settings_set_value(&settings,MODERN_COMBAT_END_KEY,!settings_get_value(&settings,MODERN_COMBAT_END_KEY));
             settings_save(&settings);
+        }
+        break;
+    case RUNNING_SPEED_LESS_ACTION:
+    case RUNNING_SPEED_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            running_speed=SDL_clamp(action==RUNNING_SPEED_MORE_ACTION?running_speed*2:running_speed/2,1,8);
+            save_settings();
         }
         break;
     case EDGE_SCROLL_LESS_ACTION:
@@ -3317,8 +3305,7 @@ static void draw_maintained_spells(void)
     bool integrated=!tactical_active();
     int page_size=integrated?3:5;
     if(integrated && slots<3)slots=3;
-    /* An empty list would only hide the fight. */
-    if(!slots || (!integrated && !maintained_count))return;
+    if(!slots)return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
     /* Widen the panel for a longer translation, within reason. */
@@ -3536,7 +3523,8 @@ static void render_overlay(SDL_Renderer* target)
     else {
         if(!hud_hidden)draw_floating_health();
         draw_world_bubbles();
-        world_hover_rect=(SDL_FRect){0};
+        /* During turns the action quote still has to clear the last description. */
+        if(!hud || hud_hidden || !tactical_active())world_hover_rect=(SDL_FRect){0};
         if(!hud_region(mouse_x,mouse_y) && !hud)draw_world_hover();
         drawing_hud=true;
         draw_gameplay_hud();
@@ -3610,13 +3598,14 @@ static void save_settings(void)
         ProgressionRules defaults=modern_progression_rules(true);
         fprintf(f,"TextScale=%d\nButtonTextScale=%d\nLevelCap=%d\nXPGain=%d\n",
             text_scale,button_scale,defaults.cap,defaults.rate);
+        fprintf(f,"RunningSpeed=%d\n",running_speed);
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
-        fprintf(f,"MapTravelSpeed=%d\nRunningSpeed=%d\n",travel_speed,running_speed);
-        fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
-        fprintf(f,"CombatLog=%d\nCombatLogLines=%d\nLogFilter=%d\n",tactical_log_state,tactical_log_lines,tactical_log_filter);
         fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
+        fprintf(f,"LogFilter=%d\n",tactical_log_filter);
+        fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
+        fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3649,11 +3638,11 @@ bool modern_ui_game_text_is_utf8(void)
 static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
+    running_speed=1;
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
-    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;
-    travel_speed=TRAVEL_SPEED_DEFAULT;running_speed=1;
+    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;tactical_log_filter=LOG_ALL;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
-    tactical_log_state=LOG_OPEN;tactical_log_lines=0;tactical_log_filter=LOG_ALL;
+    travel_speed=TRAVEL_SPEED_DEFAULT;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3668,21 +3657,15 @@ static void load_settings(void)
         else if(sscanf(line,"LevelCap=%d",&value)==1 && (value==0 || value==50 || value==100))defaults.cap=value;
         else if(sscanf(line,"XPGain=%d",&value)==1 && value>=25 && value<=100 && value%25==0)defaults.rate=value;
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
+        else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
-        else if(sscanf(line,"InventorySort=%1d %c",&value,&trailing)==1)modern_inventory_sort_set(value);
+        else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
         else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
+        else if(sscanf(line,"InventorySort=%1d %c",&value,&trailing)==1)modern_inventory_sort_set(value);
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
         else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
-        else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
-        else if(sscanf(line,"CombatLog=%1d %c",&value,&trailing)==1 && value>=0 && value<=2) {
-            /* 2 was the tall log before its height had a setting. */
-            tactical_log_state=value?LOG_OPEN:LOG_MINIMIZED;
-            if(value==2)tactical_log_lines=LOG_LINES_MAX;
-        }
-        else if(sscanf(line,"CombatLogLines=%2d %c",&value,&trailing)==1 && value>=0)tactical_log_lines=value;
-        else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -3749,14 +3732,14 @@ static void toggle_hud(void)
     tig_window_invalidate_rect(NULL);
 }
 
+#include "modern_view_slide.inc"
+
 static void world_button_press(const SDL_Event* event,bool consumed)
 {
     if(event->type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return;
     Uint32 button=SDL_BUTTON_MASK(event->button.button);
     world_buttons=consumed?world_buttons&~button:world_buttons|button;
 }
-
-#include "modern_view_slide.inc"
 
 static bool handle_event(SDL_Event* event)
 {
@@ -3894,8 +3877,7 @@ static bool handle_ui_event(SDL_Event* event)
     }
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
-    if(!menu && tactical_log_event(event))return true;
-    if(combat_panel_escape(event))return true;
+    if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);
@@ -4189,9 +4171,9 @@ bool modern_ui_init(void)
 
 bool modern_ui_enabled(void) {return enabled;}
 int modern_ui_travel_speed(void) {return enabled?travel_speed:0;}
-int modern_ui_running_speed(void) {return enabled?running_speed:1;}
 bool modern_ui_take_pause_request(void) {bool requested=pad_pause_request;pad_pause_request=false;return requested;}
 void modern_ui_gamepad_barrier(void) {modern_pad_barrier(&gamepad);}
+int modern_ui_running_speed(void) {return enabled?running_speed:1;}
 
 typedef struct FollowWalk {
     int64_t pc, destination, start_tile;
@@ -4372,6 +4354,13 @@ static bool pad_preview(int64_t actor, int64_t from, int heading, int steps, int
     return true;
 }
 
+/* The stick's routes are three to six tiles long. The fastest run would reach
+ * their end, and stop, before the usual moment to renew them. */
+static int pad_walk_renewal(bool run)
+{
+    return run && running_speed>4 ? 40 : 80;
+}
+
 static bool pad_walk_tick(void)
 {
     static bool walking,running;
@@ -4464,7 +4453,7 @@ static bool pad_walk_tick(void)
         follow_walk.stick=true; /* The stick may keep a route the keys began. */
         return true;
     }
-    retry_at=now+80;
+    retry_at=now+pad_walk_renewal(run);
     int side = remainderf(angle - dir * sector, 8 * sector) >= 0 ? 1 : -1;
     const int candidates[] = {heading, 2*dir, 2*((dir+side+8)&7), 2*((dir-side+8)&7)};
     for(int c=(heading&1)?0:1;c<4;c++) {

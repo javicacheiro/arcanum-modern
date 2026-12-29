@@ -192,17 +192,16 @@ code += '\n' + '\n'.join(function(written, name) for name in (
 code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 
 code += r'''
+static int running_speed;
 typedef struct {int cap,rate;} ProgressionRules;
-enum { LOG_NONE = -1, LOG_MINIMIZED, LOG_OPEN };
-enum { LOG_LINES_MAX = 99 };
-static int tactical_log_state,tactical_log_lines,tactical_log_filter;
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
 static int text_scale,button_scale;
-enum { TRAVEL_SPEED_DEFAULT=4 };
-static int travel_speed,running_speed;
+static bool map_exits_visible;
+enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
+static int tactical_log_filter;
 enum {ITEM_SORT_SIZE};static int inventory_sort_order;
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
-static bool map_exits_visible;
+enum { TRAVEL_SPEED_DEFAULT=1 };
+static int travel_speed;
 static bool follow_camera,skip_map_generation,settings_loaded,inventory_compare,memos_visible,journal_favorites_default;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;

@@ -36,7 +36,6 @@
 #include "game/ui.h"
 #include "ui/anim_ui.h"
 #include "ui/dialog_ui.h"
-#include "ui/follower_ui.h"
 #include "ui/intgame.h"
 #include "ui/textedit_ui.h"
 #include "ui/types.h"
@@ -4915,7 +4914,8 @@ void wmap_town_refresh_rect(TigRect* rect)
     art_blit_info.src_rect = &art_src_rect;
     art_blit_info.dst_rect = &art_dst_rect;
 
-    for (note = 0; dword_66D878 == wmap_ui_townmap
+    /* The modern map draws the notes itself, over the whole town. */
+    for (note = 0; !modern_map_hd && dword_66D878 == wmap_ui_townmap
         && note < *wmap_ui_mode_info[WMAP_UI_MODE_TOWN].num_notes; note++) {
         offset_x = wmap_ui_mode_info[WMAP_UI_MODE_TOWN].notes[note].coords.x;
         offset_y = wmap_ui_mode_info[WMAP_UI_MODE_TOWN].notes[note].coords.y;

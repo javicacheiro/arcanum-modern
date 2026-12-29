@@ -24,7 +24,7 @@ row = row[:row.index("\n            }\n") + 15]
 action = ui[ui.index("    case RUNNING_SPEED_LESS_ACTION:\n    case RUNNING_SPEED_MORE_ACTION:"):]
 action = action[:action.index("        break;\n") + 15]
 actions = re.search(r"^enum \{\n    OPTIONS_GAME_HELP_FOOTER[^}]*\};\n", ui, re.M).group()
-save = re.search(r'^ +fprintf\(f,"MapTravelSpeed=[^\n]*\n', ui, re.M).group()
+save = re.search(r'^ +fprintf\(f,"RunningSpeed=[^\n]*\n', ui, re.M).group()
 load = re.search(r'sscanf\(line,"RunningSpeed=[^\n]*running_speed=value;', ui).group()
 getter = re.search(r"^int modern_ui_running_speed\(void\)[^\n]*\n", ui, re.M).group()
 
@@ -56,10 +56,10 @@ static bool combat_player_controls(int64_t obj) { return obj==PC || obj==selecte
 static bool modern_party_detached(int64_t obj) { return apart[obj]; }
 static int64_t critter_pc_leader_get(int64_t obj) { return obj==FOLLOWER || obj==NESTED || obj==DETACHED ? PC : 0; }
 static int object_dist(int64_t a,int64_t b) { return place[a]>place[b]?place[a]-place[b]:place[b]-place[a]; }
-static int running_speed=1,travel_speed=4;
+static int running_speed=1;
 static int64_t traveller;
 static int64_t modern_map_travel_actor(void) { return traveller; }
-static int64_t modern_map_travel_guide(int64_t obj,int64_t followed) { (void)obj;return followed && travel_speed>1 ? traveller : 0; }
+static int64_t modern_map_travel_guide(int64_t obj,int64_t followed) { (void)obj;(void)followed;return 0; }
 """ + getter + distance + function(anim, "static bool anim_is_running(int64_t obj)") \
     + function(anim, "int anim_running_boost(int64_t obj, int64_t followed)") \
     + function(anim, "int64_t anim_pace_guide(int64_t obj, int64_t followed)") + actions + r"""
@@ -108,10 +108,9 @@ int main(void) {
         /* They take the runner's Speed only while it is multiplied. */
         assert(anim_pace_guide(FOLLOWER,PC)==(speed>1?PC:0) && anim_pace_guide(NESTED,FOLLOWER)==(speed>1?PC:0));
         assert(!anim_pace_guide(PC,0) && !anim_pace_guide(STRANGER,PC));
-        /* A map route has its own rules. */
-        traveller=PC;assert(anim_pace_guide(FOLLOWER,PC)==PC);travel_speed=1;assert(!anim_pace_guide(FOLLOWER,PC));
-        traveller=0;travel_speed=4;
         fighting[FOLLOWER]=true;assert(!anim_pace_guide(FOLLOWER,PC));fighting[FOLLOWER]=false;
+        /* A map route keeps its own pace. */
+        traveller=PC;assert(anim_running_boost(PC,0)==1 && anim_running_boost(FOLLOWER,PC)==1 && !anim_pace_guide(FOLLOWER,PC));traveller=0;
         /* The guide has stopped: stragglers sprint, then finish normally. */
         pose[PC]=STAND;pose[FOLLOWER]=RUN;place[FOLLOWER]=7;
         assert(anim_running_boost(FOLLOWER,PC)==speed);
@@ -142,7 +141,7 @@ int main(void) {
 
     /* One row directly below Always Run, and only there. */
     reset();running_speed=1;
-    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==100+OPTIONS_GAME_ROW)==(tab==0 && i==6));
+    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==131)==(tab==0 && i==6));
     const char* const names[]={"Normal","2×","4×","8×"};
     for(int i=0;i<4;i++) {
         assert(running_speed==speeds[i]);draw(0,6);
@@ -165,7 +164,7 @@ int main(void) {
 """ + save + r"""
         rewind(f);bool found=false;
         while(fgets(line,sizeof(line),f))if(!strncmp(line,"RunningSpeed=",13)){found=true;assert(reload(line)==speeds[i]);}
-        fclose(f);assert(found && travel_speed==4);
+        fclose(f);assert(found);
     }
     const char* const bad[]={"RunningSpeed=0\n","RunningSpeed=3\n","RunningSpeed=16\n","RunningSpeed=8x\n","RunningSpeed=-2\n","RunningSpeed=\n"};
     for(unsigned i=0;i<sizeof(bad)/sizeof(*bad);i++)assert(reload(bad[i])==1);

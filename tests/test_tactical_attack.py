@@ -128,7 +128,7 @@ static bool scenery;
 #define skill_invocation_init(si) memset(si,0,sizeof(*(si)))
 #define sub_4440E0(o,out) (*(out)=(o))
 #define item_weapon_skill(w) 1
-#define intgame_called_shot(target) HIT_LOC_TORSO
+#define intgame_called_shot(...) HIT_LOC_TORSO
 #define IS_TECH_SKILL(s) false
 #define GET_TECH_SKILL(s) (s)
 #define GET_BASIC_SKILL(s) (s)

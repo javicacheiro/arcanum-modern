@@ -42,6 +42,7 @@ static void modern_pad_log(const char* event,int from,int to){
  if(!strcmp(event,"stick-turn")){assert(from>=0 && from<16 && turn_count<32);turns[turn_count++]=to;}
 }
 static unsigned follow_walk_taps;
+static int running_speed=1;
 static Uint64 now=1000;
 static AnimRunInfo anim_run_info[4];
 static int commands[4],interrupted[4];
@@ -173,6 +174,23 @@ int main(void){
   assert(follow_walk.pc==2 && follow_walk.direction==0);
   gamepad.left=(ModernPadVector){0};now+=dt;follow_walk_tick();assert(!follow_walk.pc);
  }
+ /* At any running speed and heading the stick's short route is renewed before
+  * its end. A quick character's tile takes about 140 ms at the normal pace. */
+ selected=0;
+ for(running_speed=1;running_speed<=8;running_speed*=2)for(int h=0;h<16;h++)for(int dt=7;dt<=16;dt+=9) {
+  float a=h*0.3926990817f,travelled=0;
+  positions[1]=5005000;now+=1000;gamepad.left=(ModernPadVector){sinf(a),-cosf(a),1};follow_walk_tick();
+  for(int ms=0;ms<2000;ms+=dt) {
+   for(travelled+=dt*running_speed/140.f;travelled>=1;travelled--) {
+    AnimPath path;assert(positions[1]!=follow_walk.destination);
+    assert(anim_preview_from_tile(1,positions[1],follow_walk.destination,&path));
+    location_in_dir(positions[1],path.rotations[0],&positions[1]);
+   }
+   now+=dt;follow_walk_tick();
+  }
+  gamepad.left=(ModernPadVector){0};now+=dt;follow_walk_tick();
+ }
+ running_speed=1;
  puts("PASS: 16 headings, diagonal turn smoothing, mid-stride previews, detours and release");
  /* Rotation is bounded and preserves errno even when the directory is absent. */
  FILE* f=fopen("ArcanumModern/follow-input.log","wb");assert(f);

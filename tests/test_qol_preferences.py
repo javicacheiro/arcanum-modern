@@ -94,9 +94,15 @@ label=keys[keys.index('static const char* key_label(int i)'):]
 for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party member')):
     line=next(x for x in label.splitlines() if 'KB_PARTY_'+binding in x)
     assert line.endswith('"'+english+'");'),line
-assert '228,36},key_action(i),' in function(keys,'draw_key_options').replace('option_button(r,key_action(i),','228,36},key_action(i),')
+assert 'option_button(r,key_action(i),' in function(keys,'draw_key_options')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
-code+='\n'.join(function(keys,n) for n in ['key_default','key_reset_defaults','key_clear_shadowed','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
+code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_clear_shadowed','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_test_build_id','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
+# The shoulder buttons of a controller turn the pages before they leave the tab.
+pad=(root/'modern_gamepad_ui.inc').read_text()
+start=pad.index('        /* Within the binding list, visit remaining pages')
+code+='static int pad_focus_index=-1;static struct {int action;} pad_focus_nodes[1];\n'
+code+='static bool pad_action_available(int action){return action==419?key_page>0:action==420 && next_page;}\n'
+code+='static bool pad_shoulder(int step){\n'+pad[start:pad.index('        pad_select_tab(options_actions[',start)]+'    return false;\n}\n'
 code+=notes[notes.index('typedef struct JournalMark'):notes.index('static void notebook_action')]
 code+=r'''
 static void capture(int command,int key,int mod){
@@ -107,9 +113,8 @@ static void capture(int command,int key,int mod){
 static void force_key(void){
     /* Files from earlier versions gain Left Shift next to any custom Shift chord. */
     FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=3\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
-    key_load();assert(KB_LOG==34 && KB_FORCE_ATTACK==33 && KB_RUN==32);
-    assert(key_binding[KB_LOG]==SDL_SCANCODE_B);
+    fprintf(f,"version=4\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_Z|KEY_SHIFT,KB_RUN,SDL_SCANCODE_Y);fclose(f);
+    key_load();assert(KB_FORCE_ATTACK==33 && KB_RUN==32);
     assert(key_binding[KB_INVENTORY]==(SDL_SCANCODE_Z|KEY_SHIFT) && key_binding[KB_RUN]==SDL_SCANCODE_Y);
     assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT && !strcmp(key_name(KB_FORCE_ATTACK),"Maj gauche"));
     /* A bare Shift is captured for this command alone. Others wait for the full chord. */
@@ -122,7 +127,7 @@ static void force_key(void){
         assert(!key_assign(i,SDL_SCANCODE_LSHIFT) && !key_assign(i,SDL_SCANCODE_RSHIFT));
     }
     capture(KB_MAP,SDL_SCANCODE_LSHIFT,SDL_KMOD_SHIFT);
-    capture(KB_MAP,SDL_SCANCODE_N,SDL_KMOD_SHIFT);assert(key_edit<0 && key_binding[KB_MAP]==(SDL_SCANCODE_N|KEY_SHIFT));
+    capture(KB_MAP,SDL_SCANCODE_B,SDL_KMOD_SHIFT);assert(key_edit<0 && key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT));
     /* Ctrl and Alt are not offered for this command, nor Shift pressed with them. */
     const int refused[]={SDL_SCANCODE_LCTRL,SDL_SCANCODE_RCTRL,SDL_SCANCODE_LALT};
     for(int i=0;i<3;i++) {
@@ -135,37 +140,29 @@ static void force_key(void){
     /* Ordinary keys, conflicts and clearing work as for other commands. */
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_Y,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_RSHIFT && *key_status);
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_J,0);assert(key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_J);
-    capture(KB_MAP,SDL_SCANCODE_J,0);assert(key_binding[KB_MAP]==(SDL_SCANCODE_N|KEY_SHIFT) && *key_status);
+    capture(KB_MAP,SDL_SCANCODE_J,0);assert(key_binding[KB_MAP]==(SDL_SCANCODE_B|KEY_SHIFT) && *key_status);
     capture(KB_FORCE_ATTACK,SDL_SCANCODE_BACKSPACE,0);assert(!key_binding[KB_FORCE_ATTACK]);
     key_load();assert(!key_binding[KB_FORCE_ATTACK]);
     /* Shift or Ctrl written by hand for the wrong command is ignored. */
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=3\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
+    fprintf(f,"version=4\n%d=%d\n%d=%d\n",KB_MAP,SDL_SCANCODE_LSHIFT,KB_FORCE_ATTACK,SDL_SCANCODE_LCTRL);fclose(f);
     key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && key_binding[KB_FORCE_ATTACK]==SDL_SCANCODE_LSHIFT);
-}
-/* An earlier file keeps its own B; the log key then starts unassigned. */
-static void log_key(void){
-    FILE* f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n",KB_MAP,SDL_SCANCODE_B);fclose(f);
-    key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_B && !key_binding[KB_LOG]);
-    capture(KB_LOG,SDL_SCANCODE_Y,0);assert(key_binding[KB_LOG]==SDL_SCANCODE_Y);
-    key_load();assert(key_binding[KB_LOG]==SDL_SCANCODE_Y && key_binding[KB_MAP]==SDL_SCANCODE_B);
 }
 static void write_keys(const char* text){FILE* f=fopen("modern-ui/keys.ini","w");assert(f);fputs(text,f);fclose(f);}
 /* Orders, quick slots, inventory members, Alt attack and fate. */
 static void later_keys(void){
     /* Saved numbers must never move. */
-    assert(KB_PARTY_PREVIOUS==20 && KB_PARTY_NEXT==21 && KB_ORDER_WALK==35 && KB_ORDER_FOLLOW==40 && KB_SLOT_1==41 && KB_SLOT_10==50 && KB_NEXT==51 && KB_PREVIOUS==52 && KB_ALT==53 && KB_FATE==54);
-    write_keys("version=2\n0=17\n");key_load(); /* Inventory on N, as an earlier version saves it. */
+    assert(KB_PARTY_PREVIOUS==20 && KB_PARTY_NEXT==21 && KB_ORDER_WALK==34 && KB_ORDER_FOLLOW==39 && KB_SLOT_1==40 && KB_SLOT_10==49 && KB_NEXT==50 && KB_PREVIOUS==51 && KB_ALT==52 && KB_FATE==53);
+    write_keys("version=4\n0=17\n");key_load(); /* Inventory on N, as an earlier version saves it. */
     assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_N && key_binding[KB_ORDER_WALK]==SDL_SCANCODE_F1 && key_binding[KB_ORDER_FOLLOW]==SDL_SCANCODE_F6);
     assert(key_binding[KB_SLOT_1]==SDL_SCANCODE_1 && key_binding[KB_SLOT_10]==SDL_SCANCODE_0 && key_binding[KB_FATE]==SDL_SCANCODE_F);
     assert(key_binding[KB_NEXT]==SDL_SCANCODE_TAB && key_binding[KB_PREVIOUS]==(SDL_SCANCODE_TAB|KEY_SHIFT) && key_binding[KB_ALT]==SDL_SCANCODE_LALT);
     /* The player's own Tab, Shift+Tab and F win over the new defaults. */
-    write_keys("version=2\n3=43\n17=65579\n32=9\n");key_load();
-    assert(key_binding[KB_MAP]==SDL_SCANCODE_TAB && key_binding[KB_LAST]==(SDL_SCANCODE_TAB|KEY_SHIFT) && key_binding[KB_LOG]==SDL_SCANCODE_F);
+    write_keys("version=4\n3=43\n17=65579\n32=9\n");key_load();
+    assert(key_binding[KB_MAP]==SDL_SCANCODE_TAB && key_binding[KB_LAST]==(SDL_SCANCODE_TAB|KEY_SHIFT) && key_binding[KB_RUN]==SDL_SCANCODE_F);
     assert(!key_binding[KB_NEXT] && !key_binding[KB_PREVIOUS] && !key_binding[KB_FATE] && key_binding[KB_SLOT_1]==SDL_SCANCODE_1);
     /* A saved later action also wins over the default of an earlier one missing from the file. */
-    write_keys("version=2\n39=58\n");key_load();assert(key_binding[KB_SLOT_1]==SDL_SCANCODE_F1 && !key_binding[KB_ORDER_WALK]);
+    write_keys("version=4\n40=58\n");key_load();assert(key_binding[KB_SLOT_1]==SDL_SCANCODE_F1 && !key_binding[KB_ORDER_WALK]);
     remove("modern-ui/keys.ini");key_load();
     capture(KB_SLOT_2,SDL_SCANCODE_F3,0);assert(key_edit==KB_SLOT_2 && strstr(key_status,"Déjà") && key_binding[KB_SLOT_2]==SDL_SCANCODE_2);
     capture(KB_SLOT_2,SDL_SCANCODE_Y,SDL_KMOD_SHIFT);assert(key_binding[KB_SLOT_2]==SDL_SCANCODE_2 && strstr(key_status,"deuxième"));
@@ -187,9 +184,9 @@ static void presets(void){
         for(int i=KB_ORDER_WALK;i<KB_COUNT;i++)key_binding[i]=0;
         key_binding[KB_SORT]=SDL_SCANCODE_F1;
         assert(key_options_action(action));
-        for(int i=KB_ORDER_WALK;i<KB_COUNT;i++)assert(key_binding[i]==key_default(i));
-        /* A sorting key kept by a preset gives way to the action that owns it again. */
-        assert(key_binding[KB_SORT]==(action==424?KEY_MOUSE|SDL_BUTTON_MIDDLE:0));
+        /* A preset keeps the sorting key, even one that another action has by default. */
+        assert(key_binding[KB_SORT]==(action==424?KEY_MOUSE|SDL_BUTTON_MIDDLE:SDL_SCANCODE_F1));
+        for(int i=KB_ORDER_WALK;i<KB_COUNT;i++)assert(key_binding[i]==(action!=424 && i==KB_ORDER_WALK?0:key_default(i)));
         key_load();assert(key_binding[KB_FATE]==SDL_SCANCODE_F);
     }
 }
@@ -208,7 +205,11 @@ static void options_pages(void){
     assert(fixed_rows==KF_END-KF_FIRST);
     for(int i=0;i<fixed_rows;i++)for(int j=0;j<i;j++)assert(strcmp(fixed[i],fixed[j]));
     for(int i=KF_FIRST;i<KF_END;i++){assert(*key_fixed_label(i) && *key_fixed_name(i));}
-    int last=key_page;key_edit=-1;
+    int last=key_page,turned=0;key_edit=-1;
+    while(pad_shoulder(-1)){turned++;row_count=fixed_rows=0;draw_key_options(0,0,900);}
+    assert(!key_page && turned==last);
+    while(pad_shoulder(1)){turned--;row_count=fixed_rows=0;draw_key_options(0,0,900);}
+    assert(key_page==last && !turned);
     assert(key_options_action(541) && key_page==last && key_options_action(540) && key_page==last-1);
     key_edit=KB_MAP;assert(key_options_action(541) && key_page==last-1 && key_edit==KB_MAP);key_edit=-1;
     key_page=0;assert(key_options_action(540) && !key_page && key_options_action(541) && key_page==1);
@@ -223,21 +224,21 @@ int main(void){
     assert(!key_assign(KB_INVENTORY,SDL_SCANCODE_L));
     assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_I && *key_status);
     assert(!key_assign(KB_INVENTORY,40)); /* Return belongs to modal controls. */
-    assert(key_assign(KB_INVENTORY,SDL_SCANCODE_N));
+    assert(key_assign(KB_INVENTORY,SDL_SCANCODE_B));
     assert(key_assign(KB_COMBAT,SDL_SCANCODE_E|KEY_SHIFT));
     assert(!key_assign(KB_INVENTORY,SDL_SCANCODE_E|KEY_SHIFT));
     assert(!key_assign(KB_COMBAT,SDL_SCANCODE_E|(1<<20)));
     assert(key_assign(KB_UP,0)); /* An unbound camera direction must stay unbound. */
     assert(KB_SORT==16);
-    assert(key_assign(KB_SORT,SDL_SCANCODE_N|KEY_SHIFT));
+    assert(key_assign(KB_SORT,SDL_SCANCODE_B|KEY_SHIFT));
     assert(!key_assign(KB_SORT,SDL_SCANCODE_L));
-    memset(key_binding,0,sizeof(key_binding));key_load();assert(key_binding[KB_SORT]==(SDL_SCANCODE_N|KEY_SHIFT));
+    memset(key_binding,0,sizeof(key_binding));key_load();assert(key_binding[KB_SORT]==(SDL_SCANCODE_B|KEY_SHIFT));
     assert(key_assign(KB_SORT,KEY_MOUSE|SDL_BUTTON_X1|KEY_SHIFT));
     key_load();assert(key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_X1|KEY_SHIFT));
     assert(!key_assign(KB_COMBAT,KEY_MOUSE|SDL_BUTTON_MIDDLE));
     assert(!key_assign(KB_SORT,KEY_MOUSE|1));
     assert(key_assign(KB_SORT,0));key_load();assert(!key_binding[KB_SORT]);
-    assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_N && key_binding[KB_UP]==0);
+    assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_B && key_binding[KB_UP]==0);
     assert(key_binding[KB_END]==SDL_SCANCODE_E && key_binding[KB_COMBAT]==(SDL_SCANCODE_E|KEY_SHIFT));
     FILE* f=fopen("modern-ui/keys.ini","w");assert(f);fputs("0=13\n1=13\n",f);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_I && key_binding[KB_SORT]==(KEY_MOUSE|SDL_BUTTON_MIDDLE)); /* Reject ambiguous file. */
@@ -266,16 +267,16 @@ int main(void){
     assert(key_binding[KB_COMBAT]==(SDL_SCANCODE_SPACE|KEY_SHIFT) && key_binding[KB_LAST]==0);
     /* A player who already uses Space keeps it. The HUD switch stays available. */
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n",KB_END,SDL_SCANCODE_SPACE);fclose(f);
+    fprintf(f,"version=4\n%d=%d\n",KB_END,SDL_SCANCODE_SPACE);fclose(f);
     key_load();assert(key_binding[KB_END]==SDL_SCANCODE_SPACE && !key_binding[KB_MODE]);
     assert(key_binding[KB_HUD]==SDL_SCANCODE_U);
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_U);fclose(f);
+    fprintf(f,"version=4\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_U);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_U && !key_binding[KB_HUD]);
     /* Files from earlier versions gain the engine commands, unless a custom action owns the key. */
     assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_F7 && key_binding[KB_AIM_LEG]==SDL_SCANCODE_SLASH);
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_X,KB_MAP,SDL_SCANCODE_O);fclose(f);
+    fprintf(f,"version=4\n%d=%d\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_X,KB_MAP,SDL_SCANCODE_O);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_X && !key_binding[KB_RUN]);
     assert(key_binding[KB_MAP]==SDL_SCANCODE_O && !key_binding[KB_OPTIONS]);
     assert(key_assign(KB_QUICK_SAVE,SDL_SCANCODE_J) && key_assign(KB_INVENTORY,SDL_SCANCODE_F7));
@@ -283,7 +284,7 @@ int main(void){
     key_load();assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_J && key_binding[KB_INVENTORY]==SDL_SCANCODE_F7);
     assert(key_assign(KB_HUD,SDL_SCANCODE_U|KEY_SHIFT));
     key_load();assert(key_binding[KB_HUD]==(SDL_SCANCODE_U|KEY_SHIFT));
-    force_key();log_key();later_keys();presets();options_pages();
+    force_key();later_keys();presets();options_pages();
     /* Logical menu letters follow AZERTY; camera directions retain physical WASD. */
     assert(remove("modern-ui/keys.ini")==0);azerty=true;key_load();
     assert(key_binding[KB_LAST]==(SDL_SCANCODE_Q|KEY_SHIFT));
@@ -298,19 +299,19 @@ int main(void){
     assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_LEFTBRACKET && key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_RIGHTBRACKET);
     azerty=false;
     /* Upgrading a complete profile keeps every saved choice and adds the new keys. */
-    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
+    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=4\n");
     for(int i=0;i<=KB_HUD;i++)fprintf(f,"%d=%d\n",i,i==KB_MAP?SDL_SCANCODE_N:key_defaults[i]);
     fclose(f);key_load();
     for(int i=0;i<KB_COUNT;i++)assert(key_binding[i]==(i==KB_MAP?SDL_SCANCODE_N:key_defaults[i]));
     /* The editor accepts brackets for any action, reports conflicts and saves the result. */
     assert(!key_assign(KB_MAP,SDL_SCANCODE_LEFTBRACKET) && *key_status);
-    assert(key_assign(KB_PARTY_PREVIOUS,SDL_SCANCODE_Y) && key_assign(KB_MAP,SDL_SCANCODE_LEFTBRACKET));
+    assert(key_assign(KB_PARTY_PREVIOUS,SDL_SCANCODE_B) && key_assign(KB_MAP,SDL_SCANCODE_LEFTBRACKET));
     assert(key_assign(KB_PARTY_NEXT,0));
     memset(key_binding,0,sizeof(key_binding));key_load();
-    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_Y && key_binding[KB_MAP]==SDL_SCANCODE_LEFTBRACKET && !key_binding[KB_PARTY_NEXT]);
+    assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_B && key_binding[KB_MAP]==SDL_SCANCODE_LEFTBRACKET && !key_binding[KB_PARTY_NEXT]);
     /* An existing binding on a bracket key wins over the new default. */
     f=fopen("modern-ui/keys.ini","w");assert(f);
-    fprintf(f,"version=2\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_RIGHTBRACKET);fclose(f);
+    fprintf(f,"version=4\n%d=%d\n",KB_INVENTORY,SDL_SCANCODE_RIGHTBRACKET);fclose(f);
     key_load();assert(key_binding[KB_INVENTORY]==SDL_SCANCODE_RIGHTBRACKET && !key_binding[KB_PARTY_NEXT]);
     assert(key_binding[KB_PARTY_PREVIOUS]==SDL_SCANCODE_LEFTBRACKET);
     /* BÉPO: movement presets own the shared physical key and survive a restart. */
@@ -322,6 +323,13 @@ int main(void){
         key_load();assert(key_binding[KB_UP]==up && key_binding[KB_PARTY_PREVIOUS]==previous && key_binding[KB_PARTY_NEXT]==next);
     }
     bepo=false;
+    /* Dvorak has O on a movement key, which keeps moving. A preset keeps a sorting key that is also a default. */
+    layout=dvorak;assert(remove("modern-ui/keys.ini")==0);key_load();
+    assert(key_binding[KB_DOWN]==SDL_SCANCODE_S && !key_binding[KB_OPTIONS]);layout=NULL;
+    assert(key_assign(KB_RUN,0) && key_assign(KB_SORT,SDL_SCANCODE_X) && key_options_action(423));
+    key_load();assert(key_binding[KB_SORT]==SDL_SCANCODE_X && !key_binding[KB_RUN]);
+    assert(key_assign(KB_MAP,SDL_SCANCODE_N) && key_assign(KB_SORT,SDL_SCANCODE_G) && key_options_action(422));
+    key_load();assert(key_binding[KB_MAP]==SDL_SCANCODE_G && !key_binding[KB_SORT]);
     /* Movement keeps the physical WASD keys. A command letter there has no default,
        and saved choices survive a restart. Files saved with the shared key load too. */
     const char* layouts[]={colemak,dvorak,full_bepo};
@@ -338,7 +346,7 @@ int main(void){
         assert(key_assign(KB_MAP,free_key));
         int saved[KB_COUNT];memcpy(saved,key_binding,sizeof(saved));
         key_load();assert(!memcmp(key_binding,saved,sizeof(saved)));
-        f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=3\n");
+        f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=4\n");
         for(int i=0;i<KB_COUNT;i++){
              bool moved=false;for(int move=KB_UP;move<=KB_RIGHT;move++)moved|=key_default(i)==key_default(move);
              fprintf(f,"%d=%d\n",i,moved?key_default(i):saved[i]);
@@ -355,26 +363,22 @@ int main(void){
         if(layout==colemak)assert(key_binding[KB_COMBAT]==key_default(KB_COMBAT));
     }
     layout=NULL;
+    /* Earlier test builds numbered the commands otherwise; the player's keys follow. */
+    write_keys("version=3\n3=43\n33=0\n34=5\n35=58\n41=62\n");key_load();
+    assert(key_binding[KB_MAP]==43 && !key_binding[KB_FORCE_ATTACK] && key_binding[KB_ORDER_WALK]==58 && key_binding[KB_SLOT_1]==62);
+    write_keys("version=2\n19=5\n20=66\n38=17\n");key_load();
+    assert(key_binding[KB_HUD]==5 && key_binding[KB_QUICK_SAVE]==66 && key_binding[KB_ORDER_FOLLOW]==17);
+    assert(key_assign(KB_MAP,SDL_SCANCODE_V));int moved_slot=key_binding[KB_ORDER_FOLLOW];key_load();
+    assert(key_binding[KB_ORDER_FOLLOW]==moved_slot && key_binding[KB_MAP]==SDL_SCANCODE_V);
     /* Every row has its own action, clear of the other menu buttons. */
     for(int i=0;i<KB_COUNT;i++){
-        assert((key_action(i)<400 || key_action(i)>699) && key_row_action(key_action(i)));
+        assert(key_action(i)>699 && key_row_action(key_action(i)));
         key_edit=-1;assert(key_options_action(key_action(i)) && key_edit==i);
     }
-    assert(!key_options_action(500) && !key_options_action(501) && !key_options_action(690));
+    assert(!key_options_action(500) && !key_options_action(501) && !key_options_action(678));
     key_edit=-1;key_page=0;
-    for(int i=0;i<20;i++)assert(key_options_action(420));
+    for(int i=0;i<KB_COUNT;i++)assert(key_options_action(420));
     int shown_rows[KEY_ROWS_PER_PAGE],shown_count;assert(key_page==key_layout(0,shown_rows,&shown_count)-1);
-    /* A test build wrote its later commands from 20. They move behind the party member keys. */
-    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
-    for(int i=0;i<KB_COUNT-2;i++)fprintf(f,"%d=%d\n",i,i==20?SDL_SCANCODE_J:i==32?0:key_defaults[i<20?i:i+2]);
-    fclose(f);key_load();
-    for(int i=0;i<KB_COUNT;i++)assert(key_binding[i]==(i==KB_QUICK_SAVE?SDL_SCANCODE_J:i==KB_LOG?0:key_defaults[i]));
-    key_save();memset(key_binding,0,sizeof(key_binding));key_load();
-    assert(key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_J && !key_binding[KB_LOG] && key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_RIGHTBRACKET);
-    /* The original project's file ends at the party member keys. */
-    f=fopen("modern-ui/keys.ini","w");assert(f);fprintf(f,"version=2\n");
-    for(int i=0;i<=KB_PARTY_NEXT;i++)fprintf(f,"%d=%d\n",i,i==KB_PARTY_NEXT?SDL_SCANCODE_N:key_defaults[i]);
-    fclose(f);key_load();assert(key_binding[KB_PARTY_NEXT]==SDL_SCANCODE_N && key_binding[KB_QUICK_SAVE]==SDL_SCANCODE_F7);
     notebook_sync();assert(tracked_quest==-1 && !map_memo_count);
     tracked_quest=1024;journal_marks[journal_mark_count++]=(JournalMark){1,1024};
     map_memos[map_memo_count++]=(MapMemo){.mode=2,.map=504,.townmap=17,.x=120,.y=-53,.text="Entrée derrière l’église"};

@@ -37,8 +37,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 ## Features
 
 - Switch between real-time and turn-based combat mid-fight. Control companions
-  directly, preview actions and see HP changes above characters.
-- One log for conversations and combat.
+  directly, preview actions, see HP changes above characters and review the combat log.
 - Native gamepad support for movement, combat and menu navigation, with radial shortcuts and vibration feedback.
 - New **Expert AI** for allies and enemies: plan sequences of moves, attacks and spells.
 - Redesigned HUD, character sheet, inventory, trading, dialogue, journal, maps,
@@ -68,7 +67,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Arrival saves that keep your first and latest visit to every town, mine or ruin.
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
 - Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
-- Local-map travel at 1×, 2×, 4× or 8× walking speed, with companions keeping pace.
+- Local-map travel at 1×, 2×, 4× or 8× speed, with companions keeping pace.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
   using the installed game's text, plus playback of its original cinematics.
@@ -252,17 +251,16 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |
-| Show or hide the log | B |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
 | Run or walk by default (hold Ctrl for the other) | X |
 | Center on your character | Home |
 | Quick save / quick load | F7 / F8 |
 | Options / screenshot | O / F12 |
 | Hide or restore the HUD in either camera mode | U |
+| Slide the view (free camera) or a map | Hold the middle mouse button and move the mouse |
 | Previous / next party member during exploration | `[` / `]` (the same physical keys on every layout: `^` / `$` on AZERTY) |
 | Switch between the modern and classic interface | F9 |
 | Compact bars in the classic interface | F10 |
-| Slide the view (free camera) or a map | Hold the middle mouse button and move the mouse |
 | Zoom the world or a map | Mouse wheel |
 | Write a note on a map | Middle-click or Ctrl + click |
 | Party: walk to the pointer / attack the target under it / stay close / spread out / back off | F1 / F2 / F3 / F4 / F5 |
@@ -279,14 +277,14 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
+**Last action.** Shift + A repeats your hero's last choice from the spells and skills
+panels. It does nothing while a companion is selected.
+
 **Inventory sorting.** Use the **Sort** button beside the search box to choose size,
 weight, value or type. It rearranges the inventory at once, and the arrange button
 and middle-click then use that order. Sorting by weight shows the weight of each
 stack. The heaviest and most valuable items come first. Smaller items can fill
 gaps, and a nearly full inventory falls back to sorting by size.
-
-**Last action.** Shift + A repeats your hero's last choice from the spells and skills
-panels. It does nothing while a companion is selected.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
@@ -323,7 +321,9 @@ and real-time combat. A grouped companion leads the party, including your
 hero, while selected. Outside combat, click `=` to detach or `/` to regroup
 without changing selection. To return to your hero, click their portrait at
 the top left or click the selected companion again. Outside combat, you can
-also right-click the ground. Right-click a familiar’s portrait to give orders
+also right-click the ground. While aiming a spell, skill or item, click a portrait,
+your hero’s included, to target that character. With a controller, point at it with the
+right stick and press **A / Cross**. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Companion weapons.** Equip a companion's weapon yourself and they keep it, even
@@ -334,47 +334,38 @@ A padlock marks chosen weapons in the inventory. Click it, or take the weapon of
 to let the companion decide again.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
-allies with consecutive turns and action points left. In a crowd, point at an
-enemy’s portrait there to see who they are, with a red ring around them, the cost
-of attacking and your chance to hit. Click the portrait to attack them or use the
-selected spell, skill or item. If they are off screen, the click brings them into
-view instead; right-click always does only that. With a controller, point with the
-right stick, then press **A / Cross** to act or **Y / Triangle** to center the camera.
-**End turn** (the green arrow) affects only the selected character.
+allies with consecutive turns and action points left. Point at an enemy’s portrait
+with the mouse or right stick to highlight them and preview the attack cost.
+Click or press **A / Cross** to attack or use the selected spell, skill or item.
+If the enemy is off screen, the first press brings them into view. Right-click
+or press **Y / Triangle** to center the camera without acting.
+**End turn** (the green arrow) affects only the selected character. Two round buttons
+beside it are lit when on: **manual companions** (off lets the combat AI play them) and
+**turn-based combat** (off is real time, also **Space**). Point at a button to read what
+it does; with a controller, use the right stick and **A / Cross**, or **L3** to end the
+turn. In real time, the other companions act on their own, and control returns to
+your hero or to the companion you had chosen outside turns. Returning to turn-based
+combat resumes the round with the same initiative order and remaining action points.
+You control the selected companion when their turn comes, even with manual companions
+off. Your save remembers both settings.
 
-During turns, the bar above the quick slots shows the action points of whoever acts:
-green stays after the action, orange is its cost, red is missing. A cost in brackets
-belongs to an action that is not possible; the panel says why in red. The panel
-describes whoever you point at. Choose **Body, Head, Arm or Leg** there to aim every
-attack on that target until you choose again, aim at someone else or the turn ends, or
-hold the key written on the button. **Escape** returns to your character. Skills and
-items show no cost in advance.
-
-Two buttons in the combat panel are lit when on:
-**manual companions** (off lets the combat AI play them) and **turn-based combat**
-(off is real time, also **Space**). In real time, the other companions act on their
-own. Switching to real time returns control to your hero, or to the companion you had
-chosen to control outside turns. Returning to turn-based combat resumes the round with
-the same initiative order and remaining action points. You control the selected
-companion when their turn comes, even with manual companions off. Your save
-remembers both settings.
 A fight that starts on its own ends on its own, about a second after its last
 opponent dies, surrenders or gets away. One who is knocked out still counts. If you
 leave combat before then, your companions leave them alone unless they get up. If you
 entered combat mode yourself, it stays on until you leave it. To always leave combat
 yourself, turn off **Combat ends automatically** in **Options → Game**.
 
-The **log**, in the bottom right corner, keeps conversations and fights in the order they
-happened. Click its title to open it. Use its buttons to make it taller, shorter or close
-it, and **All**, **Conversations** or **Combat** to choose what it shows; the game remembers
-these choices. Scroll it with the mouse wheel. It is hidden during conversations, is not
-part of your saves, and starts empty with a new or loaded game.
+The **log** keeps conversations and fights in the order they happened, in both combat
+modes. Its filters show everything, conversations or combat. It is not part of a save:
+it starts empty when a game is loaded.
 
 In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
 distance, cover, light, injuries, a blocked shot, or conflicting magick and
-technology. Move the pointer onto the panel to read what a symbol or the bullseye
-means. With a controller, the names and amounts are always written beside the symbols.
+technology. Move the pointer onto that panel to read what a symbol or the bullseye
+means. In turn-based combat, choose **Body, Head, Arm or Leg** there to aim every attack
+on that enemy until you choose again or the turn ends. With a controller, point at the
+enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
@@ -385,8 +376,15 @@ their own supplies, including rare consumables. Recognized quest items and
 scripted items are excluded from automatic consumption. Use manual control
 to save a particular item for later.
 
+**Action points.** During turns, the panel keeps the action points of whoever acts while you point at
+something: orange is the cost of the action, green what remains and red what is missing.
+If the action is not possible, the panel says why. Moves, attacks, spells, and using or
+picking up something in the world show their cost first; skills and inventory items do
+not. With a controller, the cost is that of what **A / Cross** would do.
+
 **Maps and journal.** Drag with the left or middle mouse button to pan. Middle-click or Ctrl + click the map to
-write a note there, or use **Note** to click or enter coordinates. In the journal, star a quest to mark it as a favorite
+write a note there, or use **Note** to click or enter coordinates. With a controller, choose **Note → By click**, point
+with the right stick and press **A / Cross**. In the journal, star a quest to mark it as a favorite
 or pin it to track it. The [Companions chapter](docs/companion-journal.md)
 shows each companion’s status and last known location.
 
@@ -459,8 +457,8 @@ keeps its native fonts.
 
 In **Options → Game**, **Running speed** makes the party run at the normal pace
 (default) or 2×, 4× or 8× as fast. It applies whenever you run outside combat;
-walking, sneaking, fights and multiplayer keep their pace. Local-map routes have
-their own speed. At high speeds you can pass enemies before they react.
+walking, sneaking, map routes, fights and multiplayer keep their pace. At high
+speeds you can pass enemies before they react.
 
 In **Options → Game**, choose the progression rules for single-player games.
 Changes from the main menu set defaults for new games. Changes during play
@@ -501,18 +499,16 @@ Autosaves run when the game permits saving; dialogue, menus and some transitions
 can defer or skip them. In **Options → Saves**, choose how many quick saves (F7)
 to keep, how often to save while you play, and how many of those periodic saves
 to keep. Each kind rotates separately: by default 10 quick saves, 12 periodic saves
-10 minutes apart and 3 autosaves, up to 50 of the first two kinds. Only time spent playing counts, and a periodic
-save waits until combat and dialogue are over. The page also shows how much disk
-space the campaign's saves use.
+10 minutes apart and 3 autosaves, up to 50 of the first two kinds. Only time spent
+playing counts, and a periodic save waits until combat and dialogue are over. The
+page also shows how much disk space the campaign's saves use. F8 loads your latest
+quick save (F7), never an automatic one; the load menu lists them all.
 
 The game also saves when you reach a place on your map, such as a town, mine or
 ruin. Each character keeps two of these per place: the first arrival, never
 replaced, and the latest one. Other saves do not replace them. Delete those you
 no longer need in the load menu, or turn off **Arrival saves** in
 **Options → Saves**.
-
-F8 loads your latest quick save (F7),
-never an automatic one; the load menu lists them all.
 
 Notebook files are independent of saves: loading an older save does not restore
 older notes. Keep both when moving an installation.

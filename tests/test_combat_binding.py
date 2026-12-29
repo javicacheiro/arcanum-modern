@@ -54,8 +54,6 @@ static bool tig_movie_is_playing(void){return false;}
 static bool tactical_camera_event(SDL_Event* e){(void)e;return false;}
 static bool view_slide_event(SDL_Event* e){(void)e;return false;}
 static void hotbar_event(SDL_Event* e){(void)e;}
-static int log_toggles;
-static void tactical_log_toggle(void){log_toggles++;}
 enum {SDL_KMOD_NONE=0,SDL_KMOD_NUM=0x1000,UI_MSG_TYPE_FEEDBACK=6};
 #define ALWAYS_RUN_KEY "always run"
 typedef struct {int type;const char* str;} UiMessage;
@@ -81,6 +79,7 @@ code += 'enum {' + ','.join(f'SDL_SCANCODE_{chr(65+i)}={i+4}' for i in range(26)
 code += 'enum {' + ','.join(f'SDL_SCANCODE_{(i+1)%10}={i+30}' for i in range(10)) + '};\n'
 code += "static int SDL_GetScancodeFromKey(int key,void* mods){(void)mods;return key-'a'+SDL_SCANCODE_A;}\n"
 code += keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
+code += 'static const char* key_name(int i){(void)i;return "";}\n'
 code += keys[keys.index('static int key_chord'):keys.index('static const char* key_name')]
 code += function(keys, 'static int key_default(int i)')
 code += function(ui, 'static void toggle_hud(void)')
@@ -233,21 +232,21 @@ static void commands(void){
     key_binding[KB_QUICK_SAVE]=SDL_SCANCODE_Z;typing=true;
     assert(deliver(SDL_SCANCODE_Z,0)==SDL_SCANCODE_Z && deliver(SDL_SCANCODE_O,0)==SDL_SCANCODE_O);
     screenshots=0;assert(!deliver(SDL_SCANCODE_F12,0) && screenshots==1);
-    key_binding[KB_SCREENSHOT]=SDL_SCANCODE_N;
-    assert(deliver(SDL_SCANCODE_N,0)==SDL_SCANCODE_N && screenshots==1);
+    key_binding[KB_SCREENSHOT]=SDL_SCANCODE_B;
+    assert(deliver(SDL_SCANCODE_B,0)==SDL_SCANCODE_B && screenshots==1);
     assert(deliver(SDL_SCANCODE_X,0)==SDL_SCANCODE_X && !running);
     typing=false;
     /* The assigned key takes one screenshot per press over any screen; the old key takes none. */
-    screenshots=0;panel=true;assert(!deliver(SDL_SCANCODE_N,0) && screenshots==1);panel=false;
-    menu=true;assert(!deliver(SDL_SCANCODE_N,0) && screenshots==2);menu=false;
-    active=true;assert(!deliver(SDL_SCANCODE_N,SDL_KMOD_SHIFT) && screenshots==3);active=false;
+    screenshots=0;panel=true;assert(!deliver(SDL_SCANCODE_B,0) && screenshots==1);panel=false;
+    menu=true;assert(!deliver(SDL_SCANCODE_B,0) && screenshots==2);menu=false;
+    active=true;assert(!deliver(SDL_SCANCODE_B,SDL_KMOD_SHIFT) && screenshots==3);active=false;
     deliver(SDL_SCANCODE_F12,0);assert(screenshots==3);
-    SDL_Event held={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_N,0,false,0}};
+    SDL_Event held={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_B,0,false,0}};
     assert(handle_event(&held));held.key.repeat=true;assert(handle_event(&held) && screenshots==4);
     held.type=SDL_EVENT_KEY_UP;assert(handle_event(&held) && screenshots==4);
     /* Choosing a key for a command does not run it. */
-    key_edit=KB_BARS;deliver(SDL_SCANCODE_N,0);assert(screenshots==4);key_edit=-1;
-    key_binding[KB_SCREENSHOT]=0;deliver(SDL_SCANCODE_F12,0);deliver(SDL_SCANCODE_N,0);assert(screenshots==4);
+    key_edit=KB_BARS;deliver(SDL_SCANCODE_B,0);assert(screenshots==4);key_edit=-1;
+    key_binding[KB_SCREENSHOT]=0;deliver(SDL_SCANCODE_F12,0);deliver(SDL_SCANCODE_B,0);assert(screenshots==4);
     /* Menus keep their own keys; closing Options follow the bindings. */
     menu=true;key_binding[KB_OPTIONS]=SDL_SCANCODE_F10;key_binding[KB_BARS]=0;
     SDL_Event e={.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_F10,0,false,0}};
@@ -273,17 +272,6 @@ static void commands(void){
     state[SDL_SCANCODE_Z]=true;assert(modern_aim_key(0));typing=true;assert(!modern_aim_key(0));typing=false;
     key_binding[KB_AIM_HEAD]=0;assert(!modern_aim_key(0));
     memset(state,0,sizeof(state));
-    /* The combat log key acts once per press and never reaches the engine. */
-    memcpy(key_binding,key_defaults,sizeof(key_binding));log_toggles=0;
-    for(int turn=0;turn<2;turn++) {
-        active=turn;assert(!deliver(SDL_SCANCODE_B,0) && log_toggles==turn+1 && pending_action==-1);
-    }
-    active=false;
-    e=(SDL_Event){.type=SDL_EVENT_KEY_DOWN,.key={SDL_SCANCODE_B,0,true,0}};assert(handle_event(&e) && log_toggles==2);
-    e.type=SDL_EVENT_KEY_UP;assert(handle_event(&e));
-    typing=true;assert(deliver(SDL_SCANCODE_B,0)==SDL_SCANCODE_B && log_toggles==2);typing=false;
-    menu=true;assert(deliver(SDL_SCANCODE_B,0)==SDL_SCANCODE_B && log_toggles==2);menu=false;
-    key_binding[KB_LOG]=0;assert(deliver(SDL_SCANCODE_B,0)==SDL_SCANCODE_B && log_toggles==2);
     force_attack();
     orders();slots();fate();members();alt_key();
     memcpy(key_binding,key_defaults,sizeof(key_binding));
@@ -308,9 +296,9 @@ int main(void){
     mode=INTGAME_MODE_DIALOG;assert(press(SDL_SCANCODE_U,0) && hud_hidden);mode=0;
     typing=true;assert(!press(SDL_SCANCODE_U,0) && hud_hidden);typing=false;
     assert(!press(SDL_SCANCODE_U,SDL_KMOD_CTRL) && hud_hidden);
-    key_binding[KB_HUD]=SDL_SCANCODE_N|KEY_SHIFT;
+    key_binding[KB_HUD]=SDL_SCANCODE_B|KEY_SHIFT;
     assert(!press(SDL_SCANCODE_U,0) && hud_hidden);
-    assert(press(SDL_SCANCODE_N,SDL_KMOD_SHIFT) && !hud_hidden && redraws==2 && follow_camera);
+    assert(press(SDL_SCANCODE_B,SDL_KMOD_SHIFT) && !hud_hidden && redraws==2 && follow_camera);
     key_binding[KB_HUD]=SDL_SCANCODE_U;
     assert(press(SDL_SCANCODE_W,0) && follow_walk_taps==1);
     follow_walk_taps=0;
@@ -380,8 +368,11 @@ int main(void){
     commands();
 }
 '''
-# The engine's own screenshot poll reads the physical key and ignores the bindings.
-assert 'tig_video_screenshot_set_settings' not in (root / 'source/src/main.c').read_text()
+# The engine's own screenshot poll reads the physical key, so it runs only without the bindings.
+main = (root / 'source/src/main.c').read_text()
+assert main.count('tig_video_screenshot_set_settings') == 1
+start = main.index('if (!modern_ui_init()) {')
+assert 'tig_video_screenshot_set_settings' in main[start:main.index('\n    }', start)]
 
 # Every Alt click must follow the binding.
 for name in ('intgame.c', 'spell_ui.c', 'follower_ui.c'):
@@ -393,6 +384,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-binding-') as directory:
     path = Path(directory)
     (path / 'test.c').write_text(code)
     subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
-                    '-Wno-unused-variable', '-Wno-unused-function', str(path / 'test.c'), '-o', str(path / 'test')], check=True)
+                    '-Wno-unused-variable', str(path / 'test.c'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
 print('PASS: original actions, movement exceptions, rebinding, native Space, modifiers, panels, held-key release, force attack, engine commands, party orders, quick slots, fate, inventory members and Alt attack')

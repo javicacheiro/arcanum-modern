@@ -1,7 +1,7 @@
 #include "game/modern_compat.h"
 #include "game/modern_weapons.h"
-#include "game/modern_weapon_choice.h"
 #include "game/modern_diagnostic_log.h"
+#include "game/modern_weapon_choice.h"
 #include "game/item.h"
 
 #include <SDL3/SDL_timer.h>

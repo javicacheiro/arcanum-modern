@@ -12,7 +12,8 @@ static const ModernDetails* modern_combat_hover_details(int64_t viewer)
         previous_object=OBJ_HANDLE_NULL;
         return NULL;
     }
-    /* An opponent pointed at in the initiative bar is the subject, not the world behind it. */
+    /* An opponent pointed at in the initiative bar, or locked with the controller, is the
+     * subject, not the world behind it. */
     TargetDescriptor target={.obj=modern_combat_subject(),.is_loc=false};
     if((!target.obj && (tig_mouse_get_state(&mouse)!=TIG_OK || !sub_5518C0(mouse.x,mouse.y)
             || !intgame_combat_pick(mouse.x,mouse.y,&target,TGT_OBJECT | TGT_OBJ_NO_T_WALL)))

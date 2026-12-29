@@ -20,22 +20,36 @@ static struct {
     Uint64 vacated_at;
 } hover_hold;
 static bool hit_hint_visible;
-static SDL_FRect hit_hint_rect,tactical_quote_rect;
+static SDL_FRect hit_hint_rect,tactical_quote_rect,combat_aim_rect;
 static bool tactical_has_preview;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
-static SDL_FRect combat_points_rect(void);
+static bool tactical_active(void);
+static void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available);
+static Uint64 tactical_preview_time;
+
+static void hover_hold_set(int64_t object)
+{
+    if(object==hover_hold.object)return;
+    hover_hold.object=object;hover_hold.fresh=true;hover_hold.behind=false;hover_hold.approached=0;
+    if(object)hover_hold.id=obj_get_id(object);
+}
 
 int64_t modern_hover_hold(int64_t picked)
 {
     Uint64 now=SDL_GetTicks();
     TigRect rect;
     /* A portrait in the initiative bar describes its opponent only while pointed at. */
-    int64_t portrait=modern_combat_subject();
+    int64_t portrait=modern_portrait_target();
     if(portrait) {
         hover_hold.object=OBJ_HANDLE_NULL;return portrait;
     }
+    /* The right stick drops a locked target: hold it then, for the way to the panel. */
+    int64_t locked=pad_locked_portrait();
+    if(locked) {
+        hover_hold_set(locked);hover_hold.seen=now;return locked;
+    }
     if(hud_fixed_region(mouse_x,mouse_y))picked=OBJ_HANDLE_NULL;
-    if(hover_hold.object && (gamepad.active || native_panel() || !obj_handle_is_valid(hover_hold.object)
+    if(hover_hold.object && (modern_gamepad_pointer_parked() || native_panel() || !obj_handle_is_valid(hover_hold.object)
         || !objid_is_equal(hover_hold.id,obj_get_id(hover_hold.object))
         || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect))))) {
         if(now-hover_hold.drawn<HOVER_SHOWN && inside(hover_hold.panel,mouse_x,mouse_y)) {
@@ -47,6 +61,7 @@ int64_t modern_hover_hold(int64_t picked)
     SDL_FRect p=hover_hold.panel;
     float dx=fmaxf(0,fmaxf(p.x-mouse_x,mouse_x-p.x-p.w)),dy=fmaxf(0,fmaxf(p.y-mouse_y,mouse_y-p.y-p.h));
     float distance=sqrtf(dx*dx+dy*dy);
+    if(distance>0)hover_hold.behind=false;
     if(open && distance<hover_hold.distance-.5f)hover_hold.approached=now;
     hover_hold.distance=distance;
     if(open && hover_hold.explained && picked!=hover_hold.object) {
@@ -60,10 +75,7 @@ int64_t modern_hover_hold(int64_t picked)
             if(!picked && now-hover_hold.seen<HOVER_GRACE)return hover_hold.object;
         }
     }
-    if(picked!=hover_hold.object) {
-        hover_hold.object=picked;hover_hold.fresh=true;hover_hold.behind=false;hover_hold.approached=0;
-        if(picked)hover_hold.id=obj_get_id(picked);
-    }
+    hover_hold_set(picked);
     hover_hold.seen=now;
     return picked;
 }
@@ -79,12 +91,21 @@ static void hover_panel_drawn(SDL_FRect rect,bool explained)
  * click: the pointer can have moved since the last frame. */
 static bool hover_panel_covers(float x,float y)
 {
-    if(gamepad.active || intgame_mode_get()==INTGAME_MODE_DIALOG)return false;
+    if(modern_gamepad_pointer_parked() || intgame_mode_get()==INTGAME_MODE_DIALOG)return false;
     if(SDL_GetTicks()-hover_hold.vacated_at<HOVER_SHOWN && inside(hover_hold.vacated,x,y))return true;
     if(!hover_hold.object || SDL_GetTicks()-hover_hold.drawn>=HOVER_SHOWN || !inside(hover_hold.panel,x,y))return false;
+    /* The aiming buttons win over the character they stand on, unless the panel just opened there. */
+    if(!hover_hold.behind && inside(combat_aim_rect,x,y))return true;
     int64_t character=modern_click_character((int)(x*hrp_iso_window_width_get()/canvas_w),(int)(y*hrp_iso_window_height_get()/canvas_h));
     if(!character)return true;
     return character!=hover_hold.object && !hover_hold.behind;
+}
+
+/* The pointer went from the character to the panel: the order being prepared
+ * is still the one on that character. */
+static int64_t combat_panel_held(void)
+{
+    return tactical_active() && hover_panel_covers(mouse_x,mouse_y)?hover_hold.object:OBJ_HANDLE_NULL;
 }
 
 /* Empty once the panel is no longer on screen. */
@@ -93,13 +114,13 @@ static SDL_FRect hover_panel_rect(void)
     return SDL_GetTicks()-hover_hold.drawn<100?hover_hold.panel:(SDL_FRect){0};
 }
 
-/* Lift a notice above whatever it would cover: the panel, the points, the explanation of a
+/* Lift a notice above whatever it would cover: the panel, the explanation of a
  * symbol, which stands on the panel, or the quote of an action. */
 static float hover_panel_clear(SDL_FRect notice)
 {
-    const SDL_FRect shown[]={hover_panel_rect(),combat_points_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
+    const SDL_FRect shown[]={hover_panel_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
         tactical_has_preview?tactical_quote_rect:(SDL_FRect){0}};
-    for(int i=0;i<4;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
+    for(int i=0;i<3;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
         && notice.y<shown[i].y+shown[i].h && notice.y+notice.h>shown[i].y)notice.y=fmaxf(8,shown[i].y-notice.h-6);
     return notice.y;
 }
@@ -240,4 +261,53 @@ static void draw_hit_hint(const struct ModernHit* hit,int hovered,SDL_FRect pane
     hud_panel(box);
     text_paragraph(0,text_line_height(),text,(SDL_FRect){box.x+14,box.y+10,width-28,height-20},0,GOLD,false);
     hit_hint_visible=true;hit_hint_rect=box;
+}
+
+enum { COMBAT_AIM_ACTION=1120 }; /* Four buttons. */
+#define COMBAT_AIM_HEIGHT 30.0f
+
+/* A part of the body chosen in the panel. It aims every attack on that target
+ * until another choice or the end of the turn. A held key still comes first. */
+static struct { int64_t target,actor; ObjectID id; int round,location; } combat_aim;
+
+/* 0 body, 1 head, 2 arm, 3 leg: the order of the engine's hit locations. */
+int modern_aim_choice(int64_t target)
+{
+    if(!enabled || !target || target!=combat_aim.target || !tactical_active()
+        || combat_aim.actor!=combat_input_actor() || combat_aim.round!=combat_turn_based_turn_get()
+        || !obj_handle_is_valid(target) || !objid_is_equal(combat_aim.id,obj_get_id(target)))return HIT_LOC_TORSO;
+    return combat_aim.location;
+}
+
+/* For the cursor: the character described in the panel. */
+int64_t modern_hover_target(void)
+{
+    int64_t subject=modern_combat_subject();
+    return subject?subject:hover_hold.object;
+}
+
+static void combat_aim_set(int64_t target,int location)
+{
+    if(!target || !obj_handle_is_valid(target) || !combat_input_actor())return;
+    combat_aim.target=target;combat_aim.id=obj_get_id(target);combat_aim.location=location;
+    combat_aim.actor=combat_input_actor();combat_aim.round=combat_turn_based_turn_get();
+    tactical_preview_time=0;
+}
+
+static void combat_aim_clear(void) { combat_aim.target=OBJ_HANDLE_NULL; }
+
+/* The key of each part is written on its button: holding it lights the button. */
+static const char* key_aim_name(int location);
+static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)
+{
+    const char* names[]={tr("Corps","Body"),tr("Tête","Head"),tr("Bras","Arm"),tr("Jambe","Leg")};
+    bool ready=combat_input_ready(combat_input_actor());
+    float gap=6,width=(r.w-3*gap)/4;
+    combat_aim_rect=r;
+    for(int i=0;i<4;i++) {
+        char label[128];
+        if(i && !gamepad.active && *key_aim_name(i-1))snprintf(label,sizeof(label),"%s [%s]",names[i],key_aim_name(i-1));
+        else SDL_strlcpy(label,names[i],sizeof(label));
+        tactical_button((SDL_FRect){r.x+i*(width+gap),r.y,width,r.h},COMBAT_AIM_ACTION+i,label,hit->location==i,ready);
+    }
 }

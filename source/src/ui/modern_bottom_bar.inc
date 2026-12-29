@@ -100,6 +100,8 @@ static void bottom_bar_vitals(int64_t vitals)
     bottom_bar_resource(critter_fatigue_current(vitals),critter_fatigue_max(vitals),true);
 }
 
+static bool hover_panel_above; /* The last description did not fit in the bar. */
+static SDL_FRect world_hover_rect;
 /* Everything about the hovered object but its name and gauges. */
 static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)
 {
@@ -146,36 +148,33 @@ static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float lin
 
 static bool draw_bottom_hover(SDL_FRect content)
 {
-    hit_hint_visible=false;
+    hit_hint_visible=hover_panel_above=false;
     if(journal || native_panel())return false;
     const ModernDetails* detail=modern_hover_details();
-    if(!detail || (hud_region(mouse_x,mouse_y) && !modern_portrait_target() && !hover_hold.object))return false;
+    if(!detail || (hud_region(mouse_x,mouse_y) && !modern_combat_subject() && !hover_hold.object))return false;
     /* Keep room for two lines and any gauges. In combat the turn buttons
      * occupy the lower part of the panel, so use the space above the HUD. */
     float line_height=fminf(text_line_height(),floorf(bottom_bar_message_rect().h/3));
     float bar_height=detail->bar_count?line_height:0,extra_height=0;
     float needed=2*line_height+bar_height;
     bool picture=detail->portrait>=0 || detail->icon>=0;
-    const float bullseye=90;
-    float panel_width=fminf(canvas_w-80,720),panel_x=(canvas_w-panel_width)/2;
-    /* On narrow screens the log sits above the bar: move aside. */
-    SDL_FRect log=tactical_log_rect();
-    if(log.w>0 && panel_x+panel_width+20>log.x) {
-        panel_width=fminf(panel_width,log.x-146);panel_x=log.x-20-panel_width;
-    }
+    const float panel_width=fminf(canvas_w-80,720),bullseye=90;
+    const float aim_height=detail->hit.shown && tactical_active()?COMBAT_AIM_HEIGHT+4:0;
     if(detail->hit.shown) {
         SDL_FRect row={0,0,panel_width-(picture?58:0)-bullseye,0};
-        extra_height=draw_hit_penalties(&detail->hit,row,false,NULL)*fmaxf(24,text_line_height());
+        extra_height=draw_hit_penalties(&detail->hit,row,false,NULL)*fmaxf(24,text_line_height())+aim_height;
         needed=fmaxf(89,needed+extra_height);
     }
+    if(aim_height<=0)combat_aim_rect=(SDL_FRect){0};
     SDL_FRect frame=content;
-    if(needed>content.h) {
+    /* During turns the bar keeps the action points of whoever acts. */
+    if(needed>content.h || tactical_active()) {
         content.w=panel_width;
-        content.x=panel_x;
+        content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
         content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
         frame=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
-        hud_panel(frame);
+        hud_panel(frame);hover_panel_above=true;
     }
     hover_panel_drawn(frame,detail->hit.shown);
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});
@@ -208,6 +207,7 @@ static bool draw_bottom_hover(SDL_FRect content)
     }
     if(detail->hit.shown) {
         draw_hit_penalties(&detail->hit,(SDL_FRect){content.x,y+bar_height,content.w,extra_height},true,&hovered);
+        if(aim_height>0)draw_combat_aim(&detail->hit,(SDL_FRect){content.x,content.y+content.h-COMBAT_AIM_HEIGHT,content.w,COMBAT_AIM_HEIGHT});
         if(hovered>-2)draw_hit_hint(&detail->hit,hovered,frame);
     }
     return true;
@@ -285,7 +285,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
     SDL_FRect content=bottom_bar_message_rect();
     if(!combat && combat_realtime_active()){
         draw_combat_toggles(content,false);
-        content.h-=42;
+        content.h-=36;
     }
     if(combat)draw_tactical_bottom_content(pc,available,content);
     else if(draw_bottom_hover(content)) {
@@ -302,7 +302,6 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
         button_label(0,status,content,true,MUTED);
     }
     /* Ammunition stays visible even while a game message occupies the panel. */
-    /* The acting character's, unlike the flasks, which stay on the last one controlled. */
     bottom_bar_ammo(bottom_bar_ammo_owner(pc),combat);
     draw_experience_gauge(pc,bottom_bar_rect(547,116,1023,25));
     bottom_bar_vitals(vitals);
