@@ -3530,7 +3530,7 @@ static void render_overlay(SDL_Renderer* target)
     if(!menu && item_menu_valid()){button_overflow_hint[0]=0;draw_item_menu();}
     else if(key_edit<0 && !*button_overflow_hint && !tutorial_pad_visible)for(int i=button_count-1;i>=0;i--)if(inside(buttons[i].rect,mouse_x,mouse_y)) {
         int action=buttons[i].action,binding=key_for_action(action);char hint[256]="";
-        if(binding>=0)snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
+        if(binding>=0 && !combat_control_has_hint(action))snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
         if(*hint)hud_control_hint(hint,buttons[i].rect,mouse_x,450);
         break;
     }
@@ -4093,6 +4093,7 @@ static bool modern_ui_start(void)
         if(top_bar_texture)SDL_SetTextureScaleMode(top_bar_texture,SDL_SCALEMODE_LINEAR);
     }
     bottom_bar_load();
+    combat_icons_load();
     sheet_art_load();
     inventory_rack=panel_texture_load("modern-ui/inventory-rack.png",1254,1254,
         modern_inventory_rack_png,modern_inventory_rack_png_size);
@@ -4618,6 +4619,7 @@ void modern_ui_exit(void)
     SDL_DestroyTexture(top_bar_texture);top_bar_texture=NULL;
     SDL_DestroyTexture(bottom_bar_texture);bottom_bar_texture=NULL;
     for(int i=0;i<2;i++){SDL_DestroyTexture(bottom_bar_liquid[i]);bottom_bar_liquid[i]=NULL;}
+    combat_icons_free();
     SDL_DestroyTexture(confirmation_texture);confirmation_texture=NULL;
     SDL_DestroyTexture(pad_marks);pad_marks=NULL;
     SDL_DestroyTexture(pad_wheel_texture);pad_wheel_texture=NULL;

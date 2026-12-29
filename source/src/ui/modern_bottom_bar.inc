@@ -209,7 +209,7 @@ static void bottom_bar_ammo(int64_t owner,bool combat)
 }
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content);
-static void draw_combat_mode_button(SDL_FRect content,bool turn_based);
+static void draw_combat_toggles(SDL_FRect content,bool turn_based);
 
 static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals)
 {
@@ -258,7 +258,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
 
     SDL_FRect content=bottom_bar_message_rect();
     if(!combat && combat_realtime_active()){
-        draw_combat_mode_button(content,false);
+        draw_combat_toggles(content,false);
         content.h-=36;
     }
     if(combat)draw_tactical_bottom_content(pc,available,content);
