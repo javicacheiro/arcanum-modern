@@ -127,6 +127,9 @@ jobs:
       - name: Check light lists and off-map anchors
         if: ${{ !cancelled() }}
         run: python3 tests/test_light_sector_lists.py
+      - name: Check spell effects and projectiles
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_spell_effects.py
       - name: Check stretched art clipping
         if: ${{ !cancelled() }}
         run: python3 tests/test_art_stretch_bounds.py
