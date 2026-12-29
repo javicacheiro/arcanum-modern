@@ -79,12 +79,14 @@ code += 'enum {' + ','.join(f'SDL_SCANCODE_{chr(65+i)}={i+4}' for i in range(26)
 code += 'enum {' + ','.join(f'SDL_SCANCODE_{(i+1)%10}={i+30}' for i in range(10)) + '};\n'
 code += "static int SDL_GetScancodeFromKey(int key,void* mods){(void)mods;return key-'a'+SDL_SCANCODE_A;}\n"
 code += keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
+code += 'static const char* key_name(int i){(void)i;return "";}\n'
 code += keys[keys.index('static int key_chord'):keys.index('static const char* key_name')]
 code += function(keys, 'static int key_default(int i)')
 code += function(ui, 'static void toggle_hud(void)')
 code += keys[keys.index('static int key_command_find('):]
 code += function(ui, 'static bool handle_binding_event(SDL_Event* event)')
 code += '\nstatic bool handle_ui_event(SDL_Event* e){return handle_binding_event(e);}\n'
+code += 'static void world_button_press(const SDL_Event* e,bool consumed){(void)e;(void)consumed;}\n'
 code += function(ui, 'static bool handle_event(SDL_Event* event)')
 code += r'''
 static bool press(int key,int mods){

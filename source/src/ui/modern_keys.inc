@@ -574,6 +574,8 @@ static bool key_screenshot_event(const SDL_Event* event)
     return true;
 }
 /* Held aiming key: 0 head, 1 arms, 2 legs. */
+/* Empty without a key. */
+static const char* key_aim_name(int location) {return key_binding[KB_AIM_HEAD+location]?key_name(KB_AIM_HEAD+location):"";}
 bool modern_aim_key(int location)
 {
     int binding=key_binding[KB_AIM_HEAD+location],mods=SDL_GetModState();

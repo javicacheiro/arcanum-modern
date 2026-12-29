@@ -114,6 +114,7 @@ static bool drawing; /* The list of buttons starts empty. */
 static int hit(float x,float y){(void)x;(void)y;return drawing?-1:over;}
 static bool pad_target_locked(void){return pad_locked;}
 static int64_t modern_portrait_target(void){return OBJ_HANDLE_NULL;}
+static int64_t combat_panel_held(void){return OBJ_HANDLE_NULL;}
 static bool parked;static bool modern_gamepad_pointer_parked(void){return parked;}
 static bool pad_combat_preview(ModernCombatPreview* p){p->target=GONE;return true;}
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=STRANGER;return true;}

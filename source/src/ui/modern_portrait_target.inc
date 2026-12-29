@@ -42,6 +42,13 @@ int64_t modern_portrait_target(void)
     return obj && portrait_target_hostile(obj,portrait_target_viewer()) && health_actor_revealed(obj)?obj:OBJ_HANDLE_NULL;
 }
 
+/* A portrait, or the target locked with the controller. */
+int64_t modern_combat_subject(void)
+{
+    int64_t portrait=modern_portrait_target();
+    return portrait?portrait:pad_locked_portrait();
+}
+
 static bool portrait_settling(void)
 {
     return SDL_GetTicks()<portrait_hover.settled;

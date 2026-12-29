@@ -359,6 +359,14 @@ The **log** keeps conversations and fights in the order they happened, in both c
 modes. Its filters show everything, conversations or combat. It is not part of a save:
 it starts empty when a game is loaded.
 
+In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
+symbol for each condition that lowers it: low strength for the weapon, range,
+distance, cover, light, injuries, a blocked shot, or conflicting magick and
+technology. Move the pointer onto that panel to read what a symbol or the bullseye
+means. In turn-based combat, choose **Body, Head, Arm or Leg** there to aim every attack
+on that enemy until you choose again or the turn ends. With a controller, point at the
+enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
+
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
 offers to enable it for both sides. Press Escape to decide next time. In the

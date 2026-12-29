@@ -337,7 +337,7 @@ static bool tactical_preview_over_hud(void)
 {
     if(gamepad.active && modern_gamepad_pointer_parked())return false; /* Nothing is pointed at. */
     /* A stick click locks the target independently of the last cursor position. */
-    return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !tactical_aimed;
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !combat_panel_held() && !tactical_aimed;
 }
 static void tactical_tick(void)
 {
@@ -347,7 +347,7 @@ static void tactical_tick(void)
         if(tactical_was_active){tactical_portraits_clear();tactical_actor=0;tactical_has_preview=false;}
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
-        portrait_target_reset();
+        portrait_target_reset();combat_aim_clear();
         tactical_was_active=false;return;
     }
     enabled=true;
@@ -375,6 +375,7 @@ static void tactical_tick(void)
         tactical_preview_time=SDL_GetTicks();
         tactical_has_preview=!modern_combat_input_blocked() && !native_panel() && !native_menu() && !tactical_preview_over_hud()
             && (tactical_aimed?modern_combat_preview_at(&tactical_preview,0,0,tactical_aimed)
+                :combat_panel_held()?modern_combat_preview_at(&tactical_preview,0,0,combat_panel_held())
                 :gamepad.active?pad_combat_preview(&tactical_preview):portrait_target_preview(&tactical_preview));
     }
 }
@@ -402,6 +403,7 @@ static SDL_FPoint tactical_point(int64_t loc)
 static void draw_tactical_preview(void)
 {
     draw_portrait_target();
+    tactical_quote_rect=(SDL_FRect){0};
     if(!tactical_has_preview || native_panel() || tactical_preview_over_hud())return;
     ModernCombatPreview* p=&tactical_preview;
     if(!p->actor || !obj_handle_is_valid(p->actor) || p->actor!=combat_input_actor())return;
@@ -431,6 +433,8 @@ static void draw_tactical_preview(void)
     /* Movement is a quote: the original animation stack can charge a partial
      * first/last tile differently from the geometric path. */
     snprintf(line,sizeof(line),"%s  ·  %s %s%d %s",action,game_text(modern_intgame_text(15)),p->count>1?"~ ":"",p->cost,tactical_text(TC_AP));
+    /* The explanation of a symbol takes the place of the action quote. */
+    if(hit_hint_visible)return;
     int remaining=combat_action_points_get()-p->cost;
     char budget[120];snprintf(budget,sizeof(budget),"  ·  %s %s%d %s",tr("Restants","Remaining"),p->count>1?"~":"",remaining>0?remaining:0,tactical_text(TC_AP));
     SDL_strlcat(line,budget,sizeof(line));
@@ -464,10 +468,11 @@ static void draw_tactical_preview(void)
     float step=text_line_height();
     float height=step*(1+(int)(*health!=0)+(int)(*detail!=0))+12;
     float width=fminf(900,fmaxf(text_measure(0,detail),fmaxf(text_measure(0,line),text_measure(0,health)))+42);
+    SDL_FRect card=hover_panel_rect();
     float x=fminf(canvas_w-width-12,fmaxf(12,mouse_x-width/2)),y=fminf(bottom_bar_rect(0,0,0,0).y-12-height,mouse_y+36);
     if(p->target && obj_handle_is_valid(p->target) && gamepad.active && modern_gamepad_pointer_parked()) {
         x=(canvas_w-width)/2;
-        y=bottom_bar_rect(0,0,0,0).y-12-height;
+        y=(card.h>0?card.y:bottom_bar_rect(0,0,0,0).y)-12-height;
         TigRect target;object_get_rect(p->target,0,&target);
         float sx=canvas_w/hrp_iso_window_width_get(),sy=canvas_h/hrp_iso_window_height_get();
         if(target.x*sx<x+width && (target.x+target.width)*sx>x && (target.y+target.height)*sy>y)
@@ -486,10 +491,10 @@ static void draw_tactical_preview(void)
         if(y+height>bottom_bar_rect(0,0,0,0).y-12)y=party_hint.y-height-8;
     }
     /* Keep action cost/chance feedback clear of the character inspection card. */
-    if(world_hover_rect.h>0 && x<world_hover_rect.x+world_hover_rect.w && x+width>world_hover_rect.x
-        && y<world_hover_rect.y+world_hover_rect.h && y+height>world_hover_rect.y)
-        y=fmaxf(8,world_hover_rect.y-height-8);
-    fill((SDL_FRect){x,y,width,height},(SDL_Color){16,12,9,225});outline((SDL_FRect){x,y,width,height},p->affordable?green:red);
+    if(card.h>0 && x<card.x+card.w && x+width>card.x && y<card.y+card.h && y+height>card.y)
+        y=fmaxf(8,card.y-height-8);
+    tactical_quote_rect=(SDL_FRect){x,y,width,height};
+    fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,p->affordable?green:red);
     text_compact(line,x+10,y+6,width-20,false,p->affordable?GOLD:red);
     if(*detail)text_compact(detail,x+10,y+6+step,width-20,false,p->affordable?MUTED:red);
     if(*health)text_compact(health,x+10,y+6+step*(1+(int)(*detail!=0)),width-20,false,GOLD);
@@ -699,6 +704,7 @@ static bool tactical_action(int action)
     if(action==1108){tactical_log_move(-4);return true;}
     if(action>=1115 && action<=1117){tactical_log_show(action-1115);return true;}
     if(!tactical_active())return false;
+    if(action>=COMBAT_AIM_ACTION && action<COMBAT_AIM_ACTION+4){combat_aim_set(combat_panel_held(),action-COMBAT_AIM_ACTION);return true;}
     if(action==1109){
         selector=0;tactical_has_preview=false;
         if(intgame_mode_get()==INTGAME_MODE_SPELL)spell_ui_cancel();

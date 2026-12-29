@@ -116,6 +116,7 @@ jobs:
           python3 tests/test_combat_overlap.py
           python3 tests/test_combat_hover.py
           python3 tests/test_force_attack.py
+          python3 tests/test_hit_target.py
           python3 tests/test_backstab.py
           python3 tests/test_dodge.py
           python3 tests/test_gamepad_target.py

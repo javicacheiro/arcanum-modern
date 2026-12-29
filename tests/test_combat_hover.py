@@ -26,7 +26,10 @@ static int mode,formats,lookups,health=90,kind=1;
 static bool clearing,world=true,valid=true;
 static Uint64 ticks;
 static int64_t chosen;
-static int64_t modern_portrait_target(void){return chosen;}
+static int64_t modern_combat_subject(void){return chosen;}
+static int64_t held;
+static int64_t modern_hover_hold(int64_t o){return held?held:o;}
+static void modern_hit_details(int64_t viewer,int64_t o,ModernDetails* d){assert(viewer==1&&o&&d->count&&!modern_details_capture);d->hit.shown=true;}
 static Uint64 SDL_GetTicks(void){return ticks;}
 static bool map_is_clearing_objects(void){return clearing;}
 static int intgame_mode_get(void){return mode;}
@@ -42,7 +45,7 @@ static bool obj_type_is_critter(int type){return type==1;}
 static void object_examine(int64_t o,int64_t viewer,char* name){assert(viewer==1);snprintf(name,MAX_STRING,"Character %lld",(long long)o);}
 #define object_examine_display(obj,viewer,out,size) object_examine(obj,viewer,out)
 static void intgame_examine_critter(int64_t viewer,int64_t o,char* name){
-    assert(viewer==1&&o==(chosen?chosen:picked)&&modern_details_capture&&!modern_details_passthrough);formats++;
+    assert(viewer==1&&o==(held?held:chosen?chosen:picked)&&modern_details_capture&&!modern_details_passthrough);formats++;
     ModernDetails* d=modern_details_capture;d->portrait=7;d->count=1;
     snprintf(d->lines[0],2000,"%s health %d",name,health);
 }
@@ -72,6 +75,10 @@ int main(void){
     kind=0;assert(!modern_combat_hover_details(1));
     modern_hover_object=picked;modern_hover_snapshot.count=1;
     assert(modern_combat_hover_details(1)==&modern_hover_snapshot);
+    /* A held character outlasts the scenery, ground and HUD on the way to its panel. */
+    held=6;d=modern_combat_hover_details(1);assert(d&&!strcmp(d->title,"Character 6")&&d->hit.shown);
+    world=false;assert(modern_combat_hover_details(1)==d);world=true;
+    held=0;assert(modern_combat_hover_details(1)==&modern_hover_snapshot);
     picked=4;assert(!modern_combat_hover_details(1));
     puts("PASS: immediate combat inspection, allies/self, live health, no stale targets, no scripts");
 }

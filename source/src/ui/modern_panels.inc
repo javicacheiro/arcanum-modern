@@ -1673,7 +1673,7 @@ static void draw_world_hover(void)
     }
     int title_rows=menu_paragraph(game_text(detail->title),(SDL_FRect){0,0,text_width,0},0,GOLD);
     int rows=*description?menu_paragraph(game_text(description),(SDL_FRect){0,0,text_width,0},0,GOLD):0;
-    float height=20+(title_rows+rows)*text_line_height()+(detail->bar_count?26:0)+(detail->extra_count?28:0);
+    float height=20+(title_rows+rows)*text_line_height()+(detail->bar_count?26:0);
     if(height<86)height=86;
     float x=(canvas_w-width)/2,y=canvas_h-136-height;
     world_hover_rect=(SDL_FRect){x,y,width,height};
@@ -1698,7 +1698,6 @@ static void draw_world_hover(void)
         text_draw(1,value,gx+column_width-value_width,ty,c);
     }
     if(detail->bar_count)ty+=26;
-    for(int i=0;i<detail->extra_count;i++)draw_art(detail->extra_icons[i],(SDL_FRect){tx+i*28,ty,24,24},true);
 }
 static void draw_world_bubbles(void)
 {

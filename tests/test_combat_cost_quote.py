@@ -45,6 +45,7 @@ static bool alt, open = true, turns, tactical_has_preview = true, panel, over_hu
 static ModernCombatPreview tactical_preview;
 enum { SDL_KMOD_ALT = 1 };
 static bool tig_kb_get_modifier(int m) { assert(m == SDL_KMOD_ALT); return alt; }
+static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static bool obj_type_is_item(int type) { return type == ITEM; }
 static bool anim_has_interaction_path(int64_t o) { return o == DOOR; }
 /* The hero stands at 100. A walk ends on the tile, a use one tile before. */
