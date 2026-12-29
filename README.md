@@ -258,7 +258,8 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Open pause menu | Escape |
 
 **Last action.** Shift + A repeats your hero's last choice from the spells and skills
-panels. It does nothing while a companion is selected.
+panels. With a controller, hold **LB / L1** and press **X / Square**. It does nothing
+while a companion is selected.
 
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to

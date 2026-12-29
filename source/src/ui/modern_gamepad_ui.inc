@@ -838,6 +838,12 @@ static void pad_ui_tick(void)
             pad_radial_offset=!pad_menu_radial && gamepad.left_trigger?10:0;
             int slot=modern_pad_sector(gamepad.right.length>0.35f?gamepad.right:gamepad.left,pad_menu_radial?9:10);
             if(slot>=0)pad_radial_slot=slot;
+            if(!pad_menu_radial && (pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_WEST)) && modern_last_action_available()) {
+                pad_radial=false;pending_action=952;
+                modern_pad_log("wheel-repeat",screen,pending_action);
+                modern_pad_barrier(&gamepad);
+                return;
+            }
             if(released&PAD_BUTTON(pad_menu_radial?SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) {
                 pad_radial=false;
                 if(pad_radial_slot>=0 && pad_radial_actor==combat_input_actor()) {

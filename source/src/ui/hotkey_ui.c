@@ -1174,12 +1174,18 @@ void modern_last_action_record(int64_t actor, int type, int data)
 }
 
 /* The action belongs to the hero: a selected companion must not perform it. */
-bool modern_last_action_repeat(void)
+bool modern_last_action_available(void)
 {
     Hotkey* hotkey = &stru_683518[0];
     int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
-    if (hotkey->data < 0 || hotkey->data >= limit || textedit_ui_is_focused() || mainmenu_ui_is_active()
-        || !player_is_local_pc_obj(combat_input_actor())) return false;
+    return hotkey->data >= 0 && hotkey->data < limit && !textedit_ui_is_focused() && !mainmenu_ui_is_active()
+        && player_is_local_pc_obj(combat_input_actor());
+}
+
+bool modern_last_action_repeat(void)
+{
+    Hotkey* hotkey = &stru_683518[0];
+    if (!modern_last_action_available()) return false;
     intgame_hotkey_activate(hotkey);
     gsound_play_sfx(0, 1);
     return true;
