@@ -273,6 +273,7 @@ jobs:
           python3 tests/test_tutorial_start.py
           python3 tests/test_tutorial_content.py
           python3 tests/test_shared_turns.py
+          python3 tests/test_realtime_control.py
       - name: Check party member selection and key bindings
         if: ${{ !cancelled() }}
         run: |
