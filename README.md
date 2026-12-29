@@ -312,7 +312,9 @@ initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Allies: AI** on. Your save remembers both settings.
 
 The **log** keeps conversations and fights in the order they happened, in both combat
-modes. It is not part of a save: it starts empty when a game is loaded.
+modes. It is not part of a save: it starts empty when a game is loaded. Drag its
+borders to resize it. With a controller, point at a border with the right stick, hold
+**A / Cross** and move the stick.
 
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch

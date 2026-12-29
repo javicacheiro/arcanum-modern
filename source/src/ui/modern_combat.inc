@@ -120,17 +120,20 @@ static SDL_FRect tactical_log_button(void)
     return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30};
 }
 
+static SDL_FRect tactical_log_sized(SDL_FRect bar,float bottom);
 static SDL_FRect tactical_log_rect(void)
 {
     SDL_FRect bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
     /* Outside fights the button is above the bar: keep it in sight. */
     float bottom=tactical_active()?bar.y-12:tactical_log_button().y-8;
-    return (SDL_FRect){bar.x,bottom-318,bar.w,318};
+    return tactical_log_sized(bar,bottom);
 }
+
+#include "modern_log_size.inc"
 
 static bool tactical_log_region(float x,float y)
 {
-    return (tactical_log_open && inside(tactical_log_rect(),x,y))
+    return (tactical_log_open && inside(tactical_log_rect(),x,y)) || tactical_log_border(x,y)
         || (!tactical_active() && log_count && inside(tactical_log_button(),x,y));
 }
 
@@ -156,6 +159,7 @@ static void tactical_log_move(int amount)
 
 static bool tactical_log_event(SDL_Event* event)
 {
+    if(tactical_log_drag_event(event))return true;
     if(event->type!=SDL_EVENT_MOUSE_WHEEL || !tactical_log_open || !inside(tactical_log_rect(),mouse_x,mouse_y))return false;
     if(event->wheel.y!=0)tactical_log_move(event->wheel.y>0?2:-2);
     return true;
@@ -166,7 +170,7 @@ static void draw_tactical_log(void)
     if(!tactical_active() && log_count)
         button(tactical_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
     if(!tactical_log_open)return;
-    SDL_FRect r=tactical_log_rect();hud_panel(r);
+    SDL_FRect r=tactical_log_rect();hud_panel(r);draw_tactical_log_border(r);
     text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);
     SDL_FRect text=tactical_log_page();
     float step=text_line_height();
