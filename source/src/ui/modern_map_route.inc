@@ -25,6 +25,10 @@ static void modern_world_route_approach(WmapCoords* target)
     if (start >= 5000) return;
     int8_t rotations[5000];
     WmapInfo* info = &wmap_ui_mode_info[WMAP_UI_MODE_WORLD];
+    enum { WORLD_APPROACH_MAX = 128 };
+    int64_t sectors[WORLD_APPROACH_MAX];
+    WmapCoords approaches[WORLD_APPROACH_MAX];
+    int count = 0;
     for (int radius = 1; radius <= qword_66D850 / 64; radius++) {
         int best = INT_MAX;
         WmapCoords approach = *target;
@@ -43,11 +47,21 @@ static void modern_world_route_approach(WmapCoords* target)
                 path.to = sector_id_from_loc(to);
                 path.max_rotations = 5000 - start;
                 path.rotations = rotations;
-                int steps = wmap_path_make(&path);
+                if (count < WORLD_APPROACH_MAX) {
+                    sectors[count] = path.to;
+                    approaches[count++] = candidate;
+                }
+                int steps = wmap_path_make_direct(&path);
                 if (steps > 0 && steps < best) { best = steps; approach = candidate; }
             }
         }
         if (best != INT_MAX) { *target = approach; return; }
+    }
+    /* None is near: look over the whole map, once for all of them. */
+    WmapPathInfo path = { .from = sector_id_from_loc(from), .max_rotations = 5000 - start, .rotations = rotations };
+    if (wmap_path_search(&path, sectors, count) == 0) return;
+    for (int i = 0; i < count; i++) {
+        if (sectors[i] == path.to) { *target = approaches[i]; return; }
     }
 }
 
@@ -145,6 +159,41 @@ static int town_route_approach(TownRouteSearch* search,int64_t from,int64_t to,i
     return 0;
 }
 
+/* When going closer with every leg finds no way, look for one over the whole
+ * town, then cut it into legs that a character can walk. The exact tile may be
+ * taken, which the map does not show: the ones around it will do. */
+static int town_route_journey(int64_t actor,int64_t from,int64_t to,int64_t* points)
+{
+    enum {LEG=150,BUDGET_MS=1800};
+    static int8_t rotations[PATH_JOURNEY_MAX_STEPS];
+    int64_t goals[25],reached;
+    int goal_count=0;
+    for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++) {
+        int64_t x=(int64_t)LOCATION_GET_X(to)+dx,y=(int64_t)LOCATION_GET_Y(to)+dy;
+        if(x<0 || y<0 || x>UINT32_MAX || y>UINT32_MAX)continue;
+        int64_t goal=location_make(x,y);
+        if(goal!=from && !tile_is_blocking(goal,false))goals[goal_count++]=goal;
+    }
+    int steps=anim_preview_journey(actor,from,goals,goal_count,rotations,PATH_JOURNEY_MAX_STEPS,BUDGET_MS,&reached);
+    int count=0,step=0;
+    while(step<steps) {
+        int leg=steps-step<LEG?steps-step:LEG;
+        int64_t next=from;
+        /* A leg on its own may be judged otherwise at its end: try a shorter one. */
+        for(;leg>0;leg/=2) {
+            next=from;
+            for(int i=0;i<leg;i++)if(!location_in_dir(next,rotations[step+i],&next))return 0;
+            if(anim_preview_route_segment(actor,from,next))break;
+        }
+        if(!leg || count==TOWN_ROUTE_PROBES)return 0;
+        points[count++]=next;
+        /* To the exact tile when it can be entered after all. */
+        if(step+leg==steps && next!=to && from!=to && anim_preview_route_segment(actor,from,to))points[count-1]=to;
+        from=next;step+=leg;
+    }
+    return count;
+}
+
 static bool modern_town_route_add(WmapCoords* coords)
 {
     WmapRoute* route=&wmap_ui_routes[WMAP_ROUTE_TYPE_TOWN];
@@ -159,6 +208,7 @@ static bool modern_town_route_add(WmapCoords* coords)
     int slots=TOWN_ROUTE_PROBES;
     int count=town_route_plan(&search,from,to,slots,points);
     if(!count && modern_town_place_at(coords))count=town_route_approach(&search,from,to,points);
+    if(!count)count=town_route_journey(actor,from,to,points);
     if(!count || !town_route_reserve(route,count)) {
         MesFileEntry entry={.num=610};
         mes_get_msg(wmap_ui_worldmap_mes_file,&entry);

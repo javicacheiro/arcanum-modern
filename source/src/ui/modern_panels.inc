@@ -1212,6 +1212,25 @@ static void draw_memo_editor(void)
     button((SDL_FRect){x+45+2*button_w,y+h-65,button_w,44},2194,menu_text(54),-1,false,true);
 }
 #include "modern_map_bitmap.inc"
+static void draw_route_line(float x,float y,float to_x,float to_y,SDL_Color color)
+{
+    SDL_SetRenderDrawColor(renderer,color.r,color.g,color.b,255);
+    SDL_RenderLine(renderer,x,y,to_x,to_y);
+    SDL_RenderLine(renderer,x,y+1,to_x,to_y+1);
+}
+static void draw_travel_route(const ModernMap* map,SDL_FRect dest,float scale)
+{
+    static ModernMapPoint points[5001];
+    int count=modern_map_travel_route(points,SDL_arraysize(points));
+    float origin_x=map_camera_active?0:map->origin_x,origin_y=map_camera_active?0:map->origin_y;
+    const SDL_Color ink={128,24,14,255}; /* Gold would be lost on the parchment. */
+    for(int i=1;i<count;i++) {
+        float x=dest.x+(points[i-1].x+origin_x-map->offset_x)*scale,y=dest.y+(points[i-1].y+origin_y-map->offset_y)*scale;
+        float to_x=dest.x+(points[i].x+origin_x-map->offset_x)*scale,to_y=dest.y+(points[i].y+origin_y-map->offset_y)*scale;
+        draw_route_line(x,y,to_x,to_y,ink);
+        draw_route_line(x+1,y,to_x+1,to_y,ink);
+    }
+}
 /* Travel labels are UI text, not pixels in the zoomed terrain texture. */
 static SDL_FRect map_label_rects[200];
 static int map_label_count;
@@ -1511,11 +1530,7 @@ static void draw_map(void)
             if(!modern_map_local_point(i,&point_x,&point_y))break;
             float xx=dest.x+(point_x+origin_x-map.offset_x)*scale;
             float yy=dest.y+(point_y+origin_y-map.offset_y)*scale;
-            if(i) {
-                SDL_SetRenderDrawColor(renderer,235,193,100,255);
-                SDL_RenderLine(renderer,previous_x,previous_y,xx,yy);
-                SDL_RenderLine(renderer,previous_x,previous_y+1,xx,yy+1);
-            }
+            if(i)draw_route_line(previous_x,previous_y,xx,yy,(SDL_Color){235,193,100,255});
             previous_x=xx;previous_y=yy;
             float radius=i==map_local.count && i?7:4;
             bool exit_point=i && i==map_local.count && modern_map_route_exits(map_exits);
@@ -1525,7 +1540,7 @@ static void draw_map(void)
         }
     }
     if(local)draw_local_markers(&map,dest,scale);
-    if(travel)draw_travel_markers(&map,dest,scale);
+    if(travel){draw_travel_route(&map,dest,scale);draw_travel_markers(&map,dest,scale);}
     if(travel || local)draw_travel_labels(&map,dest,scale);
     draw_map_memos(&map,dest,scale);
     SDL_SetRenderClipRect(renderer,clipped?&saved_clip:NULL);

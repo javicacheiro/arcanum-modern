@@ -26,8 +26,8 @@ static unsigned clock_ms=1000,timer_step;
 static void tig_timer_now(tig_timestamp_t* t){*t=clock_ms;}
 static int tig_timer_elapsed(tig_timestamp_t t){clock_ms+=timer_step;return clock_ms-t;}
 static Uint64 SDL_GetTicks(void){return clock_ms;}
-static int wall,gap=80,trap_mode,occupied,door,window_mode;
-static bool blocked(int64_t loc){int x=LOCATION_GET_X(loc),y=LOCATION_GET_Y(loc);return wall && x==130 && y!=gap;}
+static int wall,gap=80,trap_mode,occupied,door,window_mode,yard;
+static bool blocked(int64_t loc){int x=LOCATION_GET_X(loc),y=LOCATION_GET_Y(loc);if(yard && x>=170 && x<=190 && y>=90 && y<=110 && (x==170 || x==190 || y==90 || y==110))return true;return wall && x==130 && y!=gap;}
 static bool tile_is_blocking(int64_t loc,bool loose){(void)loose;return blocked(loc);}
 static int64_t location_get_x(int64_t loc){return LOCATION_GET_X(loc);}
 static int64_t location_get_y(int64_t loc){return LOCATION_GET_Y(loc);}
@@ -115,13 +115,23 @@ int main(void){
  turn_actor=0;selected=2;
  p=query(1,180,100,200,buffer.route);timer_step=2;path_trace=(PathTrace){0};assert(!modern_path_search(&p,1));assert(!strcmp(path_trace.reason,"time_budget"));timer_step=0;
  p=query(1,301,100,200,buffer.route);assert(!full(&p));assert(!strcmp(path_trace.reason,"range"));
+ /* A journey may be longer than one walk, and tells which goal it reached. */
+ static int8_t far[PATH_JOURNEY_MAX_STEPS];
+ wall=1;gap=400;p=query(1,180,100,200,far);assert(!full(&p));
+ p=query(1,180,100,PATH_JOURNEY_MAX_STEPS,far);n=path_make_journey(&p,&p.to,1,5000);assert(n>=600 && n<PATH_JOURNEY_MAX_STEPS);verify(&p,n);
+ int64_t both[2]={location_make(180,100),location_make(180,120)};
+ p=query(1,180,100,PATH_JOURNEY_MAX_STEPS,far);n=path_make_journey(&p,both,2,5000);assert(n>0 && p.to==both[1]);verify(&p,n);wall=0;
+ /* A closed yard is known at once, whatever the size of the town. */
+ yard=1;p=query(1,180,100,PATH_JOURNEY_MAX_STEPS,far);timer_step=1;unsigned before=clock_ms;assert(!path_make_journey(&p,&p.to,1,5000));assert(clock_ms==before);
+ timer_step=0;p=query(1,180,150,PATH_JOURNEY_MAX_STEPS,far);assert(path_make_journey(&p,&p.to,1,5000)==80);
+ p=query(1,184,100,PATH_JOURNEY_MAX_STEPS,far);p.from=location_make(178,100);assert(path_make_journey(&p,&p.to,1,5000)==6);yard=0;
  p=query(1,150,100,16,buffer.route);assert(!path_make(&p));assert(buffer.before==77&&buffer.after==88);
  /* Near-map-boundary searches must never wrap negative tile coordinates. */
  p=query(1,40,2,200,buffer.route);p.from=location_make(2,2);n=full(&p);assert(n>0);verify(&p,n);
  FILE* f=fopen("ArcanumModern/pathfinding.log","wb");assert(f);fseek(f,1024*1024-1,SEEK_SET);fputc('x',f);fclose(f);clock_ms+=2000;
  p=query(1,301,100,200,buffer.route);errno=EDOM;assert(!path_make(&p));assert(errno==EDOM);
  for(int i=0;i<100;i++)assert(!path_make(&p));
- puts("PASS: 80-tile straight and detoured paths, eight-step replanning, walls/doors/windows/traps, adjacency, capacity, NPC quota (incl. the party member playing its turn), time budget, boundaries and log rotation");
+ puts("PASS: 80-tile straight and detoured paths, eight-step replanning, walls/doors/windows/traps, adjacency, capacity, long journeys, closed yards, NPC quota (incl. the party member playing its turn), time budget, boundaries and log rotation");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-pathfinding-') as folder:

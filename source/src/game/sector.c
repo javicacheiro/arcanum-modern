@@ -901,6 +901,25 @@ bool sector_exists(uint64_t id)
     return tig_file_exists(path, NULL);
 }
 
+/* The sectors that sector_exists() finds, in one go. The caller frees them. */
+int sector_files_get(int64_t** ids)
+{
+    char pattern[TIG_MAX_PATH];
+    TigFileList list;
+    int count = 0;
+
+    snprintf(pattern, sizeof(pattern), "%s\\*.sec", sector_base_path);
+    tig_file_list_create(&list, pattern);
+    *ids = malloc((list.count > 0 ? list.count : 1) * sizeof(**ids));
+    for (unsigned int index = 0; *ids != NULL && index < list.count; index++) {
+        char* end;
+        long long id = strtoll(list.entries[index].path, &end, 10);
+        if (end != list.entries[index].path && SDL_strcasecmp(end, ".sec") == 0) (*ids)[count++] = id;
+    }
+    tig_file_list_destroy(&list);
+    return count;
+}
+
 #include "game/sector_travel.inc"
 
 // 0x4D04E0

@@ -537,8 +537,10 @@ int sub_420660(int64_t from, int64_t to, int8_t* rotations)
     return state.cnt;
 }
 
+#include "game/modern_world_path.inc"
+
 // 0x4207D0
-int wmap_path_make(WmapPathInfo* path_info)
+int wmap_path_make_direct(WmapPathInfo* path_info)
 {
     int idx;
     int64_t sec = path_info->from;
@@ -580,6 +582,16 @@ int wmap_path_make(WmapPathInfo* path_info)
     }
 
     return idx;
+}
+
+int wmap_path_make(WmapPathInfo* path_info)
+{
+    int steps = wmap_path_make_direct(path_info);
+    if (steps == 0 && path_info->from != path_info->to) {
+        int64_t to = path_info->to;
+        steps = wmap_path_search(path_info, &to, 1);
+    }
+    return steps;
 }
 
 // 0x420900

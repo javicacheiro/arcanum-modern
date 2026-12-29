@@ -69,6 +69,9 @@ typedef struct ModernMapMarker {
     int width,height;
 } ModernMapMarker;
 int modern_map_travel_markers(ModernMapMarker* markers,int capacity);
+/* The way still ahead on the travel map: here, every turn and the destination. */
+typedef struct ModernMapPoint { int x,y; } ModernMapPoint;
+int modern_map_travel_route(ModernMapPoint* points,int capacity);
 int modern_map_local_markers(ModernMapMarker* markers,int capacity);
 
 #endif /* ARCANUM_UI_WMAP_UI_H_ */

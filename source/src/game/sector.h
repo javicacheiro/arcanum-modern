@@ -61,6 +61,7 @@ SectorListNode* sector_list_create(LocRect* loc_rect);
 void sector_list_destroy(SectorListNode* node);
 bool sector_map_name_set(const char* base_path, const char* save_path);
 bool sector_exists(uint64_t id);
+int sector_files_get(int64_t** ids);
 bool sector_loaded(int64_t id);
 bool sector_lock(int64_t id, Sector** sector_ptr);
 bool sector_unlock(int64_t id);

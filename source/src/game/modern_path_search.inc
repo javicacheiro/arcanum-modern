@@ -79,11 +79,11 @@ static void path_trace_log(PathCreateInfo* info,int result,tig_duration_t elapse
     }
     errno=saved_errno;
 }
-static int modern_path_search_goals(PathCreateInfo* p,tig_duration_t budget,const int64_t* goals,int goal_count)
+static int modern_path_search_up_to(PathCreateInfo* p,tig_duration_t budget,const int64_t* goals,int goal_count,int longest)
 {
     tig_timestamp_t started;tig_timer_now(&started);
     int64_t fx=LOCATION_GET_X(p->from),fy=LOCATION_GET_Y(p->from);
-    int limit=p->max_rotations<PATH_SEARCH_STEPS?p->max_rotations:PATH_SEARCH_STEPS;
+    int limit=p->max_rotations<longest?p->max_rotations:longest;
     path_trace.reason="range";
     if(limit<=0 || goal_count<=0 || goal_count>25)return 0;
     int64_t accepted[25],minx=INT64_MAX,miny=INT64_MAX,maxx=INT64_MIN,maxy=INT64_MIN;
@@ -140,6 +140,8 @@ static int modern_path_search_goals(PathCreateInfo* p,tig_duration_t budget,cons
             if(x<0 || x>=width || y<0 || y>=height)continue;
             int neighbor=(int)x+(int)y*width;
             int steps=node->steps+1;
+            /* Walls and doors are slow to check: skip tiles that this step cannot improve. */
+            if(node->cost+heap.minimum>=nodes[neighbor].cost)continue;
             if(steps+path_goal_estimate(&heap,neighbor)>limit)continue;
             bool adjacent=next==p->to && (p->flags&PATH_FLAG_0x0001),window=false;
             if(!adjacent && trap_party_avoids_location(p->obj,next))continue;
@@ -165,6 +167,50 @@ static int modern_path_search_goals(PathCreateInfo* p,tig_duration_t budget,cons
     free(items);free(nodes);
     if(quota)dword_5DE600+=tig_timer_elapsed(started);
     return result;
+}
+
+static int modern_path_search_goals(PathCreateInfo* p,tig_duration_t budget,const int64_t* goals,int goal_count)
+{
+    return modern_path_search_up_to(p,budget,goals,goal_count,PATH_SEARCH_STEPS);
+}
+
+/* Yards without a way in are small: walk back from the goals first, so that
+ * an impossible journey does not search the whole town. */
+static bool path_goals_enclosed(PathCreateInfo* p,const int64_t* goals,int count)
+{
+    enum {TILES=1024,SLOTS=4096};
+    int64_t* queue=malloc(TILES*sizeof(*queue));
+    int64_t* seen=calloc(SLOTS,sizeof(*seen)); /* Open addressing; no goal is tile 0. */
+    unsigned flags=path_translate_flags(p->flags);
+    bool loose=(p->flags&PATH_FLAG_0x0008)!=0,enclosed=queue && seen;
+    int head=0,tail=0;
+    for(int i=0;enclosed && i<count+tail;i++) {
+        bool goal=i<count;
+        int64_t to=goal?goals[i]:queue[head++];
+        for(int rot=goal?-1:0;enclosed && rot<(goal?0:8);rot++) {
+            int64_t loc=to,block=0;int type=0;bool window;
+            if(!goal) {
+                if(!location_in_dir(to,rot,&loc))continue;
+                if(loc!=p->from && tile_is_blocking(loc,loose))continue;
+                object_calc_traversal_cost(p->obj,loc,(rot+4)%8,flags,&block,&type,&window);
+                if(block)continue;
+            }
+            if(loc==p->from || tail==TILES){enclosed=false;break;}
+            unsigned slot=(unsigned)((uint64_t)loc*0x9E3779B97F4A7C15u>>52);
+            while(seen[slot] && seen[slot]!=loc)slot=(slot+1)%SLOTS;
+            if(seen[slot])continue;
+            seen[slot]=loc;queue[tail++]=loc;
+        }
+    }
+    free(queue);free(seen);
+    return enclosed;
+}
+
+/* A whole journey across a town, to be walked in legs of the usual length. */
+int path_make_journey(PathCreateInfo* p,const int64_t* goals,int count,int budget_ms)
+{
+    if(path_goals_enclosed(p,goals,count))return 0;
+    return modern_path_search_up_to(p,budget_ms,goals,count,PATH_JOURNEY_MAX_STEPS);
 }
 
 static int modern_path_search(PathCreateInfo* p,tig_duration_t budget)
