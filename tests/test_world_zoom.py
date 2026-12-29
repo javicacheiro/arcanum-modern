@@ -8,7 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / 'source/src/ui/modern_ui.c').read_text()
 start = source.index('static int zoom_base_width,zoom_base_height;')
-state_end = source.index('bool modern_follow_camera_active(void)', start)
+state_end = source.index('static bool follow_camera_possible(void)', start)
 sync_start = source.index('static void world_zoom_sync(void)', state_end)
 end = source.index('void modern_ui_menu_tick(void)', start)
 code = r'''
