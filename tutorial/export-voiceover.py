@@ -84,6 +84,6 @@ def export():
         text+='\n\n'.join(f'[{row[0]}]\n{row[col]}' for row in extras)+'\n'
         (OUT/f'tutoriel-{lang}.txt').write_bytes(text.replace('\n','\r\n').encode('utf-8-sig'))
     (OUT/'gamepad-en.txt').write_bytes(gamepad_script().encode('utf-8'))
-    assert len(rows)==38, len(rows)
+    assert len(rows)==39, len(rows)
     print(f'Exported {len(rows)} lesson lines (including comparison variants), {len(extras)} invitation/button lines.')
 if __name__=='__main__': export()

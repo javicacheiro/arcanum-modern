@@ -97,6 +97,9 @@ Guard’s mission: the exits are open. Cross to the east and fight the three wol
 [TUTORIAL_TURN]
 Initiative sets the order at the top. Hover over a target to preview the AP cost, attack, then end the turn.
 
+[TUTORIAL_TARGET]
+In a crowd, point at an enemy’s portrait at the top to find them on the map. Click the portrait to attack them.
+
 [TUTORIAL_AI]
 Toggle companion control. In manual mode, allies with consecutive turns can share their turn.
 
