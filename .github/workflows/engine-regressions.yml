@@ -47,8 +47,10 @@ jobs:
             /source/first_party/tig/include/tig/text_encoding.h
             /source/first_party/tig/include/tig/font.h
             /source/first_party/tig/include/tig/color.h
+            /source/CMakeLists.txt
             /source/third_party/stb/
             /game/modern-ui/Book.ttf
+            /game/modern-ui/subtitles/
             /resources/aid/
             /resources/tutorial/
             /tools/tutorial/build-content.py
@@ -56,6 +58,7 @@ jobs:
             /tools/generate-aid.py
             /tools/map_archive.py
             /tools/language-packs/
+            /tools/package-windows.py
             /tools/launcher/src/
             /tests/
       - name: Check gameplay and combat parity with Arcanum 1.0.7.4
@@ -106,6 +109,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_native_weapons.py
+          python3 tests/test_charged_ring.py
           python3 tests/test_equipped_throw.py
           python3 tests/test_missed_shots.py
           python3 tests/test_classic_grenade_radius.py
@@ -114,6 +118,7 @@ jobs:
           python3 tests/test_combat_click.py
           python3 tests/test_combat_cost_quote.py
           python3 tests/test_combat_overlap.py
+          python3 tests/test_combat_occupancy.py
           python3 tests/test_combat_hover.py
           python3 tests/test_force_attack.py
           python3 tests/test_hit_target.py
@@ -160,6 +165,9 @@ jobs:
       - name: Check effective skill bar segments
         if: ${{ !cancelled() }}
         run: python3 tests/test_sheet_skill_bar.py
+      - name: Check that a missing art frame shows the first frame
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_missing_art_frame.py
       - name: Check missing-art cache placement
         if: ${{ !cancelled() }}
         run: python3 tests/test_missing_art_cache.py
@@ -250,12 +258,21 @@ jobs:
       - name: Check UTF-8 text field editing
         if: ${{ !cancelled() }}
         run: python3 tests/test_textedit_utf8.py
+      - name: Check that Modern frames keep all four sides on small displays
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_frame_sides.py
       - name: Check Modern paragraph line endings
         if: ${{ !cancelled() }}
         run: python3 tests/test_modern_paragraph.py
+      - name: Check that the controller focus lights the brass without drawing over it
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_focus_glow.py
       - name: Check that Modern journal empty messages fit on the page
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_empty_text.py
+      - name: Check injuries in the journal
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_injury_log.py
       - name: Check UTF-8 Modern journal search
         if: ${{ !cancelled() }}
         run: python3 tests/test_journal_search_utf8.py
@@ -289,6 +306,9 @@ jobs:
       - name: Check that Black Root's mayor accepts dead guards whatever their counter holds
         if: ${{ !cancelled() }}
         run: python3 tests/test_blackroot_guards.py
+      - name: Check movie and ending-slide subtitles
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_subtitles.py
       - name: Check that town map notes and crosses cover the whole camera view
         if: ${{ !cancelled() }}
         run: python3 tests/test_town_map_markers.py
@@ -297,6 +317,9 @@ jobs:
         run: |
           python3 tests/test_local_map_tile_budget.py
           python3 tests/test_map_fog.py
+      - name: Check credits page background
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_credits_panel.py
       - name: Check startup dialog layout and keyboard choices
         if: ${{ !cancelled() }}
         run: python3 tests/test_startup_dialogs.py

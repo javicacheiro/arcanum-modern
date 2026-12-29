@@ -96,9 +96,9 @@ static void draw_pad_options(float x,float y,float w)
     const char* connected=gamepad.device?SDL_GetGamepadName(gamepad.device):tr("Aucune manette connectée","No controller connected");
     button_label(0,connected,(SDL_FRect){x,y+187,w,36},false,MUTED);
     if(!pad_options_page) {
-        const char* labels[]={tr("Déplacement / navigation","Movement / navigation"),tr("Curseur / sélection radiale","Pointer / radial selection"),
-            tr("Valider / interagir","Confirm / interact"),menu_text(54),key_label(KB_INVENTORY),key_label(KB_COMBAT),
-            tr("Raccourcis / barre Alt","Quick slots / Alt bar"),tr("Roue des menus (maintenir)","Menu wheel (hold)"),tr("Menu / journal","Menu / journal"),tr("Dézoomer / zoomer","Zoom out / in")};
+        const char* labels[] = { tr("Déplacement / navigation", "Movement / navigation"), tr("Curseur / sélection radiale", "Pointer / radial selection"),
+            tr("Valider / interagir", "Confirm / interact"), menu_text(54), key_label(KB_INVENTORY), key_label(KB_COMBAT),
+            tr("Raccourcis", "Quick slots"), tr("Roue des menus (maintenir)", "Menu wheel (hold)"), tr("Menu / journal", "Menu / journal"), tr("Dézoomer / zoomer", "Zoom out / in") };
         const char* values[]={"[LS] / [D-pad]","[RS]","[A]","[B]","[X]","[Y]",
             "LB / LB + LT","RB","Start / View","LT / RT"};
         for(int i=0;i<10;i++) {
@@ -125,8 +125,8 @@ static void draw_pad_options(float x,float y,float w)
         snprintf(value,sizeof(value),"%d %%",gamepad.cursor_speed);
         option_choice(x,y+424,w,tr("Vitesse du curseur","Pointer speed"),value,467,468,gamepad.cursor_speed>25,gamepad.cursor_speed<200,true);
         char help[1024];
-        snprintf(help,sizeof(help),tr("%s : raccourci. %s : utiliser ou transférer. L3 : tout prendre, finir le tour ou changer de perso. R3 : cible suivante. Inventaire : LT/RT filtre. Carte : [LS]. %s / %s / Start : passer une vidéo.",
-            "%s: quick slot. %s: use or transfer. L3: take all, end turn or switch member. R3: next target. Inventory: LT/RT filter. Map: [LS]. %s / %s / Start: skip a movie."),
+        snprintf(help,sizeof(help),tr("%s : menu d’objet ou raccourci. %s : utiliser ou transférer. L3 : tout prendre, finir le tour ou changer de perso. R3 : cible suivante. Inventaire : LT/RT filtre. Carte : [LS]. %s / %s / Start : passer une vidéo.",
+            "%s: item menu or quick slot. %s: use or transfer. L3: take all, end turn or switch member. R3: next target. Inventory: LT/RT filter. Map: [LS]. %s / %s / Start: skip a movie."),
             pad_button_text(SDL_GAMEPAD_BUTTON_WEST),pad_button_text(SDL_GAMEPAD_BUTTON_NORTH),
             pad_button_text(modern_pad_confirm(&gamepad)),pad_button_text(modern_pad_back(&gamepad)));
         char icons[sizeof(help)];
@@ -332,6 +332,7 @@ static void pad_move_focus(int dx,int dy)
     bool toggle=pad_options() && ((pad_graphics() && (action==425 || action==429))
         || (options_tab==0 && (action==417 || action==419))
         || (options_tab==OPTIONS_SAVES_TAB && (action==447 || action==ARRIVAL_SAVES_ACTION))
+        || (options_tab==1 && action==449)
         || (options_tab==3 && key_gamepad && (action==463 || action==464 || action==472)));
     if(dx && (pair>=0 || toggle)) {
         int adjust=pair>=0?pair+(dx>0):action;
@@ -1199,6 +1200,21 @@ static void pad_draw_interaction(void)
     if(*name)text_compact(name,left+42,prompt.y+(height-text_line_height())/2,width-50,false,MENU_IVORY);
 }
 
+/* The controller moves a focus between controls, as opposed to a free pointer. */
+static bool pad_focus_shown(void)
+{
+    return gamepad.active && gamepad.enabled && gamepad.device && !pad_cursor_mode;
+}
+
+static void pad_draw_focus(SDL_FRect rect)
+{
+    Brass brass = BRASS_NONE;
+    for (int i = 0; i < button_count; i++) {
+        if (SDL_RectsEqualFloat(&buttons[i].rect, &rect)) brass = buttons[i].brass;
+    }
+    focus_glow(rect, brass);
+}
+
 static const char* pad_binding_hint(void)
 {
     ModernInventory inv={0};
@@ -1246,15 +1262,10 @@ static void pad_draw(void)
     bool modal=pad_modal();
     bool plaque_focus=confirmation_texture && (confirming_menu || tutorial_choosing || expert_invite
         || (tutorial_invite && pad_draw_context==312));
-    if(modal && !plaque_focus && !pad_cursor_mode && pad_focus_index>=0) {
-        SDL_FRect r=pad_focus_nodes[pad_focus_index].rect;
-        if(item_menu_valid()) { /* Its own highlight is enough. */
-        } else if(pad_draw_context==4) {
-            if(pad_focus_nodes[pad_focus_index].action>=820)outline(r,UI_RED_BORDER);
-        } else {
-            r.x-=3;r.y-=3;r.w+=6;r.h+=6;outline(r,(SDL_Color){255,227,151,255});
-            r.x-=1;r.y-=1;r.w+=2;r.h+=2;outline(r,GOLD);
-        }
+    /* The item menu highlights its own row, not the item behind it. */
+    if(modal && !plaque_focus && !pad_cursor_mode && pad_focus_index>=0 && !item_menu_valid()) {
+        if(pad_draw_context!=4 || pad_focus_nodes[pad_focus_index].action>=820)
+            pad_draw_focus(pad_focus_nodes[pad_focus_index].rect);
     }
     int64_t actor=modal?0:combat_input_actor();
     bool combat=!modal && (combat_turn_based_is_active() || combat_critter_is_combat_mode_active(player_get_local_pc_obj()));

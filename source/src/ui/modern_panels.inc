@@ -322,7 +322,7 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
         SDL_FRect footprint={r.x+cc*cell,r.y+rr*cell,iw*cell,ih*cell};
         if(inside(r,mouse_x,mouse_y) && inside(footprint,mouse_x,mouse_y)) {
             inventory_hover=obj;
-            fill(footprint,(SDL_Color){108,70,21,80});outline(footprint,GOLD);
+            fill(footprint, (SDL_Color) { 150, 98, 30, 105 });
         }
         tig_art_id_t icon_id = obj_field_int32_get(obj, OBJ_F_ITEM_INV_AID);
         ArtDrawResult art_result = draw_art_id(icon_id, icon, true);
@@ -448,7 +448,8 @@ static void equipment_slots(SDL_FRect r,int side,int mode,int64_t actor)
         int64_t obj=modern_inventory_at(xx,yy);
         if(obj && obj!=inven_ui_drag_item_obj_get()) {
             if(inside(slot,mouse_x,mouse_y)) {
-                inventory_hover=obj;fill(slot,(SDL_Color){108,70,21,80});outline(slot,SHEET_GOLD);
+                inventory_hover = obj;
+                fill(slot, (SDL_Color) { 150, 98, 30, 105 });
             }
             slot.x+=3;slot.y+=3;slot.w-=6;slot.h-=6;
             int art_field=OBJ_F_ITEM_INV_AID;
@@ -526,10 +527,15 @@ static void draw_requirements(const ModernRequirements* requirements,SDL_FRect r
     for(int i=0;i<requirements->count;i++) {
         const ModernExpertise* entry=&requirements->entries[i];
         const char* name=game_text(tech_discipline_name_get(entry->discipline));
-        char minimum[24];snprintf(minimum,sizeof(minimum),"%d+",entry->minimum);
-        inventory_value(row,name,minimum,entry->current>=entry->minimum?MENU_IVORY:UI_RED);
+        // The current expertise used to be available only on mouse hover.
+        // Show it on the row itself, including when using the controller.
+        char value[48];
+        snprintf(value, sizeof(value), "%d / %d+", entry->current, entry->minimum);
+        if (button_text_bounds(0, name).w + button_text_bounds(0, value).w + 12 > row.w)
+            snprintf(value, sizeof(value), "%d/%d+", entry->current, entry->minimum);
+        inventory_value(row, name, value, entry->current >= entry->minimum ? MENU_IVORY : UI_RED);
         if(inside(row,mouse_x,mouse_y))
-            snprintf(button_overflow_hint,sizeof(button_overflow_hint),"%s  %d / %d",name,entry->current,entry->minimum);
+            snprintf(button_overflow_hint, sizeof(button_overflow_hint), "%s  %d / %d+", name, entry->current, entry->minimum);
         row.y+=row.h;
     }
 }
@@ -739,7 +745,8 @@ static void inventory_stock(const ModernInventory* inv,SDL_FRect r)
         panel_region(row,slot,-1,0,0,2);
         if(!obj || obj==held)continue;
         if(inside(row,mouse_x,mouse_y)){
-            inventory_hover=obj;fill(row,UI_RED_WASH);outline(row,SHEET_GOLD);
+            inventory_hover = obj;
+            fill(row, UI_RED_WASH);
         }
         draw_art_id(obj_field_int32_get(obj,OBJ_F_ITEM_INV_AID),(SDL_FRect){row.x+6,row.y+3,60,row.h-6},true);
         draw_item_fit(obj,inv->pc,(SDL_FRect){row.x+2,row.y+1,50,row.h-2});
@@ -1803,7 +1810,7 @@ static void draw_dialogue(void)
         SDL_FRect r=choices[i];
         bool selected=focus>=0?focus==800+i:inside(r,mouse_x,mouse_y) && inside(dialogue_view,mouse_x,mouse_y);
         SDL_Color color=selected?UI_RED:(SDL_Color){245,237,216,255};
-        if(selected){fill(r,UI_RED_WASH);outline(r,UI_RED_BORDER);}
+        if (selected) fill(r, UI_RED_WASH);
         char number[8];snprintf(number,sizeof(number),"%d",i+1);
         dialogue_paragraph(number,(SDL_FRect){x,r.y+4,28,text_line_height()},0,color);
         dialogue_paragraph(option,(SDL_FRect){x+40,r.y+4,width-48,r.h-8},0,color);
