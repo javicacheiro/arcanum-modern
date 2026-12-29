@@ -104,6 +104,8 @@ static bool tactical_region(float x,float y){(void)x;return y<76;}
 static bool hud_region(float x,float y){return tactical_region(x,y);}
 static void combat_log_engagement(int64_t o,int64_t t,const char* s){assert(o==(input?input:HERO) && t);snprintf(logged,sizeof(logged),"%s",s);logs++;}
 static void sub_54EA80(TargetDescriptor* t){assert(!t->is_loc);ordered=t->obj;orders++;}
+static bool pad_force_attack;static int pad_talk_choice=-1; /* See test_gamepad_talk_choice.py. */
+#define modern_intgame_talk_or_attack(actor,target) false
 static int64_t tactical_order_actor(int i){return i>=0 && i<tactical_count && obj_handle_is_valid(order[i])?order[i]:0;}
 static Uint64 SDL_GetTicks(void){return now;}
 static Uint32 held;
@@ -145,7 +147,7 @@ static int64_t party_action_obj,party_menu_obj;
 #define modern_pad_barrier(gamepad) ((void)0)
 #define modern_pad_log(...) ((void)0)
 #define modern_intgame_gamepad_point(...) assert(0)
-""" + function(pad,"static bool pad_portrait_action(int action,bool look)") + function(pad,"static void pad_world_activate(void)") + r"""
+""" + function(pad,"static bool pad_portrait_action(int action,bool look)") + function(pad,"static void pad_order_target(bool attack)") + function(pad,"static void pad_world_activate(void)") + r"""
 static bool click(int action)
 {
 """ + click + r"""
