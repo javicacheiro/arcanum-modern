@@ -25,6 +25,12 @@ The launcher formats Markdown headings, lists, emphasis, strikethrough and code.
 Links show their destination as text. No external images or HTML are loaded.
 The notes remain available offline after loading once. Use the link below the notes to open the release history.
 
+Controller input is translated to the keyboard's: the D-pad or left stick is Tab
+and Shift+Tab, **A** confirms, **B** is Escape, the right stick is the up and down
+arrows, and the shoulders are Page Up and Page Down. The launcher reads the game's
+controller settings, including swapped confirm and back buttons, from
+`modern-ui/gamepad.ini`.
+
 ## UAP and Hotfix preparation
 
 Before starting the game, the launcher checks for an optional UAP 2.0.2 Base +

@@ -245,7 +245,9 @@ static bool read_picker(const char* path)
     return changed;
 }
 
+static char* notice; // Privacy text shown in the window, where a controller can close it.
 #include "notes.h"
+#include "gamepad.h"
 
 enum { STATUS_WIDTH = 736 }; // On the smallest layout.
 static char *state_header, *state_notes;
@@ -266,6 +268,7 @@ static void show_long_status(void)
     detailed = NULL;
     notes = state_notes;
     read_note_styles(feedback_tab || packs_tab || picker_tab ? "" : state_header, state_notes);
+    if (notice) notes = notice;
     if (!*status) return;
     size_t shift = strlen(status) + 2, size = strlen(state_notes) + 1;
     char* joined = SDL_malloc(shift + size);
@@ -340,10 +343,11 @@ static void read_state(const char* path)
     status_text=fields[1];version_text=fields[2];heading=fields[3];play_text=fields[4];auto_text=fields[5];
     state_header=fields[0];state_notes=fields[6];
     status_changed = false;
+    if (!feedback_tab) { SDL_free(notice); notice = NULL; }
     show_long_status();
     measure_notes(false);
     if (feedback_tab) {
-        char* label = strchr(notes, '\n');
+        char* label = strchr(state_notes, '\n');
         email_label = label ? label + 1 : "";
     }
 }
@@ -556,6 +560,9 @@ static void draw(void)
         for(int i=0;i<3;i++)button(pack_buttons[i],labels[i],focus_item==5+i,closable);
         chrome_button(pack_buttons[3],LABEL_REMOVE,focus_item==8,closable);
         chrome_button(pack_buttons[4],LABEL_REFRESH,focus_item==9,closable);
+    }else if(notice){
+        draw_notes();
+        chrome_button(privacy_button,LABEL_PRIVACY,1,1);
     }else if(!feedback_tab){SDL_Rect heading_clip={382,303,436+dx,30};SDL_SetRenderClipRect(renderer,&heading_clip);if(heading)text(heading,382,308,muted);SDL_SetRenderClipRect(renderer,NULL);draw_notes();chrome_button(releases_button,LABEL_RELEASES,focus_item==5,1);}else {
         fill(feedback_field,(SDL_Color){23,17,12,255});SDL_Rect clip={82,343,736+dx,78+dy};SDL_SetRenderClipRect(renderer,&clip);
         int visible = (int)feedback_field.h/23;
@@ -601,6 +608,12 @@ static void draw(void)
     if(offer)button(install_button,auto_text?auto_text:"Install",focus_item==1,1);else {
     fill((SDL_FRect){82,540+dy,14,14},(SDL_Color){50,41,28,255});SDL_SetRenderDrawColor(renderer,193,153,97,255);SDL_FRect box={82,540+dy,14,14};SDL_RenderRect(renderer,&box);if(automatic)text("x",84,535+dy,gold);
     if(auto_text)text(auto_text,104,535+dy,focus_item==1?gold:muted);}if(version_text)text(version_text,80,578+dy,muted);
+    if (pad.device && pad_used && !picker_tab && !notice) {
+        const SDL_FRect* field = focus_item == 1 && !offer ? &auto_button : !feedback_tab ? NULL
+            : focus_item == MESSAGE ? &feedback_field : focus_item == EMAIL ? &email_field : NULL;
+        SDL_SetRenderDrawColor(renderer,193,153,97,255);
+        if (field) SDL_RenderRect(renderer,field);
+    }
 }
 
 /* Check mode compares visible pixels, not only successful SDL calls. */
@@ -796,6 +809,29 @@ static bool feedback_event(const SDL_Event* event)
     }
 }
 
+static void set_notice(char* text)
+{
+    SDL_free(notice);
+    notice = text;
+    scroll_line = 0;
+    show_long_status();
+    measure_notes(false);
+}
+
+static bool notice_event(const SDL_Event* event)
+{
+    if (!notice) return false;
+    if (event->type == SDL_EVENT_KEY_DOWN) {
+        SDL_Keycode key = event->key.key;
+        if (key != SDLK_ESCAPE && key != SDLK_RETURN && key != SDLK_SPACE) return key == SDLK_TAB;
+        if (!event->key.repeat) set_notice(NULL);
+        return true;
+    }
+    if (event->type != SDL_EVENT_MOUSE_BUTTON_UP) return false;
+    set_notice(NULL);
+    return true;
+}
+
 static void write_hex(const char* field)
 {
     for (const unsigned char* p=(const unsigned char*)field; *p; ++p) printf("%02x", *p);
@@ -823,11 +859,35 @@ static void community_action(int item,const char* path,SDL_Window* window)
         return;
     }
     if(item==PRIVACY){
-        char notice_path[4096];snprintf(notice_path,sizeof(notice_path),"%s.privacy",path);char* notice=SDL_LoadFile(notice_path,NULL);if(!notice)return;
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,chrome_label(LABEL_PRIVACY),notice,window);
-        SDL_free(notice);
+        char notice_path[4096];snprintf(notice_path,sizeof(notice_path),"%s.privacy",path);char* data=SDL_LoadFile(notice_path,NULL);if(!data)return;
+        // The system's message box cannot be closed with a controller.
+        if(pad.device && pad_used){
+            char* end=data;
+            for(const char* c=data;*c;++c)if(*c!='\r')*end++=*c;
+            *end=0;
+            set_notice(data);
+            return;
+        }
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,chrome_label(LABEL_PRIVACY),data,window);
+        SDL_free(data);
     }
 }
+
+static int next_focus(int item)
+{
+    if (item != 1 && item < FIRST_LINK) return (item+1) % (packs_tab ? 10 : feedback_tab ? FEEDBACK_COUNT : 6);
+    int next = item == 1 ? 0 : item - FIRST_LINK + 1;
+    while (next < LINK_COUNT && !links[next].icon) ++next;
+    return next < LINK_COUNT ? FIRST_LINK + next : 2;
+}
+
+static int previous_focus(int item)
+{
+    int previous = item;
+    for (int i = 0; i < FIRST_LINK + LINK_COUNT && next_focus(previous) != item; ++i) previous = next_focus(previous);
+    return previous;
+}
+
 static bool latin_extended_widths_fit(const stbtt_fontinfo* info)
 {
     float scale = stbtt_ScaleForPixelHeight(info, FONT_HEIGHT);
@@ -981,6 +1041,8 @@ int main(int argc,char** argv)
     const char* state_path=argv[1];
     bool check = check_resize || check_picker || check_picker_layout || check_feedback || check_links || check_status || check_offer || sequence
         || (argc==5 && strcmp(argv[4],"--check-render")==0);
+    const char* pad_script = argc==6 && strcmp(argv[4],"--check-gamepad")==0 ? argv[5] : NULL;
+    check |= pad_script != NULL;
     if(argc!=4 && !check)return 2;
     if(!SDL_Init(SDL_INIT_VIDEO)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
     SDL_Rect usable={0,0,1000,760};SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(),&usable);
@@ -1029,6 +1091,11 @@ int main(int argc,char** argv)
     // A missing second texture must not prevent use of the original Latin atlas.
     if (!cyrillic_font) SDL_Log("Launcher Cyrillic atlas unavailable; using fallback glyphs");
     SDL_StartTextInput(window);
+    if (pad_script) {
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
+        SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT,"0x1209/0xa11c");
+    }
+    if (!check || pad_script) pad_start();
     if (check_feedback) {
         /* Drive the same tab, text and submit handling as the interactive form. */
         focus_item = MESSAGE;
@@ -1051,6 +1118,7 @@ int main(int argc,char** argv)
             if (!SDL_PushEvent(&events[i])) return 1;
         }
     }
+    Uint64 pad_clock=0; // Frames of the scripted check, in milliseconds.
     bool running=true;while(running){read_state(state_path);SDL_Event event;
         if (check_links) {
             focus_item = 1;
@@ -1106,13 +1174,15 @@ int main(int argc,char** argv)
                 privacy_button.x+privacy_button.w/2,privacy_button.y+privacy_button.h/2,
                 &click.button.x,&click.button.y) || !SDL_PushEvent(&click)) return 1;
         }
-        while(SDL_PollEvent(&event)){
+        if (pad_script && *pad_script && !probe_pad(*pad_script++)) return 1;
+        do while(SDL_PollEvent(&event)){
+            if (modern_pad_event(&pad,&event)) continue;
             if (event.type == SDL_EVENT_WINDOW_RESIZED || event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
                 if (!update_layout(window)) return 1;
                 continue;
             }
             SDL_ConvertEventToRenderCoordinates(renderer,&event);
-            if(note_event(&event) || language_event(&event) || feedback_event(&event)) continue;
+            if(note_event(&event) || notice_event(&event) || language_event(&event) || feedback_event(&event)) continue;
             if(event.type==SDL_EVENT_QUIT){if(closable){action("quit");running=false;}}
             else if(event.type==SDL_EVENT_MOUSE_WHEEL){scroll_line-=(int)(event.wheel.y*3);if(scroll_line<0)scroll_line=0;}
             else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT) {
@@ -1149,11 +1219,7 @@ int main(int argc,char** argv)
                     if (closable) { action("quit"); running=false; }
                     break;
                 case SDLK_TAB:
-                    if (focus_item == 1 || focus_item >= FIRST_LINK) {
-                        int next = focus_item == 1 ? 0 : focus_item - FIRST_LINK + 1;
-                        while (next < LINK_COUNT && !links[next].icon) ++next;
-                        focus_item = next < LINK_COUNT ? FIRST_LINK + next : 2;
-                    } else focus_item = (focus_item+1) % (packs_tab ? 10 : feedback_tab ? FEEDBACK_COUNT : 6);
+                    focus_item = event.key.mod & SDL_KMOD_SHIFT ? previous_focus(focus_item) : next_focus(focus_item);
                     break;
                 case SDLK_RETURN:
                 case SDLK_SPACE:
@@ -1167,18 +1233,20 @@ int main(int argc,char** argv)
                 case SDLK_PAGEUP: scroll_line = SDL_max(0, scroll_line - note_rows); break;
                 }
             }
-        }
+        } while (running && pad_keys(pad_script || SDL_GetKeyboardFocus() == window, pad_script ? pad_clock : SDL_GetTicks()));
+        pad_clock += 33;
         draw();
-        if(check) {
+        if(check && !(pad_script && *pad_script && running)) {
             if((check_resize && scroll_line != note_scroll_max) || !status_text || !notes || (fit && focus_item!=PRIVACY) || !report_render(fit, check_picker_layout)
                 || (check_picker && !probe_picker_input())) return 1;
             if(sequence && next_state<argc) state_path=argv[next_state++];
             else running=false;
         }
-        SDL_RenderPresent(renderer);SDL_Delay(33);
+        SDL_RenderPresent(renderer);if(!pad_script)SDL_Delay(33);
     }
     for (int i = 0; i < LINK_COUNT; ++i)
         if (links[i].icon) SDL_DestroyTexture(links[i].icon);
     SDL_free(note_styles);
+    modern_pad_exit(&pad);
     SDL_DestroyTexture(cyrillic_font);SDL_DestroyTexture(font);SDL_DestroyTexture(background);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 0;
 }

@@ -187,6 +187,7 @@ launcher. The panel shows more lines at the same text size.
 
 By default, the launcher waits for you to press **Play**. Check **Launch the game
 automatically** to start after the countdown. The launcher remembers your choice.
+With a controller, use the **D-pad**, **A** and **B**, and scroll with the right stick; writing feedback needs a keyboard.
 Choose **Play without updating** to use the installed version. An unavailable connection does not prevent playing. Updates preserve
 saves, settings, custom portraits and backgrounds; failed installations are rolled
 back. Opening the game executable directly also opens the launcher. The game
