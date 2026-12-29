@@ -1620,8 +1620,8 @@ static void draw_map(void)
     if(memo_edit<0 && (speed_help || inside(navigation,mouse_x,mouse_y))) {
         char help[1024];
         if(speed_help)SDL_strlcpy(help,tr(
-            "Vitesse du trajet sur la carte locale : 1× allure habituelle, 2× course, 4× et 8× voyage rapide. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
-            "Travel speed along a local map route: 1× usual pace, 2× runs, 4× and 8× travel faster. Companions keep pace. Combat restores normal speed."),sizeof(help));
+            "Vitesse du trajet sur la carte locale : 1× allure habituelle ; 2×, 4× et 8× multiplient la vitesse de course. Vos compagnons suivent au même rythme. Le combat rétablit la vitesse normale.",
+            "Travel speed along a local map route: 1× usual pace; 2×, 4× and 8× multiply the running speed. Companions keep pace. Combat restores normal speed."),sizeof(help));
         else if(map.mode==1)snprintf(help,sizeof(help),tr(
             "Passez en « %s » pour choisir votre destination et lancer le déplacement automatique.",
             "Switch to “%s” to choose your destination and start automatic travel."),game_text(modern_map_text(501)));
