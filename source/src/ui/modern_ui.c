@@ -461,6 +461,8 @@ void modern_ui_save_label(bool quick, char* buffer, size_t capacity)
     to_encoding(floating_text_encoding(), text, buffer, capacity);
 }
 
+#include "modern_arrival_label.inc"
+
 static SDL_Texture* rgba_texture(int w, int h, Uint32* pixels)
 {
     SDL_Texture* t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
@@ -2456,6 +2458,7 @@ enum {
     QUICK_SAVES_ACTION = 692,
     PERIODIC_MINUTES_ACTION = 694,
     PERIODIC_SAVES_ACTION = 696,
+    ARRIVAL_SAVES_ACTION = 698,
 };
 
 #include "modern_saves_options.inc"

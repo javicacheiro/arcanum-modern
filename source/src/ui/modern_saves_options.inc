@@ -6,9 +6,19 @@ static void saves_help(float x, float y, float w, const char* text)
     button_label(0, text, (SDL_FRect) { x, y + 46, w, 24 }, false, MUTED);
 }
 
+static void saves_toggle(float x, float row, float w, const char* label, const char* key, int action)
+{
+    bool on = settings_get_value(&settings, key) != 0;
+    MesFileEntry entry = { .num = on ? 1 : 0 };
+    const char* state = on ? tr("Oui", "Yes") : tr("Non", "No");
+    if (option_boolean_file != MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file, &entry)) state = game_text(entry.str);
+    option_row(x, row, w, label, true);
+    option_button((SDL_FRect) { x + option_label_width(w), row + 3, 206, 36 }, action, state, false, true);
+}
+
 static void draw_saves_options(float x, float y, float w)
 {
-    const float pitch = 82;
+    const float pitch = 80;
     float row = y + 193;
     char value[64];
     int quick = modern_saves_kept(MODERN_QUICK_SAVES_KEY);
@@ -48,15 +58,14 @@ static void draw_saves_options(float x, float y, float w)
     }
     row += pitch;
 
-    bool autosave = settings_get_value(&settings, MODERN_AUTOSAVE_KEY) != 0;
-    MesFileEntry entry = { .num = autosave ? 1 : 0 };
-    const char* state = autosave ? tr("Oui", "Yes") : tr("Non", "No");
-    if (option_boolean_file != MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file, &entry)) state = game_text(entry.str);
-    option_row(x, row, w, tr("Sauvegardes automatiques", "Automatic saves"), true);
-    control.y = row + 3;
-    option_button(control, 447, state, false, true);
+    saves_toggle(x, row, w, tr("Sauvegardes automatiques", "Automatic saves"), MODERN_AUTOSAVE_KEY, 447);
     saves_help(x, row, w, tr("Avant et après les combats, et avant les changements de zone.",
         "Before and after combat, and before changing areas."));
+    row += pitch;
+
+    saves_toggle(x, row, w, tr("Sauvegardes d’arrivée", "Arrival saves"), MODERN_ARRIVAL_SAVES_KEY, ARRIVAL_SAVES_ACTION);
+    saves_help(x, row, w, tr("Dans chaque lieu, garde votre premier et votre dernier passage.",
+        "Keeps your first and latest arrival in each place."));
     row += pitch;
 
     option_row(x, row, w, tr("Dossier des sauvegardes", "Save directory"), true);
@@ -89,6 +98,9 @@ static bool saves_options_action(int action)
     switch (action) {
     case 447:
         settings_set_value(&settings, MODERN_AUTOSAVE_KEY, !settings_get_value(&settings, MODERN_AUTOSAVE_KEY));
+        break;
+    case ARRIVAL_SAVES_ACTION:
+        settings_set_value(&settings, MODERN_ARRIVAL_SAVES_KEY, !settings_get_value(&settings, MODERN_ARRIVAL_SAVES_KEY));
         break;
     case QUICK_SAVES_ACTION:
     case QUICK_SAVES_ACTION + 1:
