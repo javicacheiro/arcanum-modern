@@ -8,6 +8,7 @@
  * Original artwork is read from the user's DAT files; gameplay remains upstream.
  */
 #include "ui/modern_ui.h"
+#include "ui/modern_subtitles.h"
 #include "ui/modern_graphics.h"
 #include "ui/modern_media.h"
 #include "ui/modern_gamepad.h"
@@ -112,10 +113,17 @@ typedef struct ArtTexture {
     size_t png_deferred; /* HD bytes refused by the budget; retry when they fit. */
 } ArtTexture;
 
+/* Whose brass shines around a focused control. */
+typedef enum { BRASS_NONE,
+    BRASS_MENU,
+    BRASS_MAIN_MENU,
+    BRASS_HUD } Brass;
+
 typedef struct Button {
     SDL_FRect rect;
     int action;
     bool enabled;
+    Brass brass;
 } Button;
 
 typedef struct BookLine {
@@ -131,6 +139,8 @@ static const SDL_Color INK = {47, 35, 25, 255};
 static const SDL_Color MUTED = {163, 145, 111, 255};
 static const SDL_Color UI_RED = {240, 55, 40, 255};
 static const SDL_Color UI_RED_BORDER = {180, 40, 29, 255};
+static const SDL_Color FOCUS_IVORY = { 255, 240, 206, 255 };
+enum { GLOW_SIZE = 48 };
 static const SDL_Color UI_RED_WASH = {104, 24, 18, 170};
 
 static const int chapter_art[] = {265, 267, 271, 266, 270, 268, 269};
@@ -144,6 +154,7 @@ static int art_count;
 static size_t art_png_bytes;
 static Uint64 art_frame;
 static SDL_Texture *wood_texture, *paper_texture;
+static SDL_Texture* glow_texture;
 static SDL_Texture* menu_background;
 static SDL_Texture* main_menu_texture;
 static SDL_Texture* confirmation_texture;
@@ -640,14 +651,65 @@ static void fill(SDL_FRect r, SDL_Color c)
     SDL_RenderFillRect(renderer, &r);
 }
 
+/* Below 900 lines one canvas unit is thinner than a pixel, so thin lines are
+ * placed on whole pixels there. The canvas has a whole number of units, so its
+ * real scale differs slightly from density; ask SDL for it. SDL rounds the
+ * margins beside the canvas to whole pixels, so they do not matter here. */
+static SDL_FPoint canvas_scale(void)
+{
+    int w = 0, h = 0;
+    SDL_RendererLogicalPresentation mode;
+    SDL_FRect area = { 0, 0, 0, 0 };
+    SDL_GetRenderLogicalPresentation(renderer, &w, &h, &mode);
+    SDL_GetRenderLogicalPresentationRect(renderer, &area);
+    if (w <= 0 || h <= 0 || area.w <= 0 || area.h <= 0) return (SDL_FPoint) { density, density };
+    return (SDL_FPoint) { area.w / w, area.h / h };
+}
+
+/* The pixels a filled r covers: those whose centres lie inside it. */
+static SDL_Rect covered_pixels(SDL_FRect r, SDL_FPoint scale)
+{
+    int x = (int)ceilf(r.x * scale.x - 0.5f);
+    int y = (int)ceilf(r.y * scale.y - 0.5f);
+    return (SDL_Rect) { x, y, (int)ceilf((r.x + r.w) * scale.x - 0.5f) - x, (int)ceilf((r.y + r.h) * scale.y - 0.5f) - y };
+}
+
+/* The bar starts just inside its first pixel and is a little longer than its
+ * pixel count: SDL's GPU renderers light the pixels whose centres are covered,
+ * its software renderer truncates position and size, and both then light
+ * exactly these pixels. */
+static void pixel_bar(SDL_Rect r, SDL_FPoint scale, SDL_Color c)
+{
+    if (r.w > 0 && r.h > 0) {
+        fill((SDL_FRect) { (r.x + 0.1f) / scale.x, (r.y + 0.1f) / scale.y, (r.w + 0.1f) / scale.x, (r.h + 0.1f) / scale.y }, c);
+    }
+}
+
 static void outline(SDL_FRect r, SDL_Color c)
 {
+    if (density < 1) {
+        SDL_FPoint scale = canvas_scale();
+        SDL_Rect p = covered_pixels(r, scale);
+        if (p.w < 1 || p.h < 1) return;
+        pixel_bar((SDL_Rect) { p.x, p.y, p.w, 1 }, scale, c);
+        if (p.h > 1) pixel_bar((SDL_Rect) { p.x, p.y + p.h - 1, p.w, 1 }, scale, c);
+        pixel_bar((SDL_Rect) { p.x, p.y + 1, 1, p.h - 2 }, scale, c);
+        if (p.w > 1) pixel_bar((SDL_Rect) { p.x + p.w - 1, p.y + 1, 1, p.h - 2 }, scale, c);
+        return;
+    }
     SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, c.a);
     SDL_RenderRect(renderer, &r);
 }
 
 static void rule(float x, float y, float w, SDL_Color c)
 {
+    if (density < 1) {
+        SDL_FPoint scale = canvas_scale();
+        SDL_Rect p = covered_pixels((SDL_FRect) { x, y, w, 0 }, scale);
+        p.h = 1;
+        pixel_bar(p, scale, c);
+        return;
+    }
     SDL_SetRenderDrawColor(renderer, c.r, c.g, c.b, c.a);
     SDL_RenderLine(renderer, x, y, x + w, y);
 }
@@ -665,6 +727,7 @@ static void material(SDL_Texture* texture, SDL_FRect rect)
 }
 
 static bool native_menu(void);
+static bool pad_focus_shown(void);
 static void main_menu_label(SDL_FRect rect,const char* label,SDL_Color color,bool pressed,bool title);
 
 static bool ornate_menu_style(void)
@@ -694,13 +757,21 @@ static void texture_frame(SDL_Texture* texture,SDL_FRect src,SDL_FRect dst,float
     }
 }
 
+static void menu_plaque_texture(SDL_FRect rect, bool whole)
+{
+    float sx = main_menu_width / 1672, sy = main_menu_height / 941;
+    SDL_FRect src = { 662 * sx, 432 * sy, 348 * sx, 83 * sy };
+    if (whole)
+        SDL_RenderTexture(renderer, main_menu_texture, &src, &rect);
+    else
+        texture_frame(main_menu_texture, src, rect, 24 * sx, 20 * sy, fminf(16, rect.h * .24f));
+}
+
 static void menu_plaque(SDL_FRect rect,bool available,bool pressed)
 {
-    float sx=main_menu_width/1672,sy=main_menu_height/941;
-    SDL_FRect src={662*sx,432*sy,348*sx,83*sy};
     Uint8 shade=!available?115:pressed?185:255;
     SDL_SetTextureColorMod(main_menu_texture,shade,shade,shade);
-    texture_frame(main_menu_texture,src,rect,24*sx,20*sy,fminf(16,rect.h*.24f));
+    menu_plaque_texture(rect, false);
     SDL_SetTextureColorMod(main_menu_texture,255,255,255);
 }
 
@@ -732,7 +803,8 @@ static void hud_control_hint(const char* label,SDL_FRect anchor,float center_x,f
 static SDL_Color menu_control_color(SDL_FRect rect,bool selected,bool available)
 {
     if(!available)return MUTED;
-    if(selected || inside(rect,mouse_x,mouse_y))return UI_RED;
+    if (selected) return UI_RED;
+    if (inside(rect, mouse_x, mouse_y)) return pad_focus_shown() ? FOCUS_IVORY : UI_RED;
     if(drawing_play_panel || drawing_hud || ornate_menu_style())return MENU_IVORY;
     return GOLD;
 }
@@ -791,17 +863,59 @@ static void hud_frame(SDL_FRect rect,bool footer)
         footer?40/1508.f:44/1510.f,footer?40/282.f:44/126.f);
 }
 
+static void hud_button_texture(SDL_FRect rect)
+{
+    SDL_FRect src = rect.w > rect.h * 1.8f ? (SDL_FRect) { 385, 790, 465, 138 } : (SDL_FRect) { 924, 751, 195, 193 };
+    float sx = hud_atlas_width / 1536, sy = hud_atlas_height / 1024;
+    src.x *= sx;
+    src.w *= sx;
+    src.y *= sy;
+    src.h *= sy;
+    texture_frame(hud_atlas, src, rect, 22 * sx, 22 * sy, 6);
+}
+
+/* A selected plaque has redder wood inside its brass; nothing is drawn over the
+ * brass itself. */
+static void redden_wood(SDL_FRect rect, float edge)
+{
+    SDL_BlendMode blend;
+    SDL_GetRenderDrawBlendMode(renderer, &blend);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    fill((SDL_FRect) { rect.x + edge, rect.y + edge, rect.w - 2 * edge, rect.h - 2 * edge }, (SDL_Color) { 110, 12, 5, 52 });
+    SDL_SetRenderDrawBlendMode(renderer, blend);
+}
+
+/* The controller's focus is light around the control, in the control's own
+ * shape. A plaque brightens as well: all of it is added once more, because a
+ * brighter border alone left the wood in the middle as a darker rectangle. */
+static void focus_glow(SDL_FRect rect, Brass brass)
+{
+    const float spread = 10;
+    if (!glow_texture) {
+        outline(rect, GOLD);
+        return;
+    }
+    texture_frame(glow_texture, (SDL_FRect) { 0, 0, GLOW_SIZE, GLOW_SIZE },
+        (SDL_FRect) { rect.x - spread, rect.y - spread, rect.w + 2 * spread, rect.h + 2 * spread }, GLOW_SIZE / 2 - 1, GLOW_SIZE / 2 - 1, 2 * spread);
+    SDL_Texture* plaque = brass == BRASS_HUD ? hud_atlas : main_menu_texture;
+    if (brass == BRASS_NONE || !plaque) return;
+    SDL_BlendMode blend;
+    SDL_GetTextureBlendMode(plaque, &blend);
+    SDL_SetTextureBlendMode(plaque, SDL_BLENDMODE_ADD);
+    if (brass == BRASS_HUD)
+        hud_button_texture(rect);
+    else
+        menu_plaque_texture(rect, brass == BRASS_MAIN_MENU);
+    SDL_SetTextureBlendMode(plaque, blend);
+}
+
 static void hud_button_surface(SDL_FRect rect,bool selected,bool available,bool pressed)
 {
-    SDL_FRect src=rect.w>rect.h*1.8f?(SDL_FRect){385,790,465,138}:(SDL_FRect){924,751,195,193};
-    float sx=hud_atlas_width/1536,sy=hud_atlas_height/1024;
-    src.x*=sx;src.w*=sx;src.y*=sy;src.h*=sy;
     Uint8 shade=!available?110:pressed?165:255;
     SDL_SetTextureColorMod(hud_atlas,shade,shade,shade);
-    texture_frame(hud_atlas,src,rect,22*sx,22*sy,6);
+    hud_button_texture(rect);
     SDL_SetTextureColorMod(hud_atlas,255,255,255);
-    if(selected || (available && inside(rect,mouse_x,mouse_y)))
-        outline((SDL_FRect){rect.x+3,rect.y+3,rect.w-6,rect.h-6},UI_RED_BORDER);
+    if (selected || (available && !pad_focus_shown() && inside(rect, mouse_x, mouse_y))) redden_wood(rect, 5);
 }
 
 static bool art_can_use_inventory_png(tig_art_id_t id)
@@ -1080,25 +1194,29 @@ static bool control_symbol(SDL_FRect rect,const char* label,bool available,bool 
 
 static void menu_button_surface(SDL_FRect rect,bool available,bool pressed,bool highlighted)
 {
-    menu_plaque(rect,available,pressed);
-    if(highlighted)outline((SDL_FRect){rect.x+3,rect.y+3,rect.w-6,rect.h-6},UI_RED_BORDER);
+    menu_plaque(rect, available, pressed);
+    if (highlighted) redden_wood(rect, fminf(5, rect.h * .12f));
 }
 
 static void button(SDL_FRect rect, int action, const char* label, int icon, bool active, bool available)
 {
     bool hover=available && inside(rect,mouse_x,mouse_y);
+    /* The controller's focus moves the pointer too, but has its own light. */
+    bool reddened = active || (hover && !pad_focus_shown());
+    Brass brass = (drawing_hud || drawing_play_panel) && hud_atlas ? BRASS_HUD : ornate_menu_style() ? BRASS_MENU
+                                                                                                     : BRASS_NONE;
     if((drawing_hud || drawing_play_panel) && hud_atlas) {
         hud_button_surface(rect,active,available,hover && pressed_action==action);
     } else if(ornate_menu_style()) {
-        menu_button_surface(rect,available,hover && pressed_action==action,active || hover);
+        menu_button_surface(rect, available, hover && pressed_action == action, reddened);
     } else {
         fill(rect,(SDL_Color){35,25,18,245});
-        if(active || hover)fill(rect,UI_RED_WASH);
-        outline(rect,active||hover?UI_RED_BORDER:(SDL_Color){112,83,45,255});
+        if (reddened) fill(rect, UI_RED_WASH);
+        outline(rect, (SDL_Color) { 112, 83, 45, 255 });
         rule(rect.x+1,rect.y+1,rect.w-2,(SDL_Color){145,111,62,100});
     }
     if(icon>=0) draw_art(icon,(SDL_FRect){rect.x+9,rect.y+6,rect.h-12,rect.h-12},true);
-    if(label && *label && !(icon<0 && control_symbol(rect,label,available,active||hover))) {
+    if (label && *label && !(icon < 0 && control_symbol(rect, label, available, reddened))) {
         SDL_Color color=menu_control_color(rect,active,available);
         SDL_FRect text_rect=icon>=0
             ? (SDL_FRect){rect.x+rect.h+3,rect.y+3,rect.w-rect.h-9,rect.h-6}
@@ -1106,7 +1224,7 @@ static void button(SDL_FRect rect, int action, const char* label, int icon, bool
         button_label(BUTTON_FONT,label,text_rect,icon<0,color);
     }
     if(!available && !ornate_menu_style() && !((drawing_hud || drawing_play_panel) && hud_atlas)) fill(rect,(SDL_Color){0,0,0,85});
-    if(button_count<MAX_BUTTONS) buttons[button_count++]=(Button){rect,action,available};
+    if (button_count < MAX_BUTTONS) buttons[button_count++] = (Button) { rect, action, available, brass };
 }
 
 #include "modern_notebook.inc"
@@ -1375,7 +1493,7 @@ static void journal_symbol(SDL_FRect r,bool pin,bool active,bool available)
         }
     }
     SDL_Vertex vertices[19];int indices[54];
-    bool highlighted=available && (active || inside(r,mouse_x,mouse_y));
+    bool highlighted = available && (active || (!pad_focus_shown() && inside(r, mouse_x, mouse_y)));
     SDL_FColor face=highlighted?(SDL_FColor){.78f,.12f,.08f,1}:(SDL_FColor){.23f,.17f,.09f,1};
     if(!available)face=(SDL_FColor){.22f,.20f,.16f,.7f};
     vertices[0]=(SDL_Vertex){{cx,cy-scale*.2f},face,{0,0}};
@@ -1416,7 +1534,8 @@ static void draw_journal(void)
     button((SDL_FRect){panel.x+103,panel.y+565,64,34},203,"A+",-1,false,text_scale<150);
     button((SDL_FRect){panel.x+panel.w-49,panel.y+16,30,30},200,"X",-1,false,true);
     SDL_FRect sr={book.x+18,panel.y+20,book.w-80,33};
-    fill(sr,(SDL_Color){19,14,10,255});outline(sr,searching || inside(sr,mouse_x,mouse_y)?UI_RED_BORDER:(SDL_Color){113,85,47,255});
+    fill(sr, (SDL_Color) { 19, 14, 10, 255 });
+    outline(sr, searching || inside(sr, mouse_x, mouse_y) ? GOLD : (SDL_Color) { 113, 85, 47, 255 });
     button_label(0,*search?search:tr("Rechercher dans cette rubrique...","Search this section..."),(SDL_FRect){sr.x+12,sr.y+2,sr.w-24,sr.h-4},false,*search?GOLD:MUTED);
     if(searching) {
         float caret=fminf(sr.x+sr.w-6,sr.x+12+text_measure(0,search));
@@ -1804,7 +1923,7 @@ static void menu_button(SDL_FRect rect, int action, const char* label, bool avai
         main_menu_label(rect,label,menu_control_color(rect,false,available),available && pressed_action==action,false);
         return;
     }
-    if(control_symbol(rect,label,available,inside(rect,mouse_x,mouse_y)))return;
+    if (control_symbol(rect, label, available, !pad_focus_shown() && inside(rect, mouse_x, mouse_y))) return;
     button_label(MENU_BUTTON_FONT,label,(SDL_FRect){rect.x+10,rect.y+3,rect.w-20,rect.h-6},true,
         menu_control_color(rect,false,available));
 }
@@ -1954,16 +2073,15 @@ static bool draw_main_menu(void)
         SDL_FRect rect=main_menu_plaque(bounds,i);
         bool hover=!hidden && inside(rect,mouse_x,mouse_y);
         bool pressed=hover && pressed_action==500+i;
-        SDL_FRect src={662,432,348,83};
-        src.x*=main_menu_width/1672;src.w*=main_menu_width/1672;
-        src.y*=main_menu_height/941;src.h*=main_menu_height/941;
         Uint8 shade=hidden?115:pressed?185:255;
         SDL_SetTextureColorMod(main_menu_texture,shade,shade,shade);
-        SDL_RenderTexture(renderer,main_menu_texture,&src,&rect);
+        menu_plaque_texture(rect, true);
         SDL_SetTextureColorMod(main_menu_texture,255,255,255);
-        SDL_Color color=hidden?MUTED:hover?UI_RED:(SDL_Color){244,225,184,255};
+        if (hover && !pad_focus_shown()) redden_wood(rect, 5);
+        SDL_Color color = hidden ? MUTED : hover ? (pad_focus_shown() ? FOCUS_IVORY : UI_RED)
+                                                 : (SDL_Color) { 244, 225, 184, 255 };
         main_menu_label(rect,menu_text(info->num+i),color,pressed,false);
-        if(button_count<MAX_BUTTONS)buttons[button_count++]=(Button){rect,500+i,!hidden};
+        if (button_count < MAX_BUTTONS) buttons[button_count++] = (Button) { rect, 500 + i, !hidden, BRASS_MAIN_MENU };
     }
     return true;
 }
@@ -2587,6 +2705,17 @@ static void draw_menu(void)
                 row+=33;
             }
         }
+        if(options_tab==1){
+            bool on=settings_get_value(&settings,MODERN_SUBTITLES_KEY)!=0;
+            MesFileEntry entry={.num=on?1:0};
+            const char* value=on?tr("Oui","Yes"):tr("Non","No");
+            if(option_boolean_file!=MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file,&entry))value=game_text(entry.str);
+            option_row(ox,row,ow,tr("Sous-titres","Subtitles"),true);
+            option_button((SDL_FRect){ox+option_label_width(ow),row+1,155,30},449,value,false,true);
+            float hx=ox+option_label_width(ow)+172;
+            button_label(0,tr("Cinématiques et diapositives de fin.","Movies and ending slides."),
+                (SDL_FRect){hx,row,ox+ow-hx,32},false,MUTED);
+        }
         if(options_tab==0){
             option_section(ox,row+4,ow,tr("Compagnons","Companions"));
             row+=40;
@@ -2617,9 +2746,9 @@ static void draw_menu(void)
         option_choice(ox,y+234,ow,tr("Résolution","Resolution"),resolution,412,413,resize,resize,resize);
         if(g->selected.mode==1)text_draw(0,tr("Le plein écran sans bordure utilise la résolution du bureau.","Borderless fullscreen uses the desktop resolution."),ox,y+281,MUTED);
 
-        option_row(ox,y+310,ow,tr("Cartes HD","HD maps"),true);
+        option_row(ox,y+310,ow,tr("Cartes locales plus nettes","Clearer local maps"),true);
         option_button((SDL_FRect){ox+option_label_width(ow),y+313,ow-option_label_width(ow),36},446,
-            tr("Générer (environ 8 Go)","Generate (about 8 GB)"),false,!pending);
+            tr("Préparer (environ 8 Go)","Prepare (about 8 GB)"),false,!pending);
         option_row(ox, y + 357, ow, tr("Médias de remplacement", "Replacement media"), true);
         option_button((SDL_FRect) { ox + option_label_width(ow), y + 360, ow - option_label_width(ow), 36 }, 425,
             modern_media_enabled() ? tr("Si disponibles", "When available") : tr("Originaux uniquement", "Originals only"),
@@ -2642,7 +2771,7 @@ static void draw_menu(void)
         char scale[32];snprintf(scale,sizeof(scale),"%d %%",text_scale);
         option_choice(ox,y+572,ow,tr("Taille du texte","Text size"),scale,426,427,!pending && text_scale>75,!pending && text_scale<150,true);
         snprintf(scale,sizeof(scale),"%d %%",button_scale);
-        option_choice(ox,y+620,ow,tr("Texte des boutons","Button text"),scale,474,475,!pending && button_scale>75,!pending && button_scale<150,true);
+        option_choice(ox,y+620,ow,tr("Taille du texte des boutons","Button label size"),scale,474,475,!pending && button_scale>75,!pending && button_scale<150,true);
         button_label(1,tr("Aperçu du texte","Text preview"),(SDL_FRect){ox,y+670,option_label_width(ow)-12,42},false,GOLD);
         option_button((SDL_FRect){ox+option_label_width(ow),y+673,206,36},428,tr("Par défaut","Defaults"),false,!pending && (text_scale!=100 || button_scale!=100));
         y -= 44;
@@ -2799,6 +2928,57 @@ static int64_t follow_control_actor(void)
 
 #include "modern_follow_camera.inc"
 
+typedef struct FollowEdgeState {
+    CameraMotion motion;
+    int64_t goal_x, goal_y, actor_x, actor_y;
+    int64_t origin_x, origin_y, actor;
+    uint64_t map_generation;
+    double offset_share; /* part of the sprite offset in use: none while refused */
+    bool active, refused, recovering, resized;
+} FollowEdgeState;
+
+static FollowEdgeState follow_edge;
+
+/* A resize changes the origin, not the actor's place. The goal keeps the
+ * anchored view in case the next step is refused; an accepted step replaces it
+ * and recentres at once. Only a refused view moves along with its anchor. */
+void modern_follow_camera_reframe(int64_t dx, int64_t dy, int center_dx, int center_dy)
+{
+    if (!follow_edge.active) return;
+    follow_edge.origin_x += dx;
+    follow_edge.origin_y += dy;
+    dx -= center_dx;
+    dy -= center_dy;
+    follow_edge.goal_x += dx; follow_edge.goal_y += dy;
+    follow_edge.resized = true;
+    if (!follow_edge.refused) return;
+    follow_edge.motion.x.position += dx; follow_edge.motion.y.position += dy;
+    follow_edge.motion.x.goal += dx; follow_edge.motion.y.goal += dy;
+}
+
+static void follow_edge_clear(void)
+{
+    int64_t x, y, loc;
+    location_origin_get(&x, &y);
+    if (follow_edge.active && follow_edge.map_generation == location_map_generation_get()
+        && x == follow_edge.origin_x && y == follow_edge.origin_y
+        && !location_origin_can_scroll(0, 0)) {
+        int64_t dx = follow_edge.goal_x + hrp_iso_window_width_get()/2 - x;
+        int64_t dy = follow_edge.goal_y + hrp_iso_window_height_get()/2 - y;
+        /* A zoom can make the old accepted place fail the new edge check;
+         * the original camera also keeps that place after a resize. */
+        if (location_at(hrp_iso_window_width_get()/2-dx, hrp_iso_window_height_get()/2-dy, &loc)) {
+            if (llabs(dx) < hrp_iso_window_width_get() && llabs(dy) < hrp_iso_window_height_get())
+                scroll_follow_by(dx, dy);
+            else {
+                location_origin_reframe(dx, dy);
+                iso_invalidate_rect(NULL);
+            }
+        }
+    }
+    follow_edge = (FollowEdgeState){0};
+}
+
 static int64_t follow_render_actor;
 static int follow_render_dx, follow_render_dy;
 static TigRect follow_last_drawn_rect;
@@ -2858,21 +3038,21 @@ static void follow_render_clear(void)
 
 void modern_follow_camera_tick(void)
 {
-    static CameraMotion motion;
+    CameraMotion* motion = &follow_edge.motion;
     if (!modern_follow_camera_active()) {
+        follow_edge_clear();
         follow_render_clear();
-        motion=(CameraMotion){0};
         return;
     }
     int64_t pc=follow_control_actor();
     if (!pc) {
+        follow_edge_clear();
         follow_render_clear();
-        motion=(CameraMotion){0};
         return;
     }
     if (follow_render_actor != pc) {
+        follow_edge_clear();
         follow_render_clear();
-        motion=(CameraMotion){0};
     }
     TigRect pre_rect = {0};
     object_get_rect(pc, 0x7, &pre_rect);
@@ -2902,31 +3082,92 @@ void modern_follow_camera_tick(void)
     }
     int64_t raw_x=dx+origin_x-center_x;
     int64_t raw_y=dy+origin_y-center_y;
-    Uint64 previous=motion.frame_time;
-    follow_camera_target(&motion,now,raw_x,raw_y,&target_x,&target_y);
+    uint64_t generation = location_map_generation_get();
+    if (follow_edge.active && (follow_edge.map_generation != generation
+        || follow_edge.actor != pc || origin_x != follow_edge.origin_x || origin_y != follow_edge.origin_y)) {
+        /* A map load or another owner moved the view. Never return to the old place. */
+        follow_edge = (FollowEdgeState){0};
+    }
+    bool started = !follow_edge.active;
+    if (started) {
+        follow_edge.active = true;
+        follow_edge.map_generation = generation;
+        follow_edge.actor = pc;
+        follow_edge.goal_x = origin_x-center_x; follow_edge.goal_y = origin_y-center_y;
+        follow_edge.actor_x = raw_x; follow_edge.actor_y = raw_y;
+    }
+    bool actor_jump = llabs(raw_x-follow_edge.actor_x)>48 || llabs(raw_y-follow_edge.actor_y)>48;
+    follow_edge.actor_x = raw_x; follow_edge.actor_y = raw_y;
+    bool accepted = location_origin_can_scroll(raw_x+center_x-origin_x, raw_y+center_y-origin_y);
+    if (accepted) {
+        if (follow_edge.refused && !actor_jump) follow_edge.recovering = true;
+        follow_edge.goal_x = raw_x; follow_edge.goal_y = raw_y;
+        follow_edge.refused = false;
+    } else {
+        if (!follow_edge.refused) {
+            /* Start from the view as it is: a resize may have moved it. */
+            motion->x.position = origin_x-center_x;
+            motion->y.position = origin_y-center_y;
+            motion->x.goal = follow_edge.goal_x;
+            motion->y.goal = follow_edge.goal_y;
+            /* The anchored view is off the hero at once; he stays in place. */
+            if (follow_edge.resized) follow_edge.offset_share = 0;
+        }
+        follow_edge.refused = true;
+    }
+    follow_edge.resized = false;
+    if (actor_jump) follow_edge.recovering = false;
+    /* The sprite leaves and rejoins the centred place gradually, or the hero
+     * would jump over the ground in the camera's stead. */
+    double share_step = started || actor_jump || !motion->frame_time ? 1.0 : (now-motion->frame_time)*4e-9;
+    follow_edge.offset_share = SDL_clamp(follow_edge.offset_share + (follow_edge.refused ? -share_step : share_step), 0.0, 1.0);
+    bool edge_motion = follow_edge.refused || follow_edge.recovering;
+    if (!motion->frame_time && !accepted) {
+        motion->x.position = motion->x.goal = follow_edge.goal_x;
+        motion->y.position = motion->y.goal = follow_edge.goal_y;
+        motion->frame_time = now;
+    }
+    Uint64 previous=motion->frame_time;
+    follow_camera_target(motion,now,follow_edge.goal_x,follow_edge.goal_y,
+        edge_motion,&target_x,&target_y);
     int64_t cam_x=llround(target_x);
     int64_t cam_y=llround(target_y);
     int64_t step_x=cam_x+center_x-origin_x;
     int64_t step_y=cam_y+center_y-origin_y;
     bool large_jump=llabs(step_x)>=hrp_iso_window_width_get() || llabs(step_y)>=hrp_iso_window_height_get();
+    int64_t center_loc;
+    bool safe_center = location_at(center_x-step_x, center_y-step_y, &center_loc);
+    /* Both ends can be accepted while a small interpolated step is refused. */
+    if (!large_jump && accepted && safe_center && (step_x || step_y)
+        && !location_origin_can_scroll(step_x,step_y)) {
+        follow_edge.recovering = true;
+        edge_motion = true;
+    }
     if (!large_jump && (step_x || step_y)) {
         if (follow_last_drawn_rect.width > 0 && follow_last_drawn_rect.height > 0) {
             iso_invalidate_rect(&follow_last_drawn_rect);
         }
-        scroll_by(step_x,step_y);
+        if (edge_motion) {
+            if (safe_center) scroll_follow_by(step_x,step_y);
+        } else {
+            scroll_by(step_x,step_y);
+        }
     } else if (large_jump) {
         location_origin_scroll(step_x,step_y);
         iso_invalidate_rect(NULL);
     }
     int64_t after_x,after_y;
     location_origin_get(&after_x,&after_y);
+    follow_edge.origin_x = after_x; follow_edge.origin_y = after_y;
+    if (follow_edge.recovering && cam_x == follow_edge.goal_x && cam_y == follow_edge.goal_y
+        && after_x == cam_x+center_x && after_y == cam_y+center_y) follow_edge.recovering = false;
     int64_t actual_dx=after_x-origin_x;
     int64_t actual_dy=after_y-origin_y;
     /* Fast runs can span more than 48 pixels across two poses. Keep the
      * sprite centred up to a full tile without moving its simulation. */
-    int new_dx=(large_jump || (step_x && !actual_dx)) ? 0 : (int)SDL_clamp(raw_x-cam_x,-80,80);
-    int new_dy=(large_jump || (step_y && !actual_dy)) ? 0 : (int)SDL_clamp(raw_y-cam_y,-80,80);
-    follow_camera_log(now,previous,motion.pose_time==now,actual_dx,actual_dy,new_dx,new_dy,
+    int new_dx=(large_jump || (step_x && !actual_dx)) ? 0 : (int)(follow_edge.offset_share*SDL_clamp(raw_x-cam_x,-80,80));
+    int new_dy=(large_jump || (step_y && !actual_dy)) ? 0 : (int)(follow_edge.offset_share*SDL_clamp(raw_y-cam_y,-80,80));
+    follow_camera_log(now,previous,motion->pose_time==now,actual_dx,actual_dy,new_dx,new_dy,
         actual_dx!=step_x || actual_dy!=step_y);
     int prev_dx=follow_render_dx;
     int prev_dy=follow_render_dy;
@@ -3166,6 +3407,12 @@ void modern_ui_menu_tick(void)
             save_settings();
         }
         break;
+    case 449:
+        if(type==MM_WINDOW_OPTIONS && options_tab==1) {
+            settings_set_value(&settings,MODERN_SUBTITLES_KEY,!settings_get_value(&settings,MODERN_SUBTITLES_KEY));
+            settings_save(&settings);
+        }
+        break;
     case 419:
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
             settings_set_value(&settings,MODERN_FOLLOWER_AUTO_PICKUP_KEY,!settings_get_value(&settings,MODERN_FOLLOWER_AUTO_PICKUP_KEY));
@@ -3192,6 +3439,8 @@ void modern_ui_menu_tick(void)
 #include "modern_party.inc"
 #include "modern_inventory_members.inc"
 #include "modern_sheet_members.inc"
+#include "modern_inventory_party.inc"
+#include "modern_item_menu.inc"
 #include "modern_gamepad_ui.inc"
 #include "modern_confirmation.inc"
 #include "modern_save_directory_ui.inc"
@@ -3300,7 +3549,7 @@ static void draw_quest_tracker(void)
     if(!*tracked_text)return;
     SDL_FRect r=quest_tracker_rect();
     hud_panel(r);
-    if(inside(r,mouse_x,mouse_y))outline((SDL_FRect){r.x+5,r.y+5,r.w-10,r.h-10},UI_RED_BORDER);
+    if (inside(r, mouse_x, mouse_y)) redden_wood(r, 6);
     text_draw(0,tr("Quête suivie","Tracked quest"),r.x+14,r.y+13,menu_control_color(r,false,true));
     rule(r.x+14,r.y+35,r.w-28,MUTED);
     menu_paragraph(tracked_text,(SDL_FRect){r.x+14,r.y+45,r.w-28,54},0,GOLD);
@@ -3356,6 +3605,20 @@ static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key)
     }
 }
 
+/* Controller focus also moves the UI pointer. Keep the action name visible,
+ * but only show a keyboard chord when keyboard/mouse is the active input. */
+static void action_binding_hint(int binding, bool show_key, char* hint, size_t capacity)
+{
+    if (binding < 0) {
+        if (capacity) hint[0] = 0;
+        return;
+    }
+    if (show_key)
+        snprintf(hint, capacity, "%s [%s]", key_label(binding), key_name(binding));
+    else
+        SDL_strlcpy(hint, key_label(binding), capacity);
+}
+
 static void draw_quickslot_hint(void)
 {
     SDL_FRect anchor={0};int slot=-1;
@@ -3368,7 +3631,7 @@ static void draw_quickslot_hint(void)
             break;
         }
     }
-    char hint[4096];quickslot_hint(slot,hint,sizeof(hint),true);if(!*hint)return;
+    char hint[4096];quickslot_hint(slot,hint,sizeof(hint),!gamepad.active);if(!*hint)return;
     float width=fminf(fminf(540,canvas_w-24),fmaxf(150,text_measure(1,hint)+28));
     float xx=fmaxf(12,fminf(canvas_w-width-12,anchor.x+anchor.w/2-width/2));
     SDL_FRect content={xx+14,0,width-28,0};
@@ -3434,18 +3697,22 @@ static void render_overlay(SDL_Renderer* target)
         drawing_play_panel=true;
         if(journal || native_panel())button_count=0;
         if(journal) draw_journal();
+        float pointer_x=mouse_x,pointer_y=mouse_y;
+        item_menu_hold_pointer();
         draw_play_panels();
         draw_binding_bar();
+        mouse_x=pointer_x;mouse_y=pointer_y;
         tutorial_draw_lesson();
         drawing_play_panel=false;
     }
-    if(key_edit<0 && !*button_overflow_hint && !tutorial_pad_visible)for(int i=button_count-1;i>=0;i--)if(inside(buttons[i].rect,mouse_x,mouse_y)) {
+    if(!menu && item_menu_valid()){button_overflow_hint[0]=0;draw_item_menu();}
+    else if(key_edit<0 && !*button_overflow_hint && !tutorial_pad_visible)for(int i=button_count-1;i>=0;i--)if(inside(buttons[i].rect,mouse_x,mouse_y)) {
         int action=buttons[i].action,binding=key_for_action(action);char hint[256]="";
-        if(binding>=0)snprintf(hint,sizeof(hint),"%s [%s]",key_label(binding),key_name(binding));
+        action_binding_hint(binding,!gamepad.active,hint,sizeof(hint));
         if(*hint)hud_control_hint(hint,buttons[i].rect,mouse_x,450);
         break;
     }
-    if(!menu && !journal)draw_quickslot_hint();
+    if(!menu && !journal && !item_menu_valid())draw_quickslot_hint();
     if(*button_overflow_hint) {
         float width=fminf(540,canvas_w-24);
         SDL_FRect box={fmaxf(12,fminf(canvas_w-width-12,mouse_x-width/2)),0,width,0};
@@ -3736,6 +4003,7 @@ static bool handle_ui_event(SDL_Event* event)
             lesson_pressed=false;tutorial_skip=over;return true;
         }
     }
+    if(item_menu_event(event))return true;
     if(inventory_sort_event(event))return true;
     if(slide_ui_is_active())return false;
     bool menu=native_menu();
@@ -3938,6 +4206,25 @@ static SDL_Texture* make_material(bool paper)
     return rgba_texture(256,256,pixels);
 }
 
+/* Light that is brightest on the border of a rectangle with cut corners and
+ * fades over GLOW_SIZE / 4 pixels outside it, faster inside. */
+static SDL_Texture* make_glow(void)
+{
+    Uint32 pixels[GLOW_SIZE * GLOW_SIZE];
+    const float spread = GLOW_SIZE / 4, cut = 5;
+    for (int y = 0; y < GLOW_SIZE; y++) {
+        for (int x = 0; x < GLOW_SIZE; x++) {
+            float dx = spread - fminf(x + .5f, GLOW_SIZE - x - .5f);
+            float dy = spread - fminf(y + .5f, GLOW_SIZE - y - .5f);
+            float distance = fmaxf(fmaxf(dx, dy), (dx + dy + cut) * .7071f);
+            float light = distance > 0 ? 1 - distance / spread : 1 + distance / 3;
+            light = SDL_clamp(light, 0, 1);
+            pixels[y * GLOW_SIZE + x] = (Uint32)(light * light * 165) << 24 | 0xFFB048;
+        }
+    }
+    return rgba_texture(GLOW_SIZE, GLOW_SIZE, pixels);
+}
+
 static bool modern_ui_start(void)
 {
     modern_health_reset();
@@ -3953,6 +4240,7 @@ static bool modern_ui_start(void)
     if(!fonts[0].texture || !fonts[1].texture || !fonts[2].texture || !fonts[3].texture
         || !fonts[BUTTON_FONT].texture || !fonts[MENU_BUTTON_FONT].texture) {modern_ui_exit();return false;}
     wood_texture=make_material(false);paper_texture=make_material(true);
+    glow_texture = make_glow();
     SDL_Surface* background=SDL_LoadPNG("modern-ui/menu-background.png");
     if(background) {
         menu_background_width=(float)background->w;menu_background_height=(float)background->h;
@@ -4436,6 +4724,7 @@ void modern_ui_tick(void)
     modern_written_sync(enabled);
     if(!enabled) {modern_followers_sync(false);return;}
     in_game=true;
+    item_menu_tick();
     panels_tick();
     if(pending_action>=0) {int action=pending_action;pending_action=-1;activate(action);}
     bool active=visible();
@@ -4496,6 +4785,8 @@ void modern_ui_exit(void)
     art_count=0;
     art_png_bytes=0;
     SDL_DestroyTexture(wood_texture);SDL_DestroyTexture(paper_texture);
+    SDL_DestroyTexture(glow_texture);
+    glow_texture = NULL;
     SDL_DestroyTexture(menu_background);menu_background=NULL;
     SDL_DestroyTexture(main_menu_texture);main_menu_texture=NULL;
     SDL_DestroyTexture(single_player_texture);single_player_texture=NULL;
