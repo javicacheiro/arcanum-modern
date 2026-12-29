@@ -1166,7 +1166,9 @@ static float pad_inventory_tips(float right,float y,bool draw)
 {
     if(!gamepad.active || !gamepad.enabled || !gamepad.device)return 0;
     const SDL_GamepadButton glyphs[]={modern_pad_confirm(&gamepad),modern_pad_back(&gamepad),SDL_GAMEPAD_BUTTON_WEST};
-    const char* labels[]={tr("Valider","Confirm"),tr("Retour","Back"),pad_binding_hint()};
+    char binding[256];
+    pad_format_prompt(binding,sizeof(binding),pad_binding_hint());
+    const char* labels[]={tr("Valider","Confirm"),tr("Retour","Back"),binding};
     float widths[3],total=16+2*14;
     for(int i=0;i<3;i++) {
         widths[i]=ceilf(button_text_bounds(0,labels[i]).w)+8;

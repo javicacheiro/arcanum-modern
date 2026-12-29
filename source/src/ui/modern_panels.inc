@@ -806,7 +806,7 @@ static void draw_inventory(void)
         else if(inv.target_paperdoll)equipment_slots(rack,1,inv.mode,inv.target);
         else if(inv.rows==12 && !inv.scroll_limit) {
             float tw=fminf(cw,rack.h*10/12);
-            inventory_grid((SDL_FRect){left+(cw-tw)/2,rack_y,tw,0},8,209,inv.rows,0,inv.target);
+            inventory_grid((SDL_FRect){left+(cw-tw)/2,rack_y,tw,0},8,209,inv.rows,0,inv.pc);
         } else {
             float tw=fminf(cw-50,510);
             inventory_grid((SDL_FRect){left,rack_y,tw,0},8,inv.mode==INVEN_UI_MODE_BARTER?209:177,inv.rows,inv.scroll,inv.pc);
