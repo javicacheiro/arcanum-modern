@@ -599,7 +599,7 @@ static bool selector_spell_action(int action)
         }
     } else {
         int spell=action-1400,cost;
-        if(modern_spell_resources(actor,spell,&cost)){selector=0;spell_ui_activate(actor,spell);}
+        if(modern_spell_resources(actor,spell,&cost)){selector=0;modern_last_action_record(actor,HOTKEY_SPELL,spell);spell_ui_activate(actor,spell);}
     }
     return true;
 }
@@ -633,7 +633,7 @@ static bool tactical_action(int action)
     if(action>=1400 && action<1480){
         int spell=action-1400,cost;
         bool ap=combat_action_points_get()>=4 || (combat_action_points_get()>0 && player_is_local_pc_obj(actor) && critter_fatigue_current(actor)>1);
-        if(ap && modern_spell_resources(actor,spell,&cost)) {selector=0;spell_ui_activate(actor,spell);}return true;
+        if(ap && modern_spell_resources(actor,spell,&cost)) {selector=0;modern_last_action_record(actor,HOTKEY_SPELL,spell);spell_ui_activate(actor,spell);}return true;
     }
     if(action>=1500 && action<1532){int i=action-1500;if(i<tactical_maintained_count)modern_spell_stop(actor,tactical_maintained_ids[i]);return true;}
     if(action==1100){if(actor==tactical_pressed_actor)combat_input_end_turn(actor);return true;}

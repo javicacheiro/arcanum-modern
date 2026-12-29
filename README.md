@@ -255,6 +255,9 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
+**Last action.** Shift + A repeats your hero's last choice from the spells and skills
+panels. It does nothing while a companion is selected.
+
 **Inventory.** Switching weapons keeps their shortcuts in place. Potion and scroll
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.

@@ -36,6 +36,8 @@ Hotkey* sub_57F240(int index);
 Hotkey* modern_hotkey_get(int index);
 int modern_hotkey_stock_description(int index);
 void modern_hotkey_activate(int index);
+void modern_last_action_record(int64_t actor, int type, int data);
+bool modern_last_action_repeat(void);
 bool sub_57F260(void);
 void hotkey_ui_notify_spell_removed(int spell);
 void intgame_hotkeys_recover(void);

@@ -289,14 +289,18 @@ bool hotkey_ui_save(TigFile* stream)
 bool hotkey_ui_load(GameLoadInfo* load_info)
 {
     int index;
-    Hotkey hotkey;
+    Hotkey recent[2] = { 0 };
 
     for (index = 0; index < 2; index++) {
-        if (!intgame_load_hotkey(&hotkey, load_info->stream)) {
+        if (!intgame_load_hotkey(&(recent[index]), load_info->stream)) {
             return false;
         }
+    }
 
-        sub_57EFA0(hotkey.type, hotkey.data, hotkey.item_obj.obj);
+    // CE: The latest action is saved first. Replay the older one before it, the
+    // original order swapped both buttons on every load.
+    for (index = 1; index >= 0; index--) {
+        sub_57EFA0(recent[index].type, recent[index].data, recent[index].item_obj.obj);
     }
 
     for (index = 0; index < 10; index++) {
@@ -1160,6 +1164,25 @@ void sub_57EFA0(int type, int data, int64_t item_obj)
     if (button_handle != TIG_BUTTON_HANDLE_INVALID) {
         tig_button_set_art(button_handle, new_art_id);
     }
+}
+
+/* Like the original, only choices from the hero's spell and skill menus count.
+   Quick slots and spells cast from items never did. */
+void modern_last_action_record(int64_t actor, int type, int data)
+{
+    if (player_is_local_pc_obj(actor)) sub_57EFA0(type, data, OBJ_HANDLE_NULL);
+}
+
+/* The action belongs to the hero: a selected companion must not perform it. */
+bool modern_last_action_repeat(void)
+{
+    Hotkey* hotkey = &stru_683518[0];
+    int limit = hotkey->type == HOTKEY_SPELL ? SPELL_COUNT : hotkey->type == HOTKEY_SKILL ? 4 : 0;
+    if (hotkey->data < 0 || hotkey->data >= limit || textedit_ui_is_focused() || mainmenu_ui_is_active()
+        || !player_is_local_pc_obj(combat_input_actor())) return false;
+    intgame_hotkey_activate(hotkey);
+    gsound_play_sfx(0, 1);
+    return true;
 }
 
 // 0x57F160

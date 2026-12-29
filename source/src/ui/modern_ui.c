@@ -3609,13 +3609,7 @@ static void activate(int action)
     if(action>=100 && action<108) {
         chapter=action-100;spread=0;search[0]=0;quest_filter=0;dirty=true;search_focus(false);
     } else switch(action) {
-    case 952: {
-        if(!combat_input_ready(combat_input_actor()))break;
-        TigMessage message={0};message.type=TIG_MESSAGE_KEYBOARD;
-        message.data.keyboard.key=SDLK_A;message.data.keyboard.pressed=true;
-        hotkey_ui_process_event(&message);
-        break;
-    }
+    case 952: modern_last_action_repeat();break;
     case 200: logbook_ui_close();break;
     case 201: search_focus(true);break;
     case 202: if(text_scale>75) {text_scale-=25;dirty=true;spread=0;save_settings();} break;
