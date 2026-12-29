@@ -32,7 +32,16 @@ static void modern_pad_menu_pulse(int* pad) { (void)pad; }
 static void modern_pad_log(const char* event, int a, int b) { (void)event; (void)a; (void)b; }
 static int native_panel(void) { return panel; }
 static bool pad_sheet(void) { return sheet; }
-static bool pad_action_available(int action) { return action == 2420 && members; }
+static struct { float w; } map_speed_control;
+static int memo_edit = -1; static bool memo_menu_open;
+enum { MAP_SPEED_SLOWER = 2430, MAP_SPEED_FASTER };
+static int speed = 1;
+static bool pad_action_available(int action)
+{
+    if (action == MAP_SPEED_SLOWER) return speed > 1;
+    if (action == MAP_SPEED_FASTER) return speed < 8;
+    return action == 2420 && members;
+}
 static bool pad_cycle_menu(int step) { (void)step; return false; }
 static bool pad_inventory_switch_member(bool next) { (void)next; return false; }
 static void inventory_scroll(int step) { scrolls += step; }
@@ -50,6 +59,12 @@ static int focused(void) { return pad_focus_nodes[pad_focus_index].action; }
 int main(void)
 {
     unsigned lb = PAD_BUTTON(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER), rb = PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    /* On a town map they change the travel speed, up to either end. */
+    panel = 3; sheet = false; map_speed_control.w = 200; press(rb); assert(pending_action == MAP_SPEED_FASTER);
+    speed = 8; pending_action = 0; press(rb); assert(!pending_action); press(lb); assert(pending_action == MAP_SPEED_SLOWER);
+    pending_action = 0; memo_edit = 2; press(lb); assert(!pending_action); memo_edit = -1;
+    map_speed_control.w = 0; assert(!pages); press(rb); assert(pages == 1 && !pending_action);
+    panel = 1; sheet = true; pages = 0;
     members = true;
     pad_focus_index = 1; press(rb); assert(pending_action == 2420 && pad_focus_index == -1);
     pad_focus_index = 1; press(lb); assert(pending_action == 2421 && pad_focus_index == -1);
