@@ -6,6 +6,7 @@
 #include "game/modern_progression.h"
 #include "game/modern_uap.h"
 #include "game/modern_autosave.h"
+#include "ui/modern_subtitles.h"
 #include "game/modern_save_directory.h"
 #include "game/gamelib.h"
 #include "ui/modern_ui.h"
@@ -348,6 +349,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, MODERN_PERIODIC_MINUTES_KEY, "10", NULL);
     settings_register(&settings, MODERN_PERIODIC_SAVES_KEY, "12", NULL);
     settings_register(&settings, MODERN_ARRIVAL_SAVES_KEY, "1", NULL);
+    settings_register(&settings, MODERN_SUBTITLES_KEY, "1", NULL);
     difficulty_changed();
 
     gamelib_mod_loaded = false;
@@ -1449,6 +1451,7 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
         return false;
     }
 
+    item_repair_virgil_dexterity();
     ui_progressbar_update(MODULE_COUNT + 2);
 
     in_load = false;
