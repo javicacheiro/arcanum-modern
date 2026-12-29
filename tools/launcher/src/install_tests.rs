@@ -483,6 +483,66 @@ fn mock_release(app: &mut Arc<App>, data: Vec<u8>) {
     responses.insert(format!("{base}/SHA256SUMS.txt"), sums.into_bytes());
 }
 
+/// Run the worker while the player answers the update question, if it appears.
+fn answer_update(app: &Arc<App>, run: fn(&Arc<App>), answer: impl FnOnce(&App)) -> bool {
+    let worker = app.clone();
+    let done = thread::spawn(move || run(&worker));
+    let start = Instant::now();
+    while app.phase() != Phase::OfferUpdate && !done.is_finished() {
+        assert!(start.elapsed() < Duration::from_secs(10));
+        thread::sleep(Duration::from_millis(5));
+    }
+    let asked = app.phase() == Phase::OfferUpdate;
+    if asked {
+        answer(app);
+    }
+    done.join().unwrap();
+    asked
+}
+
+#[test]
+fn update_question_downloads_nothing_until_accepted() -> Result<()> {
+    let _labels = TEST_LABELS.lock().unwrap();
+    for answer in ["decline", "close"] {
+        let dir = tempdir()?;
+        let root = dir.path();
+        fixture(root, "2.0.1");
+        preparation::tests::fixture_helper(root, 0, false)?;
+        // The second start asks again.
+        for _ in 0..2 {
+            let _ = fs::remove_file(root.join("uap-calls"));
+            let mut app = App::new(root.into(), vec![], false);
+            mock_release(&mut app, archive(&[], |_| {})?);
+            // Only the metadata can be read. Any download request would fail the update.
+            Arc::get_mut(&mut app)
+                .unwrap()
+                .responses
+                .retain(|url, _| !url.contains("/download/"));
+            let asked = answer_update(&app, App::run, |app| {
+                let v = app.snapshot();
+                assert!(v.phase.has_offer() && !v.ready && !v.auto_start());
+                assert_eq!((v.installed.as_str(), v.tag.as_str()), ("2.0.1", "v2.0.2"));
+                assert!(v.notes("en").contains("Fixture"));
+                assert!(!root.join(".renaissance-download").exists());
+                if answer == "close" {
+                    app.stop();
+                } else {
+                    app.respond(false);
+                }
+            });
+            assert!(asked);
+            let v = app.snapshot();
+            assert_eq!(v.phase, Phase::Skipped, "{answer}");
+            assert!(v.ready);
+            assert!(v.auto_start());
+            assert_eq!(read_manifest(root)?.version, "2.0.1");
+            // Declining goes on to the UAP check. Closing does not.
+            assert_eq!(root.join("uap-calls").exists(), answer == "decline");
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn restart_only_after_verified_commit() -> Result<()> {
     let _labels = TEST_LABELS.lock().unwrap();
@@ -535,7 +595,8 @@ fn restart_only_after_verified_commit() -> Result<()> {
                 }
             }
         }
-        app.run();
+        let asked = answer_update(&app, App::run, |app| app.respond(true));
+        assert_eq!(asked, !matches!(mode, "current" | "resume"), "{mode}");
         let v = app.snapshot();
         assert_eq!(
             v.phase == Phase::RestartPending,
@@ -600,6 +661,17 @@ fn native_restart() -> Result<()> {
             false,
         );
         mock_release(&mut app, fs::read(path)?);
+        // Unix fixtures answer through their renderer script.
+        #[cfg(windows)]
+        {
+            let app = app.clone();
+            thread::spawn(move || {
+                while app.phase() != Phase::OfferUpdate {
+                    thread::sleep(Duration::from_millis(20));
+                }
+                app.respond(true);
+            });
+        }
         return app.run_launcher(load_preferences(&root));
     }
     let Some(binary) = std::env::var_os("RENAISSANCE_LAUNCHER_BINARY") else {
@@ -624,7 +696,18 @@ fn native_restart() -> Result<()> {
     let game = {
         use std::os::unix::fs::PermissionsExt;
         let renderer = "ArcanumModern/launcher/renaissance-launcher-ui";
-        put(&root, renderer, "#!/bin/sh\nexec sleep 20\n");
+        // Choose Install as soon as the state shows an offer.
+        put(
+            &root,
+            renderer,
+            r#"#!/bin/sh
+while read -r _ _ _ _ offer _ < "$1"; do
+  if [ "$offer" != 0 ]; then echo auto; break; fi
+  sleep 0.05
+done
+exec sleep 20
+"#,
+        );
         fs::set_permissions(root.join(renderer), fs::Permissions::from_mode(0o755))?;
         b"#!/bin/sh\nprintf '%s\\n' \"$@\" > game-started.json\n".to_vec()
     };
@@ -672,6 +755,8 @@ fn native_restart() -> Result<()> {
     for message in [
         "verified download target=",
         "verified manifest version=2.0.2 files=",
+        "update offered version=v2.0.2",
+        "update accepted version=v2.0.2",
         "restart pending version=2.0.2 install_ms=",
         "restart resumed version=2.0.2",
     ] {
@@ -788,7 +873,7 @@ fn relocated_releases_use_only_the_configured_source() -> Result<()> {
         if let Some(json) = config {
             responses.insert(crate::source::LOCATION.into(), json.as_bytes().to_vec());
         }
-        app.update();
+        answer_update(&app, |app| app.update(), |app| app.respond(true));
         let installed = matches!(mode, "mirror" | "rename");
         assert_eq!(
             read_manifest(dir.path())?.version,

@@ -465,6 +465,29 @@ impl App {
         Ok(release)
     }
 
+    /// The answer is never stored, so the next start asks again.
+    fn confirm_update(&self, tag: &str) -> bool {
+        self.log(format!("update offered version={tag}"));
+        let mut view = self.state.lock().unwrap();
+        view.phase = Phase::OfferUpdate;
+        view.percent = 0;
+        let view = self
+            .changed
+            .wait_while(view, |v| v.phase == Phase::OfferUpdate && !self.stopped())
+            .unwrap();
+        let answer = view.phase;
+        drop(view);
+        self.log(format!(
+            "update {} version={tag}",
+            match answer {
+                Phase::Downloading => "accepted",
+                Phase::Skipped => "declined",
+                _ => "unanswered",
+            }
+        ));
+        answer == Phase::Downloading
+    }
+
     pub fn update(&self) {
         if let Err(e) = recover_install(&self.root) {
             self.record(e);
@@ -502,6 +525,16 @@ impl App {
         };
         if !newer(&self.snapshot().installed, &release.tag_name) {
             self.set_phase(Phase::Current);
+            return;
+        }
+        if game_running(&self.root) {
+            self.set_phase(Phase::GameRunning);
+            return;
+        }
+        if self.cancelled() || !self.confirm_update(&release.tag_name) {
+            // Closing or declining has the same effect as skipping the download.
+            self.cancel();
+            self.set_phase(Phase::Skipped);
             return;
         }
         if let Err(e) = self.install_release(&release) {

@@ -140,6 +140,8 @@ fn spanish(en: &str) -> &str {
         "Play without updating" => "Jugar sin actualizar",
         "Play" => "Jugar",
         "Install" => "Instalar",
+        "Not now" => "Ahora no",
+        "Update to version %s?" => "¿Actualizar a la versión %s?",
         "Launch the game automatically" => "Iniciar el juego automáticamente",
         "RELEASE NOTES" => "NOTAS DE LA VERSIÓN",
         "The latest release notes will appear here." => {
@@ -247,6 +249,13 @@ pub fn status_text(v: &View, language: &str) -> String {
         Phase::FrenchPackChoice(true) => "Installation du pack français…".into(),
         Phase::FrenchPackChoice(false) => "Enregistrement du choix…".into(),
         Phase::FrenchPackFailed => "Le jeu reste en anglais.".into(),
+        Phase::OfferUpdate => format!(
+            "{} {}{}",
+            tr("Mettre à jour vers la version %s ?", "Update to version %s?")
+                .replace("%s", v.tag.trim_start_matches('v')),
+            tr("Version installée : ", "Installed version: "),
+            v.installed
+        ),
         Phase::OfferFrenchPack | Phase::Awaiting(_) => tr(
             "Installation facultative : choisissez une option.",
             "Optional installation: choose an option.",

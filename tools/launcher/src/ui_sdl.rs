@@ -107,7 +107,7 @@ fn show(app: &Arc<App>, prefs: Preferences, driver: &str, forced: bool) -> Resul
 impl Controls {
     // Wire format consumed by tools/launcher-ui/main.c. The last field may
     // span several lines and is intentionally not terminated with a newline.
-    fn renderer_state(&self) -> String {
+    pub(super) fn renderer_state(&self) -> String {
         let v = &self.view;
         let lang = &self.prefs.language;
         let mut status = status_text(v, lang);
@@ -160,7 +160,8 @@ impl Controls {
             self.prefs.auto_play,
             !v.busy() && !v.phase.fatal(),
             !v.busy(),
-            v.phase.offer().map_or(u8::from(v.phase == Phase::OfferFrenchPack), |offer| offer.code()),
+            // Renderers of any version show the two choices for every nonzero code.
+            v.phase.offer().map_or(u8::from(v.phase.has_offer()), |offer| offer.code()),
             u8::from(!COMMUNITY_URL.is_empty() && !self.app.preview),
             u8::from(self.sending.is_some()),
             self.tr("Version installée : ", "Installed version: "),
@@ -171,7 +172,7 @@ impl Controls {
         )
     }
 
-    fn renderer_language(&self) -> String {
+    pub(super) fn renderer_language(&self) -> String {
         let v = &self.view;
         let p = &v.pack;
         let title = if p.picker_title.is_empty() {
@@ -179,7 +180,7 @@ impl Controls {
         } else {
             p.picker_title.clone()
         };
-        let enabled = v.ready && !v.busy() && !v.phase.has_offer() && !v.phase.fatal() && !self.app.preview;
+        let enabled = v.languages_available() && !v.busy() && !self.app.preview;
         format!("{} {}\n{}\n{}\n{}", u8::from(enabled), u8::from(p.picker_pending),
             title.replace(['\r', '\n'], " "),
             p.picker_status.replace(['\r', '\n'], " "),
