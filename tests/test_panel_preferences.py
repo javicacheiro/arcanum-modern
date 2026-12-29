@@ -22,6 +22,12 @@ def settings_function(name):
 
 
 settings = "\n".join(settings_function(name) for name in ("save_settings", "load_settings"))
+speed_enum = panels[panels.index("enum { MAP_SPEED_ACTION="):]
+speed_enum = speed_enum[:speed_enum.index("\n")]
+speed_action = panels[panels.index("    if(p==3 && action>=MAP_SPEED_ACTION"):]
+speed_action = speed_action[:speed_action.index("\n") + 1]
+travel_state = ui[ui.index("enum { TRAVEL_SPEED_DEFAULT="):]
+travel_state = travel_state[:travel_state.index("static bool settings_loaded")]
 toggle = panels[panels.index("    if(p==2 && action>=2400"):panels.index("    if(p==2 && (action==776")]
 
 code = r'''
@@ -54,7 +60,12 @@ static const char* encoding_source;
 typedef enum { GAME_TEXT_CP1252, GAME_TEXT_CP1250, GAME_TEXT_CP1251, GAME_TEXT_UTF8 } GameTextEncoding;
 #define parse_game_encoding(name) game_text_encoding_is_utf8(name)
 #define inventory_search_focus(on) (inventory_searching=(on))
-''' + legacy_setting_source(src / 'ui') + settings + r'''
+''' + legacy_setting_source(src / 'ui') + travel_state + settings + speed_enum + r'''
+static bool speed_choice(int action) {
+    int p=3;
+''' + speed_action + r'''
+    return false;
+}
 static bool inventory_action(int action) {
     int p=2;
 ''' + toggle + r'''
@@ -101,6 +112,14 @@ int main(int argc, char** argv) {
         save_settings();
         modern_ui_journal_open();
         assert(journal_favorites);
+    } else if (!strncmp(action,"speed",5)) {
+        const char* expected=getenv("EXPECT_SPEED");
+        assert(expected && travel_speed==atoi(expected));
+        if (action[5]) {
+            int index=action[5]-'0';
+            assert(!speed_choice(MAP_SPEED_ACTION-1) && !speed_choice(MAP_SPEED_ACTION+4));
+            assert(speed_choice(MAP_SPEED_ACTION+index) && travel_speed==1<<index);
+        }
     } else if (!strcmp(action,"save")) {
         save_settings();
     } else {
@@ -131,6 +150,16 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run([exe, *flags, action], cwd=folder, env=env, check=True)
 
     launch()
+    # Route speed defaults to 1x, survives relaunches and rejects other values.
+    speed = 1
+    for index in range(4):
+        launch(action=f"speed{index}", EXPECT_SPEED=str(speed))
+        speed = 1 << index
+        launch(action="speed", EXPECT_SPEED=str(speed))
+    for invalid in ("0", "3", "5", "16", "8x", ""):
+        ini.write_text(f"MapTravelSpeed={invalid}\n")
+        launch(action="speed", EXPECT_SPEED="1")
+    ini.unlink()
     ini.write_text("TextScale=125\nButtonTextScale=150\nFollowCamera=1\nSkipMapGeneration=1\n"
                    "LevelCap=100\nXPGain=75\nGameEncoding=utf-8\n")
     launch(action="compare")
