@@ -67,7 +67,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Arrival saves that keep your first and latest visit to every town, mine or ruin.
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
 - Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
-- Local-map travel at 1×, 2×, 4× or 8× speed, with companions keeping pace.
+- Local-map travel at 1×, 2×, 4× or 8× speed (**LB / RB** with a controller), with companions keeping pace.
 - Complete routes to any place that can be reached, around rivers, mountains and walls, from one point on the world or local map.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue

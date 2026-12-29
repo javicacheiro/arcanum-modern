@@ -1017,6 +1017,13 @@ static void pad_ui_tick(void)
             bool next=(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))!=0;
             SDL_Event page={0};page.type=SDL_EVENT_KEY_DOWN;page.key.scancode=next?SDL_SCANCODE_PAGEDOWN:SDL_SCANCODE_PAGEUP;
             if(pad_cycle_menu(next?1:-1))return;
+            if(native_panel()==3 && map_speed_control.w>0) {
+                /* Not a focused button: the pointer may stay on the map. */
+                if(memo_edit<0 && !memo_menu_open && pad_action_available(next?MAP_SPEED_FASTER:MAP_SPEED_SLOWER)) {
+                    pending_action=next?MAP_SPEED_FASTER:MAP_SPEED_SLOWER;modern_pad_menu_pulse(&gamepad);
+                }
+                return;
+            }
             if(native_panel()==1 && pad_draw_context==screen && pad_action_available(2420)) {
                 pending_action=next?2420:2421;pad_focus_index=-1;modern_pad_menu_pulse(&gamepad);
                 return;
@@ -1405,7 +1412,8 @@ static void pad_draw(void)
     } else if(binding) {
         pad_glyph((SDL_FRect){x+368,y+6,28,28},SDL_GAMEPAD_BUTTON_WEST);
         pad_hint(0,pad_binding_hint(),(SDL_FRect){x+404,y+2,width-412,36},true,GOLD);
-    } else if(native_panel()==3)pad_hint(0,tr("[LS] : déplacer · LT / RT : zoom · [X] : note","[LS]: pan · LT / RT: zoom · [X]: note"),(SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
+    } else if(native_panel()==3)pad_hint(0,map_speed_control.w>0?tr("[LS] : déplacer · LT / RT : zoom · LB / RB : vitesse · [X] : note","[LS]: pan · LT / RT: zoom · LB / RB: speed · [X]: note")
+        :tr("[LS] : déplacer · LT / RT : zoom · [X] : note","[LS]: pan · LT / RT: zoom · [X]: note"),(SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
     if(!modal)draw_pad_talk();
     if(!modal)pad_hint(0,(!combat && !tactical_active() && party_count>0)
         ? tr("LB : raccourcis · RB : menus · LT / RT : zoom · L3 : perso · Start : pause","LB: quick slots · RB: menus · LT / RT: zoom · L3: switch member · Start: pause")

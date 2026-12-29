@@ -61,8 +61,8 @@ and 250 ms per click; a failed addition leaves the previous itinerary intact.
 Successive user-added destinations remain explicit stops. The map displays links
 between these stops; the native walker resolves terrain detours within each leg.
 
-The local map offers a route speed of 1× (walk), 2× (run), 4× or 8×, stored as
-`MapTravelSpeed` in `modern-ui/settings.ini` (4 by default). Fast speeds run the
+The local map has a travel speed selector: 1× (usual pace), 2×, 4× or 8× running,
+also on LB / RB. It is stored as `MapTravelSpeed` in `modern-ui/settings.ini` (1 by default). Fast speeds run the
 ordinary movement step two or four times as often, so every tile keeps its
 collision, trap and script checks, whatever the frame rate. Party members
 following the traveller share the boost. It ends with the journey, when either
