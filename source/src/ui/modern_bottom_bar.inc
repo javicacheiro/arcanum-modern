@@ -99,8 +99,11 @@ static void bottom_bar_vitals(int64_t vitals)
     bottom_bar_resource(critter_fatigue_current(vitals),critter_fatigue_max(vitals),true);
 }
 
+static bool hover_panel_above; /* The last description did not fit in the bar. */
+static SDL_FRect world_hover_rect;
 static bool draw_bottom_hover(SDL_FRect content)
 {
+    hover_panel_above=false;world_hover_rect=(SDL_FRect){0};
     if(journal || native_panel() || (hud_region(mouse_x,mouse_y) && !modern_portrait_target()))return false;
     const ModernDetails* detail=modern_hover_details();if(!detail)return false;
     /* Keep room for two lines and any gauges. In combat the turn buttons
@@ -108,12 +111,14 @@ static bool draw_bottom_hover(SDL_FRect content)
     float line_height=fminf(text_line_height(),floorf(bottom_bar_message_rect().h/3));
     float bar_height=detail->bar_count?line_height:0,extra_height=detail->extra_count?24:0;
     float needed=2*line_height+bar_height+extra_height;
-    if(needed>content.h) {
+    /* During turns the bar keeps the action points of whoever acts. */
+    if(needed>content.h || tactical_active()) {
         content.w=fminf(canvas_w-80,720);
         content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
         content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
-        hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
+        world_hover_rect=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
+        hud_panel(world_hover_rect);hover_panel_above=true;
     }
     bool picture=detail->portrait>=0 || detail->icon>=0;
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});
