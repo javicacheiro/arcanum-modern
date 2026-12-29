@@ -344,17 +344,19 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
             }
         }
         int quantity_field;
-        if(sub_462410(obj,&quantity_field)!=-1) {
+        bool stack=sub_462410(obj,&quantity_field)!=-1;
+        if(stack) {
             char quantity[32];snprintf(quantity,sizeof(quantity),"%d",obj_field_int32_get(obj,quantity_field));
             text_draw(0,quantity,icon.x+3,icon.y+icon.h-17,GOLD);
         }
         if(modern_inventory_sort()==ITEM_SORT_WEIGHT) {
             int64_t owner;char weight[24];
             snprintf(weight,sizeof(weight),"%d",item_weight(obj,item_parent(obj,&owner)?owner:OBJ_HANDLE_NULL));
-            /* Shrink on small cells so the stack count below stays readable. */
+            /* At the bottom, clear of warnings; above the count of a stack, shrunk on small cells. */
             float size=fonts[0].size,scale=fminf(.85f,fmaxf(.55f,(icon.h-18)/size));
-            fill((SDL_FRect){icon.x,icon.y,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
-            text_draw_scaled(0,weight,icon.x+3,icon.y,SHEET_IVORY,scale);
+            float top=stack?icon.y:icon.y+icon.h-size*scale-3;
+            fill((SDL_FRect){icon.x,top,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
+            text_draw_scaled(0,weight,icon.x+3,top,SHEET_IVORY,scale);
         }
         if(modern_inventory_sale_status(obj)==SALE_SHORT_ON_GOLD) {
             /* Keep the native price quote on hover and the stack count visible. */
