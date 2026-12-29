@@ -371,6 +371,10 @@ static void draw_tactical_preview(void)
     if(p->chance>=0){snprintf(budget,sizeof(budget),"  ·  %s %d%%",game_text(modern_intgame_text(20)),p->chance);SDL_strlcat(detail,budget,sizeof(detail));}
     if(p->kind==1 && p->count>1)SDL_strlcat(detail,"  ·  ",sizeof(detail)),SDL_strlcat(detail,tactical_text(TC_AFTER_MOVE),sizeof(detail));
     if(p->fatigue)SDL_strlcat(detail,"  ·  ",sizeof(detail)),SDL_strlcat(detail,tactical_text(TC_FATIGUE),sizeof(detail));
+    /* The reason starts its own line: no separator in front of it. */
+    static const char separator[] = "  ·  ";
+    if (!strncmp(detail, separator, sizeof(separator) - 1))
+        memmove(detail, detail + sizeof(separator) - 1, strlen(detail) - sizeof(separator) + 2);
     char health[1200]="";
     /* Exact party health is useful while aiming, including a one-point deficit.
      * Read the current engine values; do not predict healing or reveal enemies. */
@@ -414,7 +418,7 @@ static void tactical_button(SDL_FRect r,int action,const char* label,bool select
 {
     button(r,action,"",-1,selected,available);
     if(!control_symbol(r,label,available,selected || (available && inside(r,mouse_x,mouse_y))))
-        button_label(BUTTON_FONT,label,(SDL_FRect){r.x+5,r.y+3,r.w-10,r.h-6},
+        button_label(BUTTON_FONT,label,(SDL_FRect){r.x+3.5f,r.y+3,r.w-7,r.h-6},
             true,menu_control_color(r,selected,available));
 }
 
@@ -424,6 +428,9 @@ static const char* tactical_log_button_text(void)
 {
     const char* label=game_text(modern_intgame_text(1004));
     const char* locale=SDL_getenv("ARCANUM_UI_LANGUAGE");
+    /* A language pack can name the button itself: its journal caption may be long. */
+    const char* name = tr("Journal", "Log");
+    if (locale && strcmp(locale, "off") && strcmp(locale, "en") && strcmp(name, "Log")) return name;
     /* Only abbreviate the stock English caption in this compact control.
      * "off" means use the installed edition, not necessarily English. */
     if((!locale || !strcmp(locale,"off") || !strcmp(locale,"en"))
