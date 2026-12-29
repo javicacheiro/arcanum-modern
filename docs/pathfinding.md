@@ -72,6 +72,20 @@ and verifies arrival after starting travel from that map. It does not write a
 save slot. The world-map sector planner is independent of this local planner.
 
 
+## Running speed
+
+`RunningSpeed` in `modern-ui/settings.ini` (1, 2, 4 or 8; 1 by default) runs the
+ordinary movement step that many times as often for characters the player moves
+and for their followers. Every tile keeps its collision, trap and script checks,
+whatever the frame rate. It applies only while they run, neither concealed nor in
+combat, and never during a map route. Followers match a running guide, at its
+Speed when theirs is lower, and are checked every 100 ms instead of at their next
+AI heartbeat; once it stops they sprint until they are within six tiles. A fight,
+a pending map change or a paused world ends the batch on the current step.
+Footsteps keep their normal cadence. `tests/test_travel_speed.py` drives the
+scheduler at several frame rates; `tests/test_running_speed.py` checks who runs
+faster, the option and its storage.
+
 ## Object interaction approaches
 
 Containers, portals, scenery and corpses use reachable standing tiles rather

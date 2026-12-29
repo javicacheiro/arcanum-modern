@@ -234,6 +234,7 @@ static void hotbar_event(const SDL_Event* event)
     }
 }
 
+static int running_speed=1;
 static bool skip_map_generation;
 static void prepare_maps_manual(const ModernMap* target);
 static void save_settings(void);
@@ -2434,6 +2435,8 @@ enum {
     OPTIONS_BACK_WIDTH = 144,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
+    RUNNING_SPEED_LESS_ACTION = 672,
+    RUNNING_SPEED_MORE_ACTION = 673,
 };
 
 static float options_game_frame_height(float height, float top, float canvas_height)
@@ -2474,7 +2477,7 @@ static void draw_menu(void)
     if(type==MM_WINDOW_NEW_CHAR || type==MM_WINDOW_PREGEN_CHAR) {draw_character_menu();return;}
     if(type==MM_WINDOW_LOAD_GAME || type==MM_WINDOW_SAVE_GAME) {draw_load_menu();return;}
     if(type==MM_WINDOW_CHAREDIT) {draw_character_sheet();return;}
-    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : 830) : 660;
+    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : options_tab == 0 ? 884 : 830) : 660;
     float x = (canvas_w-w)/2, y = (canvas_h-h)/2;
     float frame_h = h;
     if (options && options_tab == 0) {
@@ -2523,8 +2526,8 @@ static void draw_menu(void)
     if(options_tab==3)draw_key_options(ox,y,ow);
     else if(options_tab>=0){
         const char* sections[]={tr("Règles de jeu","Game rules"),tr("Image et messages","Visual effects and messages"),tr("Volume","Volume")};
-        option_section(ox,y+(options_tab==0?137:151),ow,sections[options_tab]);
-        float row=y+(options_tab==0?175:193);
+        option_section(ox,y+(options_tab==0?133:151),ow,sections[options_tab]);
+        float row=y+(options_tab==0?171:193);
         for(int i=0;i<8;i++){
             ModernOption option;
             if(!modern_options_state(i,&option))continue;
@@ -2542,6 +2545,14 @@ static void draw_menu(void)
                 fill((SDL_FRect){bx,row+39,bw*option.value/option.maximum,3},GOLD);
             }
             row+=options_tab==0?33:62;
+            if(options_tab==0 && i==6) {
+                bool enabled=!tig_net_is_active();
+                snprintf(value,sizeof(value),"%d×",running_speed);
+                option_choice(ox,row,ow,tr("Vitesse de course","Running speed"),running_speed>1?value:tr("Normale","Normal"),
+                    RUNNING_SPEED_LESS_ACTION,RUNNING_SPEED_MORE_ACTION,
+                    enabled && running_speed>1,enabled && running_speed<8,enabled);
+                row+=33;
+            }
             if(options_tab==0 && i==1) {
                 bool enabled=!tig_net_is_active();
                 for (int camp=0;camp<2;camp++) {
@@ -3118,6 +3129,13 @@ void modern_ui_menu_tick(void)
             }
         }
         break;
+    case RUNNING_SPEED_LESS_ACTION:
+    case RUNNING_SPEED_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            running_speed=SDL_clamp(action==RUNNING_SPEED_MORE_ACTION?running_speed*2:running_speed/2,1,8);
+            save_settings();
+        }
+        break;
     case EDGE_SCROLL_LESS_ACTION:
     case EDGE_SCROLL_MORE_ACTION:
         if (type == MM_WINDOW_OPTIONS && options_tab < 0 && !modern_graphics.deadline) {
@@ -3491,6 +3509,7 @@ static void save_settings(void)
         ProgressionRules defaults=modern_progression_rules(true);
         fprintf(f,"TextScale=%d\nButtonTextScale=%d\nLevelCap=%d\nXPGain=%d\n",
             text_scale,button_scale,defaults.cap,defaults.rate);
+        fprintf(f,"RunningSpeed=%d\n",running_speed);
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
@@ -3527,6 +3546,7 @@ bool modern_ui_game_text_is_utf8(void)
 static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
+    running_speed=1;
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
@@ -3543,6 +3563,7 @@ static void load_settings(void)
         else if(sscanf(line,"LevelCap=%d",&value)==1 && (value==0 || value==50 || value==100))defaults.cap=value;
         else if(sscanf(line,"XPGain=%d",&value)==1 && value>=25 && value<=100 && value%25==0)defaults.rate=value;
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
+        else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
         else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
@@ -4035,6 +4056,7 @@ bool modern_ui_init(void)
 bool modern_ui_enabled(void) {return enabled;}
 bool modern_ui_take_pause_request(void) {bool requested=pad_pause_request;pad_pause_request=false;return requested;}
 void modern_ui_gamepad_barrier(void) {modern_pad_barrier(&gamepad);}
+int modern_ui_running_speed(void) {return enabled?running_speed:1;}
 
 typedef struct FollowWalk {
     int64_t pc, destination, start_tile;
@@ -4215,6 +4237,13 @@ static bool pad_preview(int64_t actor, int64_t from, int heading, int steps, int
     return true;
 }
 
+/* The stick's routes are three to six tiles long. The fastest run would reach
+ * their end, and stop, before the usual moment to renew them. */
+static int pad_walk_renewal(bool run)
+{
+    return run && running_speed>4 ? 40 : 80;
+}
+
 static bool pad_walk_tick(void)
 {
     static bool walking,running;
@@ -4307,7 +4336,7 @@ static bool pad_walk_tick(void)
         follow_walk.stick=true; /* The stick may keep a route the keys began. */
         return true;
     }
-    retry_at=now+80;
+    retry_at=now+pad_walk_renewal(run);
     int side = remainderf(angle - dir * sector, 8 * sector) >= 0 ? 1 : -1;
     const int candidates[] = {heading, 2*dir, 2*((dir+side+8)&7), 2*((dir-side+8)&7)};
     for(int c=(heading&1)?0:1;c<4;c++) {

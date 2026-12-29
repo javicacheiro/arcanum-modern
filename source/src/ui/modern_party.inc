@@ -50,6 +50,7 @@ static void party_tick(void)
     if(combat_realtime_active())party_menu_obj=0;
     party_count=modern_followers_get(party_members,128);
     modern_party_follow_tick(party_members,party_count);
+    modern_party_catch_up_tick(party_members,party_count);
     int comp_rows=party_companion_rows();
     int pages=(party_count+comp_rows-1)/comp_rows;
     if(party_page>=pages)party_page=pages>0?pages-1:0;

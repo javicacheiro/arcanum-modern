@@ -100,7 +100,10 @@ bool anim_fidget_timeevent_process(TimeEvent* timeevent);
 void sub_430460(void);
 void sub_430490(int64_t obj, int offset_x, int offset_y);
 bool get_always_run(int64_t obj);
+int64_t anim_pace_guide(int64_t obj, int64_t followed);
 void set_always_run(bool value);
+/* How many movement steps the party's running fits in the time of one. */
+int anim_running_boost(int64_t obj, int64_t followed);
 bool anim_goal_animate(int64_t obj, int anim);
 void sub_432D90(int64_t obj);
 void anim_play_blood_splotch_fx(int64_t obj, int blood_splotch_type, int damage_type, CombatContext* combat);

@@ -43,6 +43,8 @@ bool modern_map_position_coords(int* west,int* south);
 void modern_map_local_mouse(int x,int y,int event,int radius);
 void* modern_map_local_tile(int index);
 void modern_map_local_tile_release(int index);
+/* The actor travelling a local-map route, or null. */
+int64_t modern_map_travel_actor(void);
 void modern_map_route_clear(void);
 void modern_map_route_tick(void);
 void modern_map_route_cancel_tracking(void);

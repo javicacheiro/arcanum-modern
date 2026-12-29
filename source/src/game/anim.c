@@ -2,6 +2,7 @@
 #include "game/modern_weapons.h"
 #include "ui/follower_ui.h"
 #include "ui/modern_ui.h"
+#include "ui/wmap_ui.h"
 
 #include <stdio.h>
 #include <errno.h>
@@ -250,6 +251,14 @@ static bool sub_42FFE0(AnimRunInfo* run_info);
 static int sub_4302D0(LocRect* loc_rect, ObjectList* objects);
 static bool sub_4303D0(int64_t obj);
 static bool sub_4305D0(AnimRunInfo* run_info);
+static int64_t anim_followed(AnimRunInfo* run_info);
+static int anim_travel_boost(AnimRunInfo* run_info);
+static unsigned int anim_travel_pause(AnimRunInfo* run_info);
+static unsigned int anim_speed_pause(int64_t obj, int speed);
+static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due);
+
+/* Bounds fast travel work per tick; each step takes several state-machine loops. */
+enum { ANIM_TRAVEL_MAX_STEPS = 16 };
 static bool sub_430F20(AnimRunInfo* run_info);
 static int sub_430FC0(AnimRunInfo* run_info);
 static bool sub_431130(AnimRunInfo* run_info);
@@ -3595,6 +3604,8 @@ bool anim_timeevent_process(TimeEvent* timeevent)
     int delay;
     bool err = false;
     int num_loops = 0;
+    DateTime travel_due = timeevent->datetime;
+    int travel_steps = 0;
 
     if (dword_5E34F4) {
         anim_goal_interrupt_all_goals_of_priority(3);
@@ -3685,6 +3696,7 @@ bool anim_timeevent_process(TimeEvent* timeevent)
 
         sub_423540(run_info);
 
+        bool moved = goal_subnode->func == sub_4305D0;
         bool rc = goal_subnode->func(run_info);
 
         sub_423550(run_info, rc);
@@ -3790,10 +3802,30 @@ bool anim_timeevent_process(TimeEvent* timeevent)
             run_info->current_state = state_change - 1;
         }
 
+        /* New events wait for the next tick, so a shorter delay alone would tie
+         * fast travel to the frame rate. Run every step that is already due. */
+        if (moved && rc && delay == -2 && (run_info->flags & 0x10003) == 0x01) {
+            int boost = anim_travel_boost(run_info);
+            if (boost > 1) {
+                DateTime now = timeevent_anim_time_get();
+                datetime_add_milliseconds(&travel_due, 8 * anim_travel_pause(run_info) / boost);
+                if (datetime_compare(&now, &travel_due) >= 0) {
+                    if (++travel_steps < ANIM_TRAVEL_MAX_STEPS) {
+                        err = false;
+                        continue;
+                    }
+                    /* Drop the backlog after a long stall. */
+                    travel_due = now;
+                }
+                dword_5A5978 = -1;
+                return anim_schedule_at(run_info, &travel_due);
+            }
+        }
+
         if (delay != 0) {
             err = true;
             if (delay == -2) {
-                delay = run_info->pause_time.milliseconds;
+                delay = moved ? anim_travel_pause(run_info) : run_info->pause_time.milliseconds;
                 break;
             }
 
@@ -3848,6 +3880,56 @@ bool anim_timeevent_process(TimeEvent* timeevent)
     }
 
     return true;
+}
+
+/* Following replaces its own goal with a move near the target, but keeps the
+ * flag of an automatic movement. */
+static int64_t anim_followed(AnimRunInfo* run_info)
+{
+    AnimGoalData* goal = &(run_info->goals[0]);
+    bool following = goal->type == AG_FOLLOW
+        || ((goal->type == AG_MOVE_NEAR_OBJ || goal->type == AG_RUN_NEAR_OBJ)
+            && (goal->params[AGDATA_FLAGS_DATA].data & 0x1000) != 0);
+    return following ? goal->params[AGDATA_TARGET_OBJ].obj : OBJ_HANDLE_NULL;
+}
+
+/* Fast travel: how many movement steps fit in the time of one. A pending map
+ * change or a paused world ends the batch. */
+static int anim_travel_boost(AnimRunInfo* run_info)
+{
+    if (teleport_is_pending() || sub_45B300()) return 1;
+    return anim_running_boost(run_info->anim_obj, anim_followed(run_info));
+}
+
+/* Whose pace a follower keeps during fast travel, or null. */
+int64_t anim_pace_guide(int64_t obj, int64_t followed)
+{
+    if (followed == OBJ_HANDLE_NULL) return OBJ_HANDLE_NULL;
+    return anim_running_boost(obj, followed) > 1 ? combat_input_actor() : OBJ_HANDLE_NULL;
+}
+
+/* The pause of a movement step. During fast travel a slower follower moves
+ * with its guide's Speed, so the boost does not multiply their difference. */
+static unsigned int anim_travel_pause(AnimRunInfo* run_info)
+{
+    unsigned int own = run_info->pause_time.milliseconds;
+    int64_t guide = anim_pace_guide(run_info->anim_obj, anim_followed(run_info));
+    if (guide == OBJ_HANDLE_NULL) return own;
+    unsigned int pace = anim_speed_pause(run_info->anim_obj, stat_level_get(guide, STAT_SPEED));
+    return pace < own ? pace : own;
+}
+
+/* Schedule at an exact animation time instead of a delay from the current tick. */
+static bool anim_schedule_at(AnimRunInfo* run_info, DateTime* due)
+{
+    TimeEvent timeevent;
+
+    timeevent.type = TIMEEVENT_TYPE_ANIM;
+    timeevent.params[0].integer_value = run_info->id.slot_num;
+    timeevent.params[1].integer_value = run_info->id.unique_id;
+    timeevent.params[2].integer_value = 1111;
+    run_info->next_ping_time = *due;
+    return timeevent_add_base(&timeevent, due);
 }
 
 // 0x423C80
@@ -10777,22 +10859,22 @@ void sub_42EDC0(AnimRunInfo* run_info, int64_t obj, tig_art_id_t* art_id_ptr, bo
 // 0x42EE90
 void sub_42EE90(int64_t obj, DateTime* pause_time)
 {
-    int speed;
-    tig_art_id_t art_id;
-    int ms;
-
     ASSERT(obj != OBJ_HANDLE_NULL); // 11052, "obj != OBJ_HANDLE_NULL"
     ASSERT(pause_time != NULL); // 11053, "pPauseTime != NULL"
 
-    speed = stat_level_get(obj, STAT_SPEED);
-    art_id = obj_field_int32_get(obj, OBJ_F_CURRENT_AID);
-    ms = 1000 / sub_437990(obj, art_id, speed);
+    pause_time->milliseconds = anim_speed_pause(obj, stat_level_get(obj, STAT_SPEED));
+}
+
+/* The pause between two frames of the critter's current animation at a Speed. */
+static unsigned int anim_speed_pause(int64_t obj, int speed)
+{
+    int ms = 1000 / sub_437990(obj, obj_field_int32_get(obj, OBJ_F_CURRENT_AID), speed);
     if (ms < 30) {
         ms = 30;
     } else if (ms > 800) {
         ms = 800;
     }
-    pause_time->milliseconds = ms;
+    return ms;
 }
 
 // 0x42EF60
@@ -11545,6 +11627,39 @@ void sub_430490(int64_t obj, int offset_x, int offset_y)
     object_set_offset(obj, offset_x, offset_y + dword_5DE6E4);
 }
 
+enum { ANIM_FOLLOW_SPRINT_DISTANCE = 6 };
+
+static bool anim_is_running(int64_t obj)
+{
+    return tig_art_id_anim_get(obj_field_int32_get(obj, OBJ_F_CURRENT_AID)) == TIG_ART_ANIM_RUN
+        && !critter_is_concealed(obj);
+}
+
+/* Only the party runs faster, and only while the hero is out of combat. A map
+ * route keeps its own pace. */
+int anim_running_boost(int64_t obj, int64_t followed)
+{
+    int speed = modern_ui_running_speed();
+    int64_t pc = player_get_local_pc_obj();
+    if (speed <= 1 || pc == OBJ_HANDLE_NULL || tig_net_is_active() || combat_turn_based_is_active()
+        || combat_critter_is_combat_mode_active(pc) || combat_critter_is_combat_mode_active(obj)
+        || modern_map_travel_actor() != OBJ_HANDLE_NULL) {
+        return 1;
+    }
+
+    if (followed == OBJ_HANDLE_NULL) {
+        return (combat_player_controls(obj) || modern_party_detached(obj)) && anim_is_running(obj) ? speed : 1;
+    }
+
+    if ((obj != pc && critter_pc_leader_get(obj) != pc) || critter_is_concealed(obj)) return 1;
+
+    /* Followers match a running guide even over their short walks, then sprint
+     * until they are near once the guide stops or slows down. */
+    int64_t guide = combat_input_actor();
+    if (guide != OBJ_HANDLE_NULL && anim_is_running(guide)) return speed;
+    return anim_is_running(obj) && object_dist(obj, followed) > ANIM_FOLLOW_SPRINT_DISTANCE ? speed : 1;
+}
+
 // 0x4304C0
 bool get_always_run(int64_t obj)
 {
@@ -11709,7 +11824,10 @@ bool sub_4305D0(AnimRunInfo* run_info)
                 frame = tig_art_id_frame_get(art_id);
                 if (frame == 3 || frame == 8) {
                     int64_t listener = player_get_local_pc_obj();
-                    if (listener != OBJ_HANDLE_NULL && object_dist(obj, listener) <= 10) {
+                    /* A faster run keeps the normal cadence of steps. */
+                    int boost = anim_running_boost(obj, anim_followed(run_info));
+                    if (listener != OBJ_HANDLE_NULL && object_dist(obj, listener) <= 10
+                        && run_info->path.curr % boost == 0) {
                         sound_id = sfx_critter_sound(obj, CRITTER_SOUND_FOOTSTEPS);
                         gsound_play_sfx_on_obj(sound_id, 1, obj);
                     }

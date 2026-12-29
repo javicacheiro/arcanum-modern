@@ -51,6 +51,7 @@ static char search[64];
 #define modern_intgame_action(action) modern_ui_journal_open()
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
+static int running_speed;
 typedef enum { GAME_TEXT_CP1252, GAME_TEXT_CP1250, GAME_TEXT_CP1251, GAME_TEXT_UTF8 } GameTextEncoding;
 #define parse_game_encoding(name) game_text_encoding_is_utf8(name)
 #define inventory_search_focus(on) (inventory_searching=(on))
