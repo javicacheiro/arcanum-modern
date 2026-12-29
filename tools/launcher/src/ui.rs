@@ -131,7 +131,7 @@ impl Controls {
 
     fn action(&mut self, action: &str) {
         let v = self.app.snapshot();
-        if v.phase == Phase::OfferFrenchPack && self.view.phase != v.phase && action != "quit" {
+        if matches!(v.phase, Phase::OfferUpdate | Phase::OfferFrenchPack) && self.view.phase != v.phase && action != "quit" {
             return;
         }
         match action {
@@ -363,6 +363,68 @@ mod tests {
         ui.action("quit");
         assert_eq!(ui.app.phase(), Phase::Awaiting(Offer::EnglishHotfix));
         assert!(ui.app.stopped());
+        Ok(())
+    }
+
+    #[test]
+    fn update_question_needs_a_deliberate_answer() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        for (action, phase) in [
+            ("install", Phase::Downloading),
+            ("auto", Phase::Downloading),
+            ("play", Phase::Skipped),
+        ] {
+            let mut ui = controls(tmp.path());
+            ui.action("play"); // Skip requested while the question is on its way.
+            ui.app.set_phase(Phase::OfferUpdate);
+            ui.action(action); // Sent before the question was displayed.
+            assert_eq!(ui.app.phase(), Phase::OfferUpdate);
+            ui.ready_at = Some(Instant::now() - Duration::from_secs(60));
+            assert!(ui.tick() == Next::Wait && !ui.play);
+            assert!(ui.renderer_state().starts_with("0 true true true 1 0 "));
+            assert!(ui.renderer_language().starts_with("1 0\n"));
+
+            // Replacing files must wait for a language change in progress.
+            ui.app.set(|v| v.pack.working = true);
+            ui.action(action);
+            assert_eq!(ui.app.phase(), Phase::OfferUpdate);
+            ui.app.set(|v| v.pack.working = false);
+
+            ui.action(action);
+            assert_eq!(ui.app.phase(), phase);
+            assert_eq!(ui.app.cancelled(), action == "play");
+            assert!(ui.prefs.auto_play && ui.tick() == Next::Wait);
+        }
+        let mut ui = controls(tmp.path());
+        ui.app.set_phase(Phase::OfferUpdate);
+        ui.action("quit");
+        assert_eq!(ui.app.phase(), Phase::OfferUpdate);
+        assert!(ui.app.stopped());
+        Ok(())
+    }
+
+    #[test]
+    fn language_can_change_while_the_update_question_is_open() -> Result<()> {
+        let _labels = crate::TEST_LABELS.lock().unwrap();
+        let tmp = tempfile::tempdir()?;
+        std::fs::create_dir(tmp.path().join("modern-ui"))?;
+        let mut ui = controls(tmp.path());
+        ui.prefs.language = "fr".into();
+        ui.app.set_phase(Phase::OfferUpdate);
+        assert!(ui.tick() == Next::Wait);
+        for command in ["game-language", "pick:local:off"] {
+            ui.action(command);
+            let start = Instant::now();
+            while ui.app.snapshot().pack.working {
+                assert!(start.elapsed() < Duration::from_secs(3));
+                thread::sleep(Duration::from_millis(10));
+            }
+            assert!(ui.tick() == Next::Wait);
+            assert_eq!(ui.view.pack.picker_open, command == "game-language");
+        }
+        assert_eq!(ui.prefs.language, "en");
+        assert_eq!(ui.view.play_label(&ui.prefs.language), "Not now");
+        assert_eq!(ui.app.phase(), Phase::OfferUpdate);
         Ok(())
     }
 

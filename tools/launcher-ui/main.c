@@ -274,7 +274,11 @@ static void read_state(const char* path)
     SDL_free(parsed); parsed = next;
     read_note_styles(next_tab == 0 ? fields[0] : "", fields[6]);
     read_chrome_labels(fields[0]);
-    if (offer != next_offer || packs_tab != (next_tab == 2)) {scroll_line=0;focus_item=0;}
+    if (offer != next_offer || packs_tab != (next_tab == 2)) {
+        scroll_line=0;
+        // Typing must not answer an offer that appears behind the feedback form.
+        if (!feedback_tab || next_tab != 1 || (focus_item != MESSAGE && focus_item != EMAIL)) focus_item=0;
+    }
     if(picker_tab!=(next_tab==3)){picker_scroll=picker_index=0;focus_item=2;}
     percent=next_percent;offer=next_offer;packs_tab=next_tab==2;picker_tab=next_tab==3;feedback_tab=next_tab==1;
     community_available=next_available;community_busy=next_busy;language=next_language;
@@ -864,12 +868,13 @@ int main(int argc,char** argv)
     bool check_picker = argc==5 && strcmp(argv[4],"--check-picker")==0;
     bool check_picker_layout = argc==5 && strcmp(argv[4],"--check-picker-layout")==0;
     bool check_links = argc==5 && strcmp(argv[4],"--check-links")==0;
+    bool check_offer = argc==5 && strcmp(argv[4],"--check-offer")==0;
     bool check_feedback = argc==5 && strcmp(argv[4],"--check-feedback")==0;
     bool fit = argc>=6 && strcmp(argv[4],"--check-label-fit")==0;
     bool sequence = fit || (argc>=6 && strcmp(argv[4],"--check-label-states")==0);
     int next_state=5;
     const char* state_path=argv[1];
-    bool check = check_resize || check_picker || check_picker_layout || check_feedback || check_links || sequence
+    bool check = check_resize || check_picker || check_picker_layout || check_feedback || check_links || check_offer || sequence
         || (argc==5 && strcmp(argv[4],"--check-render")==0);
     if(argc!=4 && !check)return 2;
     if(!SDL_Init(SDL_INIT_VIDEO)){fprintf(stderr,"%s\n",SDL_GetError());return 1;}
@@ -966,6 +971,26 @@ int main(int argc,char** argv)
                     || !SDL_PushEvent(&click)) return 1;
             }
         }
+        if (check_offer) {
+            // Tab from Play to Install. Only fresh presses may answer.
+            SDL_Event events[] = {
+                { .key = { .type = SDL_EVENT_KEY_DOWN, .key = SDLK_RETURN, .repeat = true } },
+                { .key = { .type = SDL_EVENT_KEY_DOWN, .key = SDLK_RETURN } },
+                { .key = { .type = SDL_EVENT_KEY_DOWN, .key = SDLK_TAB } },
+                { .key = { .type = SDL_EVENT_KEY_DOWN, .key = SDLK_SPACE, .repeat = true } },
+                { .key = { .type = SDL_EVENT_KEY_DOWN, .key = SDLK_SPACE } },
+            };
+            for (size_t i = 0; i < SDL_arraysize(events); i++)
+                if (!SDL_PushEvent(&events[i])) return 1;
+            const SDL_FRect buttons[] = {install_button, play_button};
+            for (size_t i = 0; i < SDL_arraysize(buttons); i++) {
+                SDL_Event click = { .button = { .type = SDL_EVENT_MOUSE_BUTTON_UP,
+                    .button = SDL_BUTTON_LEFT, .windowID = SDL_GetWindowID(window) } };
+                if (!SDL_RenderCoordinatesToWindow(renderer, buttons[i].x + buttons[i].w/2,
+                        buttons[i].y + buttons[i].h/2, &click.button.x, &click.button.y)
+                    || !SDL_PushEvent(&click)) return 1;
+            }
+        }
         if (check_resize && !probe_resize(window)) return 1;
         if(fit) {
             // Route a hidden-window synthetic click through the real hit test.
@@ -1010,7 +1035,8 @@ int main(int argc,char** argv)
                 }
             }
             else if(event.type==SDL_EVENT_KEY_DOWN){
-                if ((focus_item >= FIRST_LINK || (feedback_tab && focus_item == SEND)) && event.key.repeat &&
+                // A held key must not answer the next offer or skip an accepted update.
+                if ((focus_item <= 1 || focus_item >= FIRST_LINK || (feedback_tab && focus_item == SEND)) && event.key.repeat &&
                     (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) continue;
                 switch (event.key.key) {
                 case SDLK_ESCAPE:
