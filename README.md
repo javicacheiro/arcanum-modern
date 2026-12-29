@@ -417,6 +417,11 @@ replacement is abandoned without waiting for it at game shutdown.
 Long labels wrap or show their full text on hover. The original interface (F9)
 keeps its native fonts.
 
+In **Options → Game**, **Running speed** makes the party run at the normal pace
+(default) or 2×, 4× or 8× as fast. It applies whenever you run outside combat;
+walking, sneaking, map routes, fights and multiplayer keep their pace. At high
+speeds you can pass enemies before they react.
+
 In **Options → Game**, choose the progression rules for single-player games.
 Changes from the main menu set defaults for new games. Changes during play
 are stored with your next save. Older saves start uncapped at 100% XP gain.

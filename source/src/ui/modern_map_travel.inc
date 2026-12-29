@@ -126,3 +126,5 @@ void modern_map_route_tick(void)
         modern_map_route_cancel_tracking();town_route_feedback();
     }
 }
+
+int64_t modern_map_travel_actor(void) {return town_travel_actor;}

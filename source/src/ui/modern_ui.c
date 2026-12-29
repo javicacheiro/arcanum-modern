@@ -234,6 +234,7 @@ static void hotbar_event(const SDL_Event* event)
     }
 }
 
+static int running_speed=1;
 static bool skip_map_generation;
 static void prepare_maps_manual(const ModernMap* target);
 static void save_settings(void);
@@ -2472,6 +2473,8 @@ enum {
     PERIODIC_MINUTES_ACTION = 694,
     PERIODIC_SAVES_ACTION = 696,
     ARRIVAL_SAVES_ACTION = 698,
+    RUNNING_SPEED_LESS_ACTION = 672,
+    RUNNING_SPEED_MORE_ACTION = 673,
 };
 
 #include "modern_saves_options.inc"
@@ -2590,6 +2593,13 @@ static void draw_menu(void)
                 if(option_boolean_file!=MES_FILE_HANDLE_INVALID && mes_search(option_boolean_file,&entry))state=game_text(entry.str);
                 option_choice(ox,row,ow,tr("Fin de combat automatique","Combat ends automatically"),state,
                     COMBAT_END_LESS_ACTION,COMBAT_END_MORE_ACTION,available,available,available);
+                row+=OPTIONS_GAME_ROW;
+            if(options_tab==0 && i==6) {
+                bool enabled=!tig_net_is_active();
+                snprintf(value,sizeof(value),"%d×",running_speed);
+                option_choice(ox,row,ow,tr("Vitesse de course","Running speed"),running_speed>1?value:tr("Normale","Normal"),
+                    RUNNING_SPEED_LESS_ACTION,RUNNING_SPEED_MORE_ACTION,
+                    enabled && running_speed>1,enabled && running_speed<8,enabled);
                 row+=OPTIONS_GAME_ROW;
             }
             if(options_tab==0 && i==1) {
@@ -3166,6 +3176,11 @@ void modern_ui_menu_tick(void)
         if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
             settings_set_value(&settings,MODERN_COMBAT_END_KEY,!settings_get_value(&settings,MODERN_COMBAT_END_KEY));
             settings_save(&settings);
+    case RUNNING_SPEED_LESS_ACTION:
+    case RUNNING_SPEED_MORE_ACTION:
+        if(type==MM_WINDOW_OPTIONS && options_tab==0 && !tig_net_is_active()) {
+            running_speed=SDL_clamp(action==RUNNING_SPEED_MORE_ACTION?running_speed*2:running_speed/2,1,8);
+            save_settings();
         }
         break;
     case EDGE_SCROLL_LESS_ACTION:
@@ -3551,6 +3566,7 @@ static void save_settings(void)
         ProgressionRules defaults=modern_progression_rules(true);
         fprintf(f,"TextScale=%d\nButtonTextScale=%d\nLevelCap=%d\nXPGain=%d\n",
             text_scale,button_scale,defaults.cap,defaults.rate);
+        fprintf(f,"RunningSpeed=%d\n",running_speed);
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
@@ -3590,6 +3606,7 @@ bool modern_ui_game_text_is_utf8(void)
 static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
+    running_speed=1;
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;tactical_log_filter=LOG_ALL;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
@@ -3608,6 +3625,7 @@ static void load_settings(void)
         else if(sscanf(line,"LevelCap=%d",&value)==1 && (value==0 || value==50 || value==100))defaults.cap=value;
         else if(sscanf(line,"XPGain=%d",&value)==1 && value>=25 && value<=100 && value%25==0)defaults.rate=value;
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
+        else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
         else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
@@ -4099,6 +4117,7 @@ bool modern_ui_enabled(void) {return enabled;}
 int modern_ui_travel_speed(void) {return enabled?travel_speed:0;}
 bool modern_ui_take_pause_request(void) {bool requested=pad_pause_request;pad_pause_request=false;return requested;}
 void modern_ui_gamepad_barrier(void) {modern_pad_barrier(&gamepad);}
+int modern_ui_running_speed(void) {return enabled?running_speed:1;}
 
 typedef struct FollowWalk {
     int64_t pc, destination, start_tile;
@@ -4279,6 +4298,13 @@ static bool pad_preview(int64_t actor, int64_t from, int heading, int steps, int
     return true;
 }
 
+/* The stick's routes are three to six tiles long. The fastest run would reach
+ * their end, and stop, before the usual moment to renew them. */
+static int pad_walk_renewal(bool run)
+{
+    return run && running_speed>4 ? 40 : 80;
+}
+
 static bool pad_walk_tick(void)
 {
     static bool walking,running;
@@ -4371,7 +4397,7 @@ static bool pad_walk_tick(void)
         follow_walk.stick=true; /* The stick may keep a route the keys began. */
         return true;
     }
-    retry_at=now+80;
+    retry_at=now+pad_walk_renewal(run);
     int side = remainderf(angle - dir * sector, 8 * sector) >= 0 ? 1 : -1;
     const int candidates[] = {heading, 2*dir, 2*((dir+side+8)&7), 2*((dir-side+8)&7)};
     for(int c=(heading&1)?0:1;c<4;c++) {

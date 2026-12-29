@@ -57,6 +57,8 @@ bool modern_ui_enabled(void);
 int modern_ui_travel_speed(void);
 bool modern_ui_take_pause_request(void);
 void modern_ui_gamepad_barrier(void);
+/* Running speed outside combat, as a multiple of the native pace: 1, 2, 4 or 8. */
+int modern_ui_running_speed(void);
 void modern_mainmenu_pause_start(void);
 void modern_tutorial_load(void);
 bool modern_tutorial_skip_movie(const char* path);

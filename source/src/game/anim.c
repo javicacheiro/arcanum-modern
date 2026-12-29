@@ -3899,6 +3899,7 @@ static int anim_travel_boost(AnimRunInfo* run_info)
 {
     if (teleport_is_pending() || sub_45B300()) return 1;
     return modern_map_travel_boost(run_info->anim_obj, anim_followed(run_info));
+    return anim_running_boost(run_info->anim_obj, anim_followed(run_info));
 }
 
 /* Whose pace a follower keeps during fast travel, or null. */
@@ -3906,6 +3907,7 @@ int64_t anim_pace_guide(int64_t obj, int64_t followed)
 {
     if (followed == OBJ_HANDLE_NULL) return OBJ_HANDLE_NULL;
     return modern_map_travel_guide(obj, followed);
+    return anim_running_boost(obj, followed) > 1 ? combat_input_actor() : OBJ_HANDLE_NULL;
 }
 
 /* The pause of a movement step. During fast travel a slower follower moves
@@ -11627,6 +11629,39 @@ void sub_430490(int64_t obj, int offset_x, int offset_y)
     object_set_offset(obj, offset_x, offset_y + dword_5DE6E4);
 }
 
+enum { ANIM_FOLLOW_SPRINT_DISTANCE = 6 };
+
+static bool anim_is_running(int64_t obj)
+{
+    return tig_art_id_anim_get(obj_field_int32_get(obj, OBJ_F_CURRENT_AID)) == TIG_ART_ANIM_RUN
+        && !critter_is_concealed(obj);
+}
+
+/* Only the party runs faster, and only while the hero is out of combat. A map
+ * route keeps its own pace. */
+int anim_running_boost(int64_t obj, int64_t followed)
+{
+    int speed = modern_ui_running_speed();
+    int64_t pc = player_get_local_pc_obj();
+    if (speed <= 1 || pc == OBJ_HANDLE_NULL || tig_net_is_active() || combat_turn_based_is_active()
+        || combat_critter_is_combat_mode_active(pc) || combat_critter_is_combat_mode_active(obj)
+        || modern_map_travel_actor() != OBJ_HANDLE_NULL) {
+        return 1;
+    }
+
+    if (followed == OBJ_HANDLE_NULL) {
+        return (combat_player_controls(obj) || modern_party_detached(obj)) && anim_is_running(obj) ? speed : 1;
+    }
+
+    if ((obj != pc && critter_pc_leader_get(obj) != pc) || critter_is_concealed(obj)) return 1;
+
+    /* Followers match a running guide even over their short walks, then sprint
+     * until they are near once the guide stops or slows down. */
+    int64_t guide = combat_input_actor();
+    if (guide != OBJ_HANDLE_NULL && anim_is_running(guide)) return speed;
+    return anim_is_running(obj) && object_dist(obj, followed) > ANIM_FOLLOW_SPRINT_DISTANCE ? speed : 1;
+}
+
 // 0x4304C0
 bool get_always_run(int64_t obj)
 {
@@ -11791,7 +11826,10 @@ bool sub_4305D0(AnimRunInfo* run_info)
                 frame = tig_art_id_frame_get(art_id);
                 if (frame == 3 || frame == 8) {
                     int64_t listener = player_get_local_pc_obj();
-                    if (listener != OBJ_HANDLE_NULL && object_dist(obj, listener) <= 10) {
+                    /* A faster run keeps the normal cadence of steps. */
+                    int boost = anim_running_boost(obj, anim_followed(run_info));
+                    if (listener != OBJ_HANDLE_NULL && object_dist(obj, listener) <= 10
+                        && run_info->path.curr % boost == 0) {
                         sound_id = sfx_critter_sound(obj, CRITTER_SOUND_FOOTSTEPS);
                         gsound_play_sfx_on_obj(sound_id, 1, obj);
                     }

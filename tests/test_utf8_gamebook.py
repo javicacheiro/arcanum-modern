@@ -192,6 +192,7 @@ code += '\n' + '\n'.join(function(written, name) for name in (
 code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 
 code += r'''
+static int running_speed;
 typedef struct {int cap,rate;} ProgressionRules;
 static int text_scale,button_scale;
 static bool map_exits_visible;
