@@ -116,6 +116,7 @@ typedef struct {float x,y,length;} ModernPadVector;
 static struct {bool enabled,active,focused;ModernPadVector left;} gamepad={true,true,true,{0,0,0}};
 static WmapRoute wmap_ui_routes[1];
 static int wmap_ui_worldmap_mes_file;
+static bool dialog_ui_is_local_pc_in_dialog(void){return false;}
 static bool view_sliding,follow_camera,menu_suspended,pad_radial,keys[4];
 static unsigned follow_walk_taps;
 static int64_t selected,positions[3],origin_x,origin_y;

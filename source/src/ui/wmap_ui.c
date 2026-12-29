@@ -34,6 +34,7 @@
 #include "game/tile.h"
 #include "game/ui.h"
 #include "ui/anim_ui.h"
+#include "ui/dialog_ui.h"
 #include "ui/intgame.h"
 #include "ui/textedit_ui.h"
 #include "ui/types.h"

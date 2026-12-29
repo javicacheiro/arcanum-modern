@@ -56,6 +56,8 @@ void modern_map_route_tick(void)
         || combat_turn_based_is_active() || combat_critter_is_combat_mode_active(actor)) {
         modern_map_route_cancel_tracking();return;
     }
+    /* Someone started a conversation on the way: nothing blocks the path. */
+    if(dialog_ui_is_local_pc_in_dialog()){modern_map_route_cancel_tracking();return;}
     int64_t input=combat_input_actor();
     if(input!=actor){
         combat_log_control(actor,input,"town_route_control_changed");
