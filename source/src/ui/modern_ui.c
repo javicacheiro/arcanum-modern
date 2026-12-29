@@ -238,6 +238,8 @@ static bool skip_map_generation;
 static void prepare_maps_manual(const ModernMap* target);
 static void save_settings(void);
 static void load_settings(void);
+enum { TRAVEL_SPEED_DEFAULT=1 };
+static int travel_speed=TRAVEL_SPEED_DEFAULT;
 static bool settings_loaded;
 static char configured_encoding[GAME_TEXT_ENCODING_NAME_CAPACITY];
 static const char* encoding_source;
@@ -3555,6 +3557,7 @@ static void save_settings(void)
         fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
         fprintf(f,"LogFilter=%d\n",tactical_log_filter);
         fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
+        fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3590,6 +3593,7 @@ static void load_settings(void)
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
     inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;tactical_log_filter=LOG_ALL;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
+    travel_speed=TRAVEL_SPEED_DEFAULT;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3611,6 +3615,7 @@ static void load_settings(void)
         else if(sscanf(line,"InventorySort=%1d %c",&value,&trailing)==1)modern_inventory_sort_set(value);
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;
+        else if(sscanf(line,"MapTravelSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))travel_speed=value;
     }
     if (file) fclose(file);
     const char* env = SDL_getenv(GAME_TEXT_ENCODING_ENV);
@@ -4091,6 +4096,7 @@ bool modern_ui_init(void)
 }
 
 bool modern_ui_enabled(void) {return enabled;}
+int modern_ui_travel_speed(void) {return enabled?travel_speed:0;}
 bool modern_ui_take_pause_request(void) {bool requested=pad_pause_request;pad_pause_request=false;return requested;}
 void modern_ui_gamepad_barrier(void) {modern_pad_barrier(&gamepad);}
 

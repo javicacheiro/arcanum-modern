@@ -2,12 +2,16 @@ static int64_t town_travel_actor,town_travel_destination;
 static int64_t* town_travel_points;
 static int town_travel_count,town_travel_next,town_travel_map;
 static Uint64 town_travel_idle_since;
+/* After an arrival, the traveller whose companions may still be on their way. */
+static int64_t town_arrived_actor;
+static Uint64 town_arrived_until;
+enum {TOWN_ARRIVAL_WAIT_MS=10000,TOWN_CATCH_UP_DISTANCE=7,TOWN_CATCH_UP_LIMIT=3};
 
 void modern_map_route_cancel_tracking(void)
 {
     free(town_travel_points);town_travel_points=NULL;
     town_travel_count=town_travel_next=0;
-    town_travel_actor=OBJ_HANDLE_NULL;town_travel_idle_since=0;
+    town_travel_actor=town_arrived_actor=OBJ_HANDLE_NULL;town_travel_idle_since=0;
 }
 
 static void town_route_feedback(void)
@@ -15,6 +19,41 @@ static void town_route_feedback(void)
     MesFileEntry entry={.num=610};mes_get_msg(wmap_ui_worldmap_mes_file,&entry);
     UiMessage message={.type=UI_MSG_TYPE_FEEDBACK,.str=entry.str};
     intgame_message_window_display_msg(&message);
+}
+
+/* 1x is the usual pace, which follows Always Run. 2x runs; faster speeds add movement steps. */
+static bool town_route_move(int64_t actor,int64_t to)
+{
+    int speed=tig_net_is_active()?0:modern_ui_travel_speed();
+    if(speed<2)return anim_goal_move_to_tile(actor,to);
+    if(critter_encumbrance_level_get(actor)<ENCUMBRANCE_LEVEL_SIGNIFICANT)
+        return anim_goal_run_to_tile(actor,to);
+    return anim_goal_walk_to_tile(actor,to);
+}
+
+int64_t modern_map_travel_guide(int64_t obj,int64_t followed)
+{
+    int64_t guide=town_travel_actor?town_travel_actor:town_arrived_actor;
+    if(!guide || modern_ui_travel_speed()<2 || tig_net_is_active() || combat_turn_based_is_active())return OBJ_HANDLE_NULL;
+    if(!town_travel_actor && (obj==guide || combat_input_actor()!=guide || map_current_map()!=town_travel_map
+        || SDL_GetTicks()>=town_arrived_until
+        || obj_field_int64_get(guide,OBJ_F_LOCATION)!=town_travel_destination))return OBJ_HANDLE_NULL;
+    int64_t pc=player_get_local_pc_obj();
+    if(obj!=guide && (!followed || (obj!=pc && critter_pc_leader_get(obj)!=pc)))return OBJ_HANDLE_NULL;
+    if(combat_critter_is_combat_mode_active(guide) || combat_critter_is_combat_mode_active(obj))return OBJ_HANDLE_NULL;
+    return guide;
+}
+
+int modern_map_travel_boost(int64_t obj,int64_t followed)
+{
+    int64_t guide=modern_map_travel_guide(obj,followed);
+    if(!guide)return 1;
+    int boost=modern_ui_travel_speed()/2;
+    if(obj==guide)return boost;
+    /* A companion too loaded to run, or held up on the way, closes the gap: one
+     * more share of steps for every few tiles behind. */
+    int64_t behind=object_dist(obj,guide)/TOWN_CATCH_UP_DISTANCE;
+    return boost*(1+(int)(behind<TOWN_CATCH_UP_LIMIT?behind:TOWN_CATCH_UP_LIMIT));
 }
 
 static bool modern_town_route_start(void)
@@ -36,7 +75,7 @@ static bool modern_town_route_start(void)
     int64_t* points=malloc((size_t)route->length*sizeof(*points));
     if(!points){town_route_feedback();return true;}
     for(int i=0;i<route->length;i++)points[i]=route->waypoints[i].loc;
-    if(!anim_goal_move_to_tile(actor,points[0])) {
+    if(!town_route_move(actor,points[0])) {
         free(points);town_route_feedback();return true;
     }
     modern_map_route_cancel_tracking();
@@ -67,10 +106,14 @@ void modern_map_route_tick(void)
        avoids the native animation stack's six-waypoint limit. */
     if(sub_423300(actor,NULL) && !anim_is_idle(actor)){town_travel_idle_since=0;return;}
     if(obj_field_int64_get(actor,OBJ_F_LOCATION)==town_travel_destination) {
-        if(town_travel_next==town_travel_count){modern_map_route_cancel_tracking();return;}
+        if(town_travel_next==town_travel_count) {
+            modern_map_route_cancel_tracking();
+            town_arrived_actor=actor;town_arrived_until=SDL_GetTicks()+TOWN_ARRIVAL_WAIT_MS;
+            return;
+        }
         int64_t next=town_travel_points[town_travel_next];
         if(!anim_preview_route_segment(actor,town_travel_destination,next)
-            || !anim_goal_move_to_tile(actor,next)) {
+            || !town_route_move(actor,next)) {
             modern_map_route_cancel_tracking();town_route_feedback();return;
         }
         /* A new movement animation does not inherit the previous camera flag. */

@@ -301,6 +301,11 @@ int datetime_compare(const DateTime* datetime1, const DateTime* datetime2)
     return 0;
 }
 
+DateTime timeevent_anim_time_get(void)
+{
+    return timeevent_anim_time;
+}
+
 // 0x45A9B0
 bool sub_45A9B0(DateTime* datetime, unsigned int milliseconds)
 {

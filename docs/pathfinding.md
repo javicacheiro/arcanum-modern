@@ -61,6 +61,22 @@ and 250 ms per click; a failed addition leaves the previous itinerary intact.
 Successive user-added destinations remain explicit stops. The map displays links
 between these stops; the native walker resolves terrain detours within each leg.
 
+The local map offers a route speed of 1× (walk), 2× (run), 4× or 8×, stored as
+`MapTravelSpeed` in `modern-ui/settings.ini` (4 by default). Fast speeds run the
+ordinary movement step two or four times as often, so every tile keeps its
+collision, trap and script checks, whatever the frame rate. Party members
+following the traveller share the boost. It ends with the journey, when either
+critter enters combat, and never applies to Classic or multiplayer. An overloaded
+character still cannot run. `tests/test_travel_speed.py` drives the scheduler at
+several frame rates.
+
+From 2× upwards, a slower follower steps at the traveller's Speed; a faster one
+keeps its own. Followers are checked every 100 ms instead of at their next AI
+heartbeat. Those seven tiles behind or more take two to four times as many steps,
+which also covers companions too loaded to run. They keep this pace for ten
+seconds after the arrival, while the traveller stays there. Companions who are
+detached or told to wait stay where they are.
+
 `python3 tests/test_map_route.py` covers fewer automatic waypoints, long-leg
 fallback, append preservation, allocation growth, timeout and atomic failure.
 `tests/test_map_travel.py` checks the streaming execution and interruptions.
