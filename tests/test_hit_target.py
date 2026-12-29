@@ -117,7 +117,6 @@ static int intgame_mode_get(void){return mode;}
 static bool critter_is_dead(int64_t o){(void)o;return dead;}
 static bool tig_kb_get_modifier(int m){assert(m==SDL_KMOD_ALT);return alt;}
 static bool modern_alt_key(bool companion){assert(!companion);return alt;}
-static const char* key_aim_name(int location){static const char* names[]={",",".","/"};return names[location];}
 static bool player_is_local_pc_obj(int64_t o){return o==HERO;}
 static int64_t critter_pc_leader_get(int64_t o){return o==ALLY?HERO:0;}
 static int64_t item_wield_get(int64_t o,int s){(void)s;assert(o==HERO || o==ALLY);return wielded;}
@@ -238,7 +237,7 @@ static int64_t actor=1;static int64_t combat_input_actor(void){return actor;}
 static int round_number=1;static int combat_turn_based_turn_get(void){return round_number;}
 static bool ready=true;static bool combat_input_ready(int64_t o){return ready && o==actor;}
 static int SDL_GetKeyFromScancode(int s,int m,bool e){(void)m;(void)e;return s;}
-static const char* SDL_GetKeyName(int s){return s==SDL_SCANCODE_COMMA?",":s==SDL_SCANCODE_PERIOD?".":"/";}
+static const char* key_aim_name(int location){static const char* names[]={",",".","/"};return names[location];}
 static struct { SDL_FRect r; int action; char label[128]; bool lit,enabled; } aims[4];static int aim_count;
 static void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available)
 {aims[aim_count].r=r;aims[aim_count].action=action;aims[aim_count].lit=selected;aims[aim_count].enabled=available;snprintf(aims[aim_count++].label,128,"%s",label);}
@@ -472,6 +471,7 @@ static bool pad_target_locked(void){return locked;}
 static struct {bool active;} gamepad;static bool modern_gamepad_pointer_parked(void){return gamepad.active;}
 static int64_t modern_portrait_target(void){return portrait;}
 static int64_t combat_panel_held(void){return 0;}
+static int64_t tactical_aimed;
 static bool portrait_target_press(int which,int action){(void)action;return which==SDL_BUTTON_LEFT;}
 static int64_t combat_input_actor(void){return 1;}
 static bool tactical_active(void){return true;}
