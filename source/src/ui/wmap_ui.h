@@ -28,6 +28,8 @@ typedef struct ModernLocalMap {
 } ModernLocalMap;
 bool modern_map_local_state(ModernLocalMap* state);
 bool modern_map_local_point(int index,int* x,int* y);
+/* The turns of the planned way through all those points. */
+bool modern_map_local_turn(int index,int* x,int* y);
 typedef struct ModernMapExits ModernMapExits;
 typedef enum { MAP_UNKNOWN, MAP_TOWN, MAP_EXIT } ModernMapZone;
 ModernMapExits* modern_map_exits_create(void);
@@ -54,6 +56,8 @@ int modern_map_travel_boost(int64_t obj, int64_t followed);
 /* The traveller whose pace obj keeps on a route faster than 1x, or null. It
  * lasts a little longer for the followers of a traveller who has arrived. */
 int64_t modern_map_travel_guide(int64_t obj, int64_t followed);
+/* A different number for every local-map journey; 0 when actor is not on one. */
+unsigned modern_map_journey(int64_t actor);
 
 typedef struct ModernTravelMap {
     int width,height,x,y;

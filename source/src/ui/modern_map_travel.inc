@@ -6,12 +6,18 @@ static Uint64 town_travel_idle_since;
 static int64_t town_arrived_actor;
 static Uint64 town_arrived_until;
 enum {TOWN_ARRIVAL_WAIT_MS=10000,TOWN_CATCH_UP_DISTANCE=7,TOWN_CATCH_UP_LIMIT=3};
+static unsigned town_travel_journey;
 
 void modern_map_route_cancel_tracking(void)
 {
     free(town_travel_points);town_travel_points=NULL;
     town_travel_count=town_travel_next=0;
     town_travel_actor=town_arrived_actor=OBJ_HANDLE_NULL;town_travel_idle_since=0;
+}
+
+unsigned modern_map_journey(int64_t actor)
+{
+    return actor && actor==town_travel_actor?town_travel_journey:0;
 }
 
 static void town_route_feedback(void)
@@ -82,6 +88,7 @@ static bool modern_town_route_start(void)
     town_travel_points=points;town_travel_count=route->length;town_travel_next=1;
     town_travel_actor=actor;town_travel_destination=points[0];
     town_travel_map=map_current_map();town_travel_idle_since=0;
+    if(!++town_travel_journey)town_travel_journey=1;
     combat_log_control(player_get_local_pc_obj(),actor,"town_route_start");
     sub_436D20(0x80000,0);wmap_ui_close();
     return true;

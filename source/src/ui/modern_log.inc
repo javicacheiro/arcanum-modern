@@ -10,7 +10,7 @@ typedef struct LogEntry {
     bool start; /* First line of a conversation. */
 } LogEntry;
 static LogEntry log_entries[LOG_CAPACITY];
-static int log_count, log_head, log_bytes, log_shown_rows, tactical_log_scroll;
+static int log_count, log_head, log_bytes, log_rows, tactical_log_scroll;
 static unsigned log_serial;
 static bool log_conversation_start;
 /* Everything that changes line breaks. Zero width: nothing measured yet. */
@@ -20,11 +20,6 @@ static struct {float width,advance,density;} log_measured;
 static LogEntry* log_entry(int index)
 {
     return &log_entries[(log_head-log_count+index+LOG_CAPACITY)%LOG_CAPACITY];
-}
-
-static bool log_shows(const LogEntry* entry)
-{
-    return tactical_log_filter==LOG_ALL || (tactical_log_filter==LOG_COMBAT)==(entry->type==LOG_ENTRY_COMBAT);
 }
 
 /* Fights carry a mark and answers a bar in this margin. */
@@ -38,26 +33,20 @@ static int log_entry_rows(const LogEntry* entry)
     return SDL_max(1,menu_paragraph(entry->text,(SDL_FRect){0,0,log_measured.width-log_margin(entry),0},0,MUTED));
 }
 
-static void log_count_rows(void)
-{
-    log_shown_rows=0;
-    for(int i=0;i<log_count;i++)if(log_shows(log_entry(i)))log_shown_rows+=log_entry(i)->rows;
-}
-
 /* Wrap every entry again only when the width or the text changes size. */
 static void log_measure(float width)
 {
     float density=fonts[1].density,advance=fonts[1].glyphs[glyph_index('n')].xadvance;
     if(log_measured.width==width && log_measured.advance==advance && log_measured.density==density)return;
     log_measured.width=width;log_measured.advance=advance;log_measured.density=density;
-    for(int i=0;i<log_count;i++)log_entry(i)->rows=log_entry_rows(log_entry(i));
-    log_count_rows();
+    log_rows=0;
+    for(int i=0;i<log_count;i++)log_rows+=log_entry(i)->rows=log_entry_rows(log_entry(i));
 }
 
 static void log_drop_oldest(void)
 {
     LogEntry* entry=log_entry(0);
-    if(log_shows(entry))log_shown_rows-=entry->rows;
+    log_rows-=entry->rows;
     log_bytes-=entry->size;
     SDL_free(entry->text);*entry=(LogEntry){0};
     log_count--;
@@ -82,8 +71,7 @@ static void log_append(LogEntryType type,const char* name,const char* text)
     log_count++;log_serial++;log_bytes+=size;
     if(log_measured.width<=0)return;
     entry->rows=log_entry_rows(entry);
-    if(!log_shows(entry))return;
-    log_shown_rows+=entry->rows;
+    log_rows+=entry->rows;
     /* Keep the entries being read in place. */
     if(tactical_log_scroll>0)tactical_log_scroll+=entry->rows;
 }
@@ -91,7 +79,7 @@ static void log_append(LogEntryType type,const char* name,const char* text)
 static void log_clear(void)
 {
     while(log_count)log_drop_oldest();
-    log_head=log_shown_rows=tactical_log_scroll=0;
+    log_head=log_rows=tactical_log_scroll=0;
     log_conversation_start=false;
 }
 

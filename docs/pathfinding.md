@@ -58,11 +58,11 @@ the same tile pathfinder and shared 200-step capacity as ground movement. It
 tries a long leg first, then shorter legs and nearby intermediate candidates
 when obstacle detours exceed that capacity. Planning is limited to 128 probes
 and 250 ms per click; a failed addition leaves the previous itinerary intact.
-Successive user-added destinations remain explicit stops. The map displays links
-between these stops; the native walker resolves terrain detours within each leg.
+Successive user-added destinations remain explicit stops. The map displays the
+way through these stops as `anim_preview_route_steps` finds it for each leg.
 
-The local map offers a route speed of 1× (walk), 2× (run), 4× or 8×, stored as
-`MapTravelSpeed` in `modern-ui/settings.ini` (4 by default). Fast speeds run the
+The local map has a travel speed selector: 1× (usual pace), 2×, 4× or 8× running,
+also on LB / RB. It is stored as `MapTravelSpeed` in `modern-ui/settings.ini` (1 by default). Fast speeds run the
 ordinary movement step two or four times as often, so every tile keeps its
 collision, trap and script checks, whatever the frame rate. Party members
 following the traveller share the boost. It ends with the journey, when either

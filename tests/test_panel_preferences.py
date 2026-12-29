@@ -22,9 +22,9 @@ def settings_function(name):
 
 
 settings = "\n".join(settings_function(name) for name in ("save_settings", "load_settings"))
-speed_enum = panels[panels.index("enum { MAP_SPEED_ACTION="):]
-speed_enum = speed_enum[:speed_enum.index("\n")]
-speed_action = panels[panels.index("    if(p==3 && action>=MAP_SPEED_ACTION"):]
+speed_enum = panels[panels.index("enum { MAP_SPEED_SLOWER="):panels.index("static void draw_map_speed(")]
+speed_enum = speed_enum.replace("static SDL_FRect map_speed_control;\n", "")
+speed_action = panels[panels.index("    if(p==3 && map_speed_action("):]
 speed_action = speed_action[:speed_action.index("\n") + 1]
 travel_state = ui[ui.index("enum { TRAVEL_SPEED_DEFAULT="):]
 travel_state = travel_state[:travel_state.index("static bool settings_loaded")]
@@ -46,6 +46,7 @@ typedef struct { int cap, rate; } ProgressionRules;
 static ProgressionRules rules;
 #define modern_progression_rules(defaults) rules
 #define modern_progression_set_rules(value,defaults) (rules=(value))
+static int log_width, log_height;
 static int text_scale, button_scale, game_encoding, inventory_compare_scroll, inventory_filter, stock_first;
 static bool follow_camera, skip_map_generation, settings_loaded;
 enum {ITEM_SORT_SIZE};static int inventory_sort_order;
@@ -53,8 +54,6 @@ static int modern_inventory_sort(void){return inventory_sort_order;}
 static void modern_inventory_sort_set(int order){if(order>=0 && order<4)inventory_sort_order=order;}
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool map_exits_visible;
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];
@@ -123,8 +122,13 @@ int main(int argc, char** argv) {
         assert(expected && travel_speed==atoi(expected));
         if (action[5]) {
             int index=action[5]-'0';
-            assert(!speed_choice(MAP_SPEED_ACTION-1) && !speed_choice(MAP_SPEED_ACTION+4));
-            assert(speed_choice(MAP_SPEED_ACTION+index) && travel_speed==1<<index);
+            assert(!speed_choice(MAP_SPEED_SLOWER-1) && !speed_choice(MAP_SPEED_FASTER+1));
+            /* One step at a time, and neither end wraps round. */
+            for(int i=0;i<5;i++)assert(speed_choice(MAP_SPEED_SLOWER));
+            assert(travel_speed==1);
+            for(int i=0;i<5;i++)assert(speed_choice(MAP_SPEED_FASTER) && travel_speed==(i<3?2<<i:8));
+            assert(speed_choice(MAP_SPEED_SLOWER) && travel_speed==4);
+            travel_speed=1<<index;save_settings();
         }
     } else if (!strcmp(action,"save")) {
         save_settings();

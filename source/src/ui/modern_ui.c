@@ -1776,8 +1776,8 @@ static bool draw_portrait(int number,SDL_FRect rect);
 static bool hud_fixed_region(float x,float y);
 static bool hud_region(float x,float y);
 static SDL_FRect bottom_bar_rect(float x,float y,float w,float h);
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
+/* Size of the log window chosen by dragging its borders; 0 for the usual one. */
+static int log_width,log_height;
 static SDL_FRect bottom_bar_message_rect(void);
 
 static bool hud_message_visible(void)
@@ -3003,10 +3003,13 @@ static bool world_zoom_allowed(void)
         && (mode==INTGAME_MODE_MAIN || mode==INTGAME_MODE_SPELL
             || mode==INTGAME_MODE_SKILL || mode==INTGAME_MODE_ITEM);
 }
+static bool follow_camera_possible(void)
+{
+    return world_zoom_allowed() && !menu_suspended && !slide_ui_is_active() && !tactical_active();
+}
 bool modern_follow_camera_active(void)
 {
-    return follow_camera && world_zoom_allowed() && !menu_suspended
-        && !slide_ui_is_active() && !tactical_active();
+    return follow_camera && follow_camera_possible();
 }
 
 /* The selection accessor also rejects companions that can no longer be controlled. */
@@ -3071,6 +3074,16 @@ static void follow_edge_clear(void)
     follow_edge = (FollowEdgeState){0};
 }
 
+/* A map journey keeps its traveller in view with the free camera too, without
+ * its keys. Moving the view by hand frees it until the next journey. */
+static unsigned travel_view_freed;
+static bool follow_view_active(int64_t actor)
+{
+    if (follow_camera) return modern_follow_camera_active();
+    unsigned journey = modern_map_journey(actor);
+    return journey && journey != travel_view_freed && follow_camera_possible();
+}
+
 static int64_t follow_render_actor;
 static int follow_render_dx, follow_render_dy;
 static TigRect follow_last_drawn_rect;
@@ -3131,13 +3144,8 @@ static void follow_render_clear(void)
 void modern_follow_camera_tick(void)
 {
     CameraMotion* motion = &follow_edge.motion;
-    if (!modern_follow_camera_active()) {
-        follow_edge_clear();
-        follow_render_clear();
-        return;
-    }
     int64_t pc=follow_control_actor();
-    if (!pc) {
+    if (!pc || !follow_view_active(pc)) {
         follow_edge_clear();
         follow_render_clear();
         return;
@@ -3153,12 +3161,20 @@ void modern_follow_camera_tick(void)
     }
     int64_t dx,dy;
     location_calc_dist_from_screen_center(obj_field_int64_get(pc,OBJ_F_LOCATION),&dx,&dy);
+    int64_t origin_x,origin_y;
+    location_origin_get(&origin_x,&origin_y);
+    /* Someone else moved the view, and not to the traveller. */
+    if (!follow_camera && follow_edge.active && follow_edge.map_generation == location_map_generation_get()
+        && (origin_x != follow_edge.origin_x || origin_y != follow_edge.origin_y) && (dx || dy)) {
+        travel_view_freed = modern_map_journey(pc);
+        follow_edge = (FollowEdgeState){0};
+        follow_render_clear();
+        return;
+    }
     dx-=obj_field_int32_get(pc,OBJ_F_OFFSET_X);
     dy-=obj_field_int32_get(pc,OBJ_F_OFFSET_Y);
 
     Uint64 now=SDL_GetTicksNS();
-    int64_t origin_x,origin_y;
-    location_origin_get(&origin_x,&origin_y);
     double target_x,target_y;
     /* Sample the actor in a viewport-independent frame. A zoom changes the
      * screen centre, not the actor's motion; feeding that change to the spring
@@ -3590,7 +3606,8 @@ static void draw_maintained_spells(void)
     bool integrated=!tactical_active();
     int page_size=integrated?3:5;
     if(integrated && slots<3)slots=3;
-    if(!slots)return;
+    /* An empty list would only hide the fight. */
+    if(!slots || (!integrated && !maintained_count))return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
     /* Widen the panel for a longer translation, within reason. */
@@ -3902,9 +3919,9 @@ static void save_settings(void)
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
         fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
-        fprintf(f,"LogFilter=%d\n",tactical_log_filter);
         fprintf(f,"InventorySort=%d\n",modern_inventory_sort());
         fprintf(f,"MapTravelSpeed=%d\n",travel_speed);
+        fprintf(f,"LogWidth=%d\nLogHeight=%d\n",log_width,log_height);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3939,7 +3956,7 @@ static void load_settings(void)
     ProgressionRules defaults={50,100};
     running_speed=1;
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
-    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;tactical_log_filter=LOG_ALL;
+    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;log_width=log_height=0;
     modern_inventory_sort_set(ITEM_SORT_SIZE);
     travel_speed=TRAVEL_SPEED_DEFAULT;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
@@ -3959,7 +3976,8 @@ static void load_settings(void)
         else if(sscanf(line,"RunningSpeed=%1d %c",&value,&trailing)==1 && (value==1 || value==2 || value==4 || value==8))running_speed=value;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
-        else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
+        else if(sscanf(line,"LogWidth=%5d %c",&value,&trailing)==1 && value>=0)log_width=value;
+        else if(sscanf(line,"LogHeight=%5d %c",&value,&trailing)==1 && value>=0)log_height=value;
         else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
         else if(sscanf(line,"InventorySort=%1d %c",&value,&trailing)==1)modern_inventory_sort_set(value);
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
@@ -4177,6 +4195,7 @@ static bool handle_ui_event(SDL_Event* event)
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
     if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
+    if(combat_panel_escape(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);

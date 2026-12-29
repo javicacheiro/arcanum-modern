@@ -24,7 +24,6 @@ static SDL_FRect hit_hint_rect,tactical_quote_rect,combat_aim_rect;
 static bool tactical_has_preview;
 static bool health_actor_visible(int64_t actor,TigRect* rect);
 static bool tactical_active(void);
-static void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available);
 static Uint64 tactical_preview_time;
 
 static void hover_hold_set(int64_t object)
@@ -33,6 +32,7 @@ static void hover_hold_set(int64_t object)
     hover_hold.object=object;hover_hold.fresh=true;hover_hold.behind=false;hover_hold.approached=0;
     if(object)hover_hold.id=obj_get_id(object);
 }
+static SDL_FRect combat_points_rect(void);
 
 int64_t modern_hover_hold(int64_t picked)
 {
@@ -47,6 +47,10 @@ int64_t modern_hover_hold(int64_t picked)
     int64_t locked=pad_locked_portrait();
     if(locked) {
         hover_hold_set(locked);hover_hold.seen=now;return locked;
+    }
+    int64_t aimed=modern_combat_subject();
+    if(aimed) {
+        hover_hold.object=OBJ_HANDLE_NULL;return aimed;
     }
     if(hud_fixed_region(mouse_x,mouse_y))picked=OBJ_HANDLE_NULL;
     if(hover_hold.object && (modern_gamepad_pointer_parked() || native_panel() || !obj_handle_is_valid(hover_hold.object)
@@ -114,13 +118,13 @@ static SDL_FRect hover_panel_rect(void)
     return SDL_GetTicks()-hover_hold.drawn<100?hover_hold.panel:(SDL_FRect){0};
 }
 
-/* Lift a notice above whatever it would cover: the panel, the explanation of a
+/* Lift a notice above whatever it would cover: the panel, the points, the explanation of a
  * symbol, which stands on the panel, or the quote of an action. */
 static float hover_panel_clear(SDL_FRect notice)
 {
-    const SDL_FRect shown[]={hover_panel_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
+    const SDL_FRect shown[]={hover_panel_rect(),combat_points_rect(),hit_hint_visible?hit_hint_rect:(SDL_FRect){0},
         tactical_has_preview?tactical_quote_rect:(SDL_FRect){0}};
-    for(int i=0;i<3;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
+    for(int i=0;i<4;i++)if(shown[i].h>0 && notice.x<shown[i].x+shown[i].w && notice.x+notice.w>shown[i].x
         && notice.y<shown[i].y+shown[i].h && notice.y+notice.h>shown[i].y)notice.y=fmaxf(8,shown[i].y-notice.h-6);
     return notice.y;
 }
@@ -264,7 +268,6 @@ static void draw_hit_hint(const struct ModernHit* hit,int hovered,SDL_FRect pane
 }
 
 enum { COMBAT_AIM_ACTION=1120 }; /* Four buttons. */
-#define COMBAT_AIM_HEIGHT 30.0f
 
 /* A part of the body chosen in the panel. It aims every attack on that target
  * until another choice or the end of the turn. A held key still comes first. */
@@ -295,19 +298,3 @@ static void combat_aim_set(int64_t target,int location)
 }
 
 static void combat_aim_clear(void) { combat_aim.target=OBJ_HANDLE_NULL; }
-
-/* The key of each part is written on its button: holding it lights the button. */
-static const char* key_aim_name(int location);
-static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)
-{
-    const char* names[]={tr("Corps","Body"),tr("Tête","Head"),tr("Bras","Arm"),tr("Jambe","Leg")};
-    bool ready=combat_input_ready(combat_input_actor());
-    float gap=6,width=(r.w-3*gap)/4;
-    combat_aim_rect=r;
-    for(int i=0;i<4;i++) {
-        char label[128];
-        if(i && !gamepad.active && *key_aim_name(i-1))snprintf(label,sizeof(label),"%s [%s]",names[i],key_aim_name(i-1));
-        else SDL_strlcpy(label,names[i],sizeof(label));
-        tactical_button((SDL_FRect){r.x+i*(width+gap),r.y,width,r.h},COMBAT_AIM_ACTION+i,label,hit->location==i,ready);
-    }
-}

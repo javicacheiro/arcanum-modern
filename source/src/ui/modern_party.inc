@@ -83,7 +83,7 @@ static void draw_party(void)
         fill((SDL_FRect){hr.x+6,bar_y+6,82*fmaxf(0,fminf(1,ftmax>0?(float)ft/ftmax:0)),3},(SDL_Color){83,113,213,255});
         char values[60];snprintf(values,sizeof(values),"%d / %d",hp,max);
         button_label(0,values,(SDL_FRect){hr.x+4,bar_y+12,hr.w-8,text_line_height()},true,GOLD);
-        if(inside(hr,mouse_x,mouse_y) && !party_menu_obj){
+        if(inside(hr,mouse_x,mouse_y) && !party_menu_obj && pc!=tactical_aimed){
             button_overflow_hint[0]=0;
             char detail[1200];
             snprintf(detail,sizeof(detail),"%s  ·  %s : %d / %d  ·  %s : %d / %d  ·  %s",
@@ -131,7 +131,7 @@ static void draw_party(void)
         fill((SDL_FRect){r.x+6,bar_y+6,82*fmaxf(0,fminf(1,ftmax>0?(float)ft/ftmax:0)),3},(SDL_Color){83,113,213,255});
         char values[60];snprintf(values,sizeof(values),"%d / %d",hp,max);
         button_label(0,values,(SDL_FRect){r.x+4,bar_y+12,r.w-8,text_line_height()},true,GOLD);
-        if(inside(r,mouse_x,mouse_y) && !party_menu_obj){
+        if(inside(r,mouse_x,mouse_y) && !party_menu_obj && obj!=tactical_aimed){
             /* This complete description also covers truncated names/values. */
             button_overflow_hint[0]=0;
             char detail[1200];snprintf(detail,sizeof(detail),"%s  ·  %s : %d / %d  ·  %s : %d / %d%s%s",game_text(name),character_text(106),hp,max,character_text(107),ft,ftmax,exploration?"  ·  ":"",!exploration?"":modern_party_detached(obj)?tr("Détaché — cliquer / pour regrouper","Ungrouped — click / to group"):tr("Groupé — cliquer = pour détacher","Grouped — click = to ungroup"));

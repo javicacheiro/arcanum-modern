@@ -67,8 +67,8 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Arrival saves that keep your first and latest visit to every town, mine or ruin.
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
 - Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
-- Local-map travel at 1×, 2×, 4× or 8× speed, with companions keeping pace.
-- Complete routes to any place that can be reached, around rivers, mountains and walls, from one point on the world or local map.
+- Local-map travel at 1×, 2×, 4× or 8× speed (**LB / RB** with a controller), with companions keeping pace.
+- Complete routes to any place that can be reached, around rivers, mountains and walls, from one point on the world or local map, which shows the planned way.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
   using the installed game's text, plus playback of its original cinematics.
@@ -348,7 +348,7 @@ Click or press **A / Cross** to attack or use the selected spell, skill or item.
 If the enemy is off screen, the first press brings them into view. Right-click
 or press **Y / Triangle** to center the camera without acting.
 **End turn** (the green arrow) affects only the selected character. Two round buttons
-beside it are lit when on: **manual companions** (off lets the combat AI play them) and
+in the panel are lit when on: **manual companions** (off lets the combat AI play them) and
 **turn-based combat** (off is real time, also **Space**). Point at a button to read what
 it does; with a controller, use the right stick and **A / Cross**, or **L3** to end the
 turn. In real time, the other companions act on their own, and control returns to
@@ -364,14 +364,19 @@ entered combat mode yourself, it stays on until you leave it. To always leave co
 yourself, turn off **Combat ends automatically** in **Options → Game**.
 
 The **log** keeps conversations and fights in the order they happened, in both combat
-modes. Its filters show everything, conversations or combat. It is not part of a save:
-it starts empty when a game is loaded.
+modes. It is not part of a save: it starts empty when a game is loaded. Drag its
+borders to resize it. With a controller, point at a border with the right stick, hold
+**A / Cross** and move the stick.
+
+During turns, the bar above the quick slots shows the action points of whoever acts:
+green stays after the action, orange is its cost, red is missing. A cost in brackets
+belongs to an action that is not possible; the panel says why in red.
 
 In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
 distance, cover, light, injuries, a blocked shot, or conflicting magick and
 technology. Move the pointer onto that panel to read what a symbol or the bullseye
-means. In turn-based combat, choose **Body, Head, Arm or Leg** there to aim every attack
+means; **Escape** returns to your character. In turn-based combat, choose **Body, Head, Arm or Leg** there to aim every attack
 on that enemy until you choose again or the turn ends. With a controller, point at the
 enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
 
