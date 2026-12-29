@@ -83,6 +83,7 @@ bool modern_camera_key(int scancode);
 bool modern_aim_key(int location);
 bool modern_force_attack_key(void);
 bool modern_alt_key(bool companion);
+bool modern_intgame_talk_or_attack(int64_t actor, int64_t target);
 bool modern_ui_covers_pointer(void);
 bool modern_follow_camera_active(void);
 bool modern_gamepad_pointer_parked(void);

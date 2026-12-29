@@ -250,7 +250,7 @@ which lists every shortcut. Keys shown in blue are fixed.
 | Stealth / pickpocket | Shift + H / P |
 | Ready / unready weapons | R |
 | Last active shortcut | Shift + A |
-| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click |
+| Attack someone instead of talking, outside combat mode (never your companions) | Hold Left Shift + left-click. With a controller: **R3**, **A / Cross**, then Attack |
 | Aim for head / arms / legs | Hold `,` / `.` / `/` (`;` / `:` / `!` on AZERTY) while attacking |
 | Switch between real-time and turn-based combat | Space |
 | End turn | E |

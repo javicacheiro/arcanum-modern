@@ -436,11 +436,14 @@ static void pad_activate_focus(bool secondary)
     }
 }
 
+static int pad_talk_choice=-1; /* Talk, Attack; closed below zero. */
+static bool pad_talk_valid(void);
 static void pad_cancel(void)
 {
     if(save_directory_open){save_directory_cancel();return;}
     modern_pad_log("cancel",pad_screen(),intgame_mode_get());
     if(item_menu_valid()){item_menu_close();return;}
+    if(pad_talk_valid()){pad_talk_choice=-1;modern_pad_barrier(&gamepad);return;}
     if(party_menu_obj){party_menu_obj=0;return;}
     if(pad_binding.type){pad_binding.type=HOTKEY_NONE;modern_pad_barrier(&gamepad);return;}
     if(pad_radial){pad_radial=false;pad_radial_slot=-1;modern_pad_barrier(&gamepad);return;}
@@ -589,6 +592,54 @@ static bool pad_portrait_action(int action,bool look)
     return true;
 }
 
+/* Confirm on a selected person who is not an enemy asks: talk or attack? */
+static bool pad_talk_valid(void)
+{
+    int64_t actor=combat_input_actor();
+    return pad_talk_choice>=0 && actor && pad_target_locked() && modern_intgame_talk_or_attack(actor,pad_target);
+}
+
+static void pad_order_target(bool attack)
+{
+    follow_walk_stop();modern_map_route_cancel_tracking();modern_pad_barrier(&gamepad);
+    TargetDescriptor target={.obj=pad_target,.is_loc=false};
+    pad_force_attack=attack;
+    sub_54EA80(&target);
+    pad_force_attack=false;
+}
+
+static void pad_talk_tick(Uint32 pressed)
+{
+    static bool tilted;
+    bool tilt=gamepad.left.length>0.45f && fabsf(gamepad.left.y)>=fabsf(gamepad.left.x);
+    if((pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_DPAD_UP)) || (tilt && !tilted && gamepad.left.y<0))pad_talk_choice=0;
+    if((pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_DPAD_DOWN)) || (tilt && !tilted && gamepad.left.y>0))pad_talk_choice=1;
+    tilted=tilt;
+    if(!(pressed&PAD_BUTTON(modern_pad_confirm(&gamepad))))return;
+    bool attack=pad_talk_choice==1;
+    pad_talk_choice=-1;
+    modern_pad_log("talk-choice",attack,0);
+    pad_order_target(attack);
+}
+
+static void draw_pad_talk(void)
+{
+    TigRect person;
+    if(!pad_talk_valid() || !health_actor_visible(pad_target,&person))return;
+    const char* labels[]={tr("Parler","Talk"),tactical_text(TC_ATTACK)};
+    float row=fmaxf(38,text_line_height()+10),scale_x=canvas_w/hrp_iso_window_width_get(),scale_y=canvas_h/hrp_iso_window_height_get();
+    float width=fmaxf(190,fmaxf(button_text_bounds(BUTTON_FONT,labels[0]).w,button_text_bounds(BUTTON_FONT,labels[1]).w)+48);
+    SDL_FRect box={(person.x+person.width)*scale_x+14,person.y*scale_y,width,2*row+16};
+    box.x=SDL_clamp(box.x,8,canvas_w-box.w-8);
+    box.y=SDL_clamp(box.y,8,bottom_bar_rect(0,0,0,0).y-box.h-8);
+    hud_panel(box);
+    for(int i=0;i<2;i++) {
+        SDL_FRect r={box.x+8,box.y+8+i*row,box.w-16,row};
+        if(i==pad_talk_choice){fill(r,(SDL_Color){112,24,18,235});outline(r,UI_RED);}
+        button_label(BUTTON_FONT,labels[i],(SDL_FRect){r.x+14,r.y+2,r.w-22,r.h-4},false,MENU_IVORY);
+    }
+}
+
 static void pad_world_activate(void)
 {
     int64_t actor=combat_input_actor();
@@ -612,10 +663,13 @@ static void pad_world_activate(void)
         return;
     }
     if(tactical_active() && !combat_input_ready(actor))return;
-    follow_walk_stop();modern_map_route_cancel_tracking();modern_pad_barrier(&gamepad);
     if(pad_target_valid(actor)) {
-        TargetDescriptor target={.obj=pad_target,.is_loc=false};sub_54EA80(&target);
-    } else modern_intgame_gamepad_point((int)(mouse_x*hrp_iso_window_width_get()/canvas_w),
+        if(pad_target_locked() && modern_intgame_talk_or_attack(actor,pad_target)){pad_talk_choice=0;modern_pad_barrier(&gamepad);}
+        else pad_order_target(false);
+        return;
+    }
+    follow_walk_stop();modern_map_route_cancel_tracking();modern_pad_barrier(&gamepad);
+    modern_intgame_gamepad_point((int)(mouse_x*hrp_iso_window_width_get()/canvas_w),
         (int)(mouse_y*hrp_iso_window_height_get()/canvas_h));
 }
 
@@ -857,7 +911,9 @@ static void pad_ui_tick(void)
             pad_binding=(QuickBinding){.type=HOTKEY_ITEM,.item=carried,.actor=owner};
         if(pad_binding.type){modern_pad_log("bind-open",screen,pad_binding.type);modern_pad_barrier(&gamepad);return;}
     }
+    if(!pad_talk_valid())pad_talk_choice=-1;
     if(!modal && pad_world_ready()) {
+        if(pad_talk_choice>=0){pad_talk_tick(pressed);return;}
         if(!pad_radial && (pressed&(PAD_BUTTON(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)|PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)))) {
             pad_menu_radial=(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))!=0;
             pad_radial=true;pad_radial_slot=-1;pad_radial_actor=combat_input_actor();pad_radial_offset=0;
@@ -1350,6 +1406,7 @@ static void pad_draw(void)
         pad_glyph((SDL_FRect){x+368,y+6,28,28},SDL_GAMEPAD_BUTTON_WEST);
         pad_hint(0,pad_binding_hint(),(SDL_FRect){x+404,y+2,width-412,36},true,GOLD);
     } else if(native_panel()==3)pad_hint(0,tr("[LS] : déplacer · LT / RT : zoom · [X] : note","[LS]: pan · LT / RT: zoom · [X]: note"),(SDL_FRect){x+365,y+2,width-373,36},true,MUTED);
+    if(!modal)draw_pad_talk();
     if(!modal)pad_hint(0,(!combat && !tactical_active() && party_count>0)
         ? tr("LB : raccourcis · RB : menus · LT / RT : zoom · L3 : perso · Start : pause","LB: quick slots · RB: menus · LT / RT: zoom · L3: switch member · Start: pause")
         : tr("LB : raccourcis · RB : menus · LT / RT : zoom · Start : pause","LB: quick slots · RB: menus · LT / RT: zoom · Start: pause"),

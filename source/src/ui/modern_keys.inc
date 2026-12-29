@@ -584,8 +584,10 @@ bool modern_aim_key(int location)
     return key_command_find(key,mods)==KB_AIM_HEAD+location && SDL_GetKeyboardState(NULL)[key];
 }
 /* Held key that attacks instead of talking. A bare Shift is not a command key. */
+static bool pad_force_attack; /* The controller chose Attack for this order. */
 bool modern_force_attack_key(void)
 {
+    if(pad_force_attack)return true;
     int binding=key_binding[KB_FORCE_ATTACK],key=binding&~KEY_SHIFT;
     if(!binding || SDL_TextInputActive(window))return false;
     return (key_is_shift(key) || key_command_find(key,SDL_GetModState())==KB_FORCE_ATTACK) && SDL_GetKeyboardState(NULL)[key];

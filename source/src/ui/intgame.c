@@ -3331,10 +3331,9 @@ static int intgame_called_shot(int64_t target)
 }
 
 /* The held key turns a conversation click into an attack. Outside combat only. */
-static bool intgame_force_attack_target(int64_t actor, int64_t target)
+static bool intgame_force_attack_allowed(int64_t actor, int64_t target)
 {
-    return modern_force_attack_key()
-        && intgame_mode_get() == INTGAME_MODE_MAIN
+    return intgame_mode_get() == INTGAME_MODE_MAIN
         && !intgame_attack_mode(actor)
         && inven_ui_drag_item_obj_get() == OBJ_HANDLE_NULL
         && target != OBJ_HANDLE_NULL && target != actor
@@ -3343,6 +3342,17 @@ static bool intgame_force_attack_target(int64_t actor, int64_t target)
         && !(obj_field_int32_get(target, OBJ_F_FLAGS) & (OF_DESTROYED | OF_OFF))
         && !critter_is_dead(target)
         && !player_is_local_pc_obj(critter_pc_leader_get(target));
+}
+
+static bool intgame_force_attack_target(int64_t actor, int64_t target)
+{
+    return modern_force_attack_key() && intgame_force_attack_allowed(actor, target);
+}
+
+/* A click would start a conversation, and an attack is possible instead. */
+bool modern_intgame_talk_or_attack(int64_t actor, int64_t target)
+{
+    return intgame_force_attack_allowed(actor, target) && !combat_attacks_party(target, actor);
 }
 
 static bool intgame_force_attack_hovered(int64_t actor)
