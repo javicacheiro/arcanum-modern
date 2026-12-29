@@ -21,7 +21,7 @@ static void town_route_feedback(void)
     intgame_message_window_display_msg(&message);
 }
 
-/* 1x is the usual pace, which follows Always Run. 2x runs; faster speeds add movement steps. */
+/* 1x is the usual pace, which follows Always Run. Faster ones multiply running, as the running speed option does. */
 static bool town_route_move(int64_t actor,int64_t to)
 {
     int speed=tig_net_is_active()?0:modern_ui_travel_speed();
@@ -48,7 +48,7 @@ int modern_map_travel_boost(int64_t obj,int64_t followed)
 {
     int64_t guide=modern_map_travel_guide(obj,followed);
     if(!guide)return 1;
-    int boost=modern_ui_travel_speed()/2;
+    int boost=modern_ui_travel_speed();
     if(obj==guide)return boost;
     /* A companion too loaded to run, or held up on the way, closes the gap: one
      * more share of steps for every few tiles behind. */

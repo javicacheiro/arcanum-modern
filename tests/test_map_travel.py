@@ -81,7 +81,7 @@ static void check_followers(void){
     speed=1;assert(!modern_map_travel_guide(7,1));speed=8;
     /* Stragglers keep the journey's pace after the arrival; the traveller does not. */
     location=10;idle=true;modern_map_route_tick();assert(!town_travel_actor);
-    assert(modern_map_travel_guide(7,1)==1 && modern_map_travel_boost(7,1)==4);
+    assert(modern_map_travel_guide(7,1)==1 && modern_map_travel_boost(7,1)==8);
     assert(!modern_map_travel_guide(1,0) && modern_map_travel_boost(1,0)==1 && !modern_map_travel_guide(5,1));
     location=11;assert(!modern_map_travel_guide(7,1));location=10; /* He walks on. */
     player=2;assert(!modern_map_travel_guide(7,1));player=1;
@@ -98,7 +98,7 @@ static void check_speed(void){
     /* Classic and multiplayer keep the native gait. */
     reset();speed=0;native=0;modern_town_route_start();assert(native==1 && modern_map_travel_boost(1,0)==1);
     reset();speed=8;network=true;native=0;modern_town_route_start();assert(native==1 && modern_map_travel_boost(1,0)==1);network=false;
-    const int speeds[]={1,2,4,8},boosts[]={1,1,2,4};
+    const int speeds[]={1,2,4,8},boosts[]={1,2,4,8};
     for(int i=0;i<4;i++){
         speed=speeds[i];
         reset();walks=runs=native=0;assert(modern_map_travel_boost(1,0)==1); /* No journey yet. */
