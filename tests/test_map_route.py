@@ -18,6 +18,7 @@ code=r'''
 #include <limits.h>
 typedef uint64_t Uint64;
 #define PATH_ROUTE_MAX_STEPS 200
+#define PATH_JOURNEY_MAX_STEPS 1200
 #define LOCATION_GET_X(loc) ((uint32_t)(loc))
 #define LOCATION_GET_Y(loc) ((uint32_t)((uint64_t)(loc)>>32))
 static int64_t location_make(int64_t x,int64_t y){return (int64_t)(((uint64_t)y<<32)|(uint32_t)x);}
@@ -54,18 +55,41 @@ static bool anim_preview_route_segment(int64_t obj,int64_t from,int64_t to){
     assert(dx>=-200 && dx<=200 && dy>=-200 && dy<=200);
     if(blocked==3 && (dx>128 || dx<-128 || dy>128 || dy<-128))return false;
     if(blocked==1)return false;
+    /* A long wall at x=100 with its only gap far below. */
+    if(blocked==7)return (LOCATION_GET_X(from)<100)==(LOCATION_GET_X(to)<100) || LOCATION_GET_Y(from)>=400;
     if(blocked==4)return LOCATION_GET_X(to)<100;
     if(blocked==5)return LOCATION_GET_X(to)!=100 || LOCATION_GET_Y(to)!=10;
     if(blocked==6)return LOCATION_GET_X(to)>100 || (LOCATION_GET_X(from)>100);
     if(blocked==2 && LOCATION_GET_X(to)==210 && LOCATION_GET_Y(to)==10)return false;
     return true;
 }
+static bool location_in_dir(int64_t loc,int rot,int64_t* next){
+    static const int dx[]={0,1,1,1,0,-1,-1,-1},dy[]={-1,-1,0,1,1,1,0,-1};
+    *next=location_make((int64_t)LOCATION_GET_X(loc)+dx[rot],(int64_t)LOCATION_GET_Y(loc)+dy[rot]);return true;
+}
+static int64_t closed=-1;
+static bool tile_is_blocking(int64_t loc,bool loose){(void)loose;return loc==closed;}
+/* The way round: down, along and up again. */
+static int journeys,journey_down,journey_goals;
+static int anim_preview_journey(int64_t obj,int64_t from,const int64_t* goals,int count,int8_t* rotations,int capacity,int budget,int64_t* to){
+    assert(obj==actor && count>0 && count<=25 && capacity==PATH_JOURNEY_MAX_STEPS && budget<=2000);
+    journeys++;journey_goals=count;
+    for(int i=0;i<count;i++)assert(goals[i]!=from && goals[i]!=closed);
+    if(!journey_down)return 0;
+    int64_t goal=goals[count/2];int n=0;
+    int across=(int)LOCATION_GET_X(goal)-(int)LOCATION_GET_X(from);
+    assert(LOCATION_GET_Y(goal)==LOCATION_GET_Y(from) && across>0);
+    for(int i=0;i<journey_down;i++)rotations[n++]=4;
+    for(int i=0;i<across;i++)rotations[n++]=2;
+    for(int i=0;i<journey_down;i++)rotations[n++]=0;
+    *to=goal;return n;
+}
 ''' + source + r'''
 static void reset(void){
     if(wmap_ui_routes[0].waypoints!=wmap_ui_routes[0].initial_waypoints)free(wmap_ui_routes[0].waypoints);
     memset(wmap_ui_routes,0,sizeof(wmap_ui_routes));
     wmap_ui_routes[0].waypoints=wmap_ui_routes[0].initial_waypoints;wmap_ui_routes[0].capacity=30;
-    calls=blocked=feedback=refreshes=0;place=false;ticks=probe_time=0;player_loc=location_make(10,10);
+    calls=blocked=feedback=refreshes=journeys=journey_down=journey_goals=0;closed=-1;place=false;ticks=probe_time=0;player_loc=location_make(10,10);
 }
 static void check_route(int x,int y,int expected){
     WmapCoords target={x,y};assert(modern_town_route_add(&target));
@@ -116,6 +140,20 @@ int main(void){
     reset();place=true;target=(WmapCoords){0,0};blocked=4;player_loc=location_make(1,0);
     assert(modern_town_route_add(&target));
     reset();check_route(1000,1000,5);
+    /* A way round that first leads away: found whole, then cut into legs. */
+    reset();blocked=7;target=(WmapCoords){200,10};assert(!modern_town_route_add(&target) && journeys==1);
+    reset();blocked=7;journey_down=400;assert(modern_town_route_add(&target) && journeys==1 && journey_goals==25 && !feedback);
+    WmapRoute* route=&wmap_ui_routes[0];int64_t at=player_loc;
+    assert(route->length>=7);
+    for(int i=0;i<route->length;i++){
+        assert(town_route_distance(at,route->waypoints[i].loc)<=200);
+        assert(anim_preview_route_segment(actor,at,route->waypoints[i].loc));
+        assert(route->waypoints[i].automatic==(i<route->length-1));at=route->waypoints[i].loc;
+    }
+    assert(at==location_make(200,10));
+    /* Somebody stands on the exact tile: one beside it will do. */
+    reset();blocked=7;journey_down=400;closed=location_make(200,10);
+    assert(modern_town_route_add(&target) && journey_goals==24);
     reset();
 }
 '''
@@ -123,4 +161,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-map-route-') as directory:
     path=Path(directory);(path/'test.c').write_text(code)
     subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
-print('PASS: distant waypoints, diagonals, detours, places on blocked tiles, 1000-point growth, appending, timeout and atomic failure')
+print('PASS: distant waypoints, diagonals, detours, places on blocked tiles, long ways round, 1000-point growth, appending, timeout and atomic failure')

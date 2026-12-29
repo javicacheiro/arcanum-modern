@@ -37,15 +37,22 @@ static int area_get_nearest_known_area(int64_t loc,int64_t pc,int64_t range){
 }
 static int64_t sector_id_from_loc(int64_t loc){return loc;}
 static bool sector_is_blocked(int64_t loc){return blocked && loc==location(10,10);}
-static int wmap_path_make(WmapPathInfo* p){
+static int wmap_path_make_direct(WmapPathInfo* p){
  calls++;budget=p->max_rotations;origin=p->from;
  assert(!sector_is_blocked(p->to) && p->rotations && budget>0 && budget<=5000);
  return !reachable?0:(p->to==location(11,9)?2:10);
 }
+static int searches,offered,found=-1;
+static int wmap_path_search(WmapPathInfo* p,const int64_t* targets,int count){
+ searches++;offered=count;assert(p->rotations && p->max_rotations==budget && p->from==origin);
+ for(int i=0;i<count;i++)assert(!sector_is_blocked(targets[i]));
+ if(found<0)return 0;
+ assert(found<count);p->to=targets[found];return 700;
+}
 ''' + source + r'''
 int main(void){
  WmapCoords target={10,10};modern_world_route_approach(&target);
- assert(target.x==11 && target.y==9 && calls==8 && budget==5000 && origin==location(5,5));
+ assert(target.x==11 && target.y==9 && calls==8 && budget==5000 && origin==location(5,5) && !searches);
  assert(sector_is_blocked(location(10,10)));
  calls=0;target=(WmapCoords){9,10};modern_world_route_approach(&target);
  assert(target.x==9 && target.y==10 && !calls);
@@ -53,7 +60,11 @@ int main(void){
  assert(target.x==10 && target.y==10 && !calls);known=true;
  blocked=false;modern_world_route_approach(&target);assert(!calls);blocked=true;
  reachable=false;modern_world_route_approach(&target);
- assert(target.x==10 && target.y==10 && calls==120);reachable=true;
+ assert(target.x==10 && target.y==10 && calls==120 && searches==1 && offered==120);
+ /* Nothing near: the whole map is searched once, and says which one it reached. */
+ found=0;modern_world_route_approach(&target);assert(searches==2);
+ assert((target.x!=10 || target.y!=10) && abs(target.x-10)<=1 && abs(target.y-10)<=1);
+ target=(WmapCoords){10,10};found=-1;reachable=true;
  wmap_ui_routes[0].length=1;previous=(WmapRouteWaypoint){location(8,8),100,20};
  calls=0;modern_world_route_approach(&target);
  assert(target.x==11 && target.y==9 && origin==location(8,8) && budget==4880);
@@ -67,4 +78,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-world-route-') as directory:
     (path/'test.c').write_text(code)
     subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
-print('PASS: blocked marker approach, shortest reachable neighbour, unknown and ordinary targets, route budget and unreachable destination')
+print('PASS: blocked marker approach, shortest reachable neighbour, unknown and ordinary targets, route budget, one whole-map search for far approaches and unreachable destination')

@@ -5416,6 +5416,17 @@ bool anim_preview_route_segment(int64_t obj, int64_t from, int64_t to)
         && anim_find_path(obj, from, to, &path, 0, ANIM_PATH_PREVIEW);
 }
 
+int anim_preview_journey(int64_t obj, int64_t from, const int64_t* goals, int count, int8_t* rotations, int capacity, int budget_ms, int64_t* to)
+{
+    if (!obj || !obj_handle_is_valid(obj) || count <= 0) return 0;
+    PathCreateInfo info = { .obj = obj, .from = from, .to = goals[0], .max_rotations = capacity, .rotations = rotations,
+        .flags = (obj_field_int32_get(obj, OBJ_F_SPELL_FLAGS) & OSF_POLYMORPHED) != 0 ? PATH_FLAG_0x0004 | PATH_FLAG_0x0002 : 0 };
+    if (!sub_425BF0(&info, true)) return 0;
+    int steps = path_make_journey(&info, goals, count, budget_ms);
+    *to = info.to;
+    return steps;
+}
+
 bool anim_preview_path(int64_t obj, int64_t to, bool adjacent, AnimPath* path)
 {
     memset(path, 0, sizeof(*path));

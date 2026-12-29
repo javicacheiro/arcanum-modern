@@ -5548,6 +5548,28 @@ int modern_map_travel_labels(ModernMapLabel* labels, int capacity)
     return count;
 }
 
+int modern_map_travel_route(ModernMapPoint* points, int capacity)
+{
+    WmapRoute* route = &wmap_ui_routes[WMAP_ROUTE_TYPE_WORLD];
+    if (!wmap_ui_created || wmap_ui_mode != WMAP_UI_MODE_WORLD || route->length <= 0 || capacity < 2) return 0;
+    WmapRouteWaypoint* last = &route->waypoints[route->length - 1];
+    int step = route->waypoints[0].start, end = last->start + last->steps;
+    if (dword_65E968 > step) step = dword_65E968; /* Already on the way. */
+    WmapCoords coords = wmap_ui_mode_info[WMAP_UI_MODE_WORLD].field_3C;
+    int64_t loc;
+    sub_561800(&coords, &loc);
+    int64_t sector = sector_id_from_loc(loc);
+    int count = 0;
+    points[count++] = (ModernMapPoint) { coords.x, coords.y };
+    for (; step < end && count < capacity; step++) {
+        if (!sector_in_dir(sector, byte_64E828[step], &sector)) break;
+        if (step + 1 < end && byte_64E828[step + 1] == byte_64E828[step]) continue;
+        sub_561490(sector_loc_from_id(sector), &coords);
+        points[count++] = (ModernMapPoint) { coords.x, coords.y };
+    }
+    return count;
+}
+
 int modern_map_travel_markers(ModernMapMarker* markers, int capacity)
 {
     WmapInfo* info = modern_map_noted_info();
