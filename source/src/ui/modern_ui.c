@@ -3003,10 +3003,13 @@ static bool world_zoom_allowed(void)
         && (mode==INTGAME_MODE_MAIN || mode==INTGAME_MODE_SPELL
             || mode==INTGAME_MODE_SKILL || mode==INTGAME_MODE_ITEM);
 }
+static bool follow_camera_possible(void)
+{
+    return world_zoom_allowed() && !menu_suspended && !slide_ui_is_active() && !tactical_active();
+}
 bool modern_follow_camera_active(void)
 {
-    return follow_camera && world_zoom_allowed() && !menu_suspended
-        && !slide_ui_is_active() && !tactical_active();
+    return follow_camera && follow_camera_possible();
 }
 
 /* The selection accessor also rejects companions that can no longer be controlled. */
@@ -3071,6 +3074,16 @@ static void follow_edge_clear(void)
     follow_edge = (FollowEdgeState){0};
 }
 
+/* A map journey keeps its traveller in view with the free camera too, without
+ * its keys. Moving the view by hand frees it until the next journey. */
+static unsigned travel_view_freed;
+static bool follow_view_active(int64_t actor)
+{
+    if (follow_camera) return modern_follow_camera_active();
+    unsigned journey = modern_map_journey(actor);
+    return journey && journey != travel_view_freed && follow_camera_possible();
+}
+
 static int64_t follow_render_actor;
 static int follow_render_dx, follow_render_dy;
 static TigRect follow_last_drawn_rect;
@@ -3131,13 +3144,8 @@ static void follow_render_clear(void)
 void modern_follow_camera_tick(void)
 {
     CameraMotion* motion = &follow_edge.motion;
-    if (!modern_follow_camera_active()) {
-        follow_edge_clear();
-        follow_render_clear();
-        return;
-    }
     int64_t pc=follow_control_actor();
-    if (!pc) {
+    if (!pc || !follow_view_active(pc)) {
         follow_edge_clear();
         follow_render_clear();
         return;
@@ -3153,12 +3161,20 @@ void modern_follow_camera_tick(void)
     }
     int64_t dx,dy;
     location_calc_dist_from_screen_center(obj_field_int64_get(pc,OBJ_F_LOCATION),&dx,&dy);
+    int64_t origin_x,origin_y;
+    location_origin_get(&origin_x,&origin_y);
+    /* Someone else moved the view, and not to the traveller. */
+    if (!follow_camera && follow_edge.active && follow_edge.map_generation == location_map_generation_get()
+        && (origin_x != follow_edge.origin_x || origin_y != follow_edge.origin_y) && (dx || dy)) {
+        travel_view_freed = modern_map_journey(pc);
+        follow_edge = (FollowEdgeState){0};
+        follow_render_clear();
+        return;
+    }
     dx-=obj_field_int32_get(pc,OBJ_F_OFFSET_X);
     dy-=obj_field_int32_get(pc,OBJ_F_OFFSET_Y);
 
     Uint64 now=SDL_GetTicksNS();
-    int64_t origin_x,origin_y;
-    location_origin_get(&origin_x,&origin_y);
     double target_x,target_y;
     /* Sample the actor in a viewport-independent frame. A zoom changes the
      * screen centre, not the actor's motion; feeding that change to the spring

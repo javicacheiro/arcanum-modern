@@ -1,8 +1,10 @@
 # Free camera and local-map annotation diagnostics
 
 In free camera mode the view stays where the player left it while the controlled
-actor follows a click, a map route or a script, so the world does not move under
-the pointer. The actor can leave the view; Home and party portraits bring it back.
+actor follows a click or a script, so the world does not move under the pointer.
+The actor can leave the view; Home and party portraits bring it back. A local-map
+journey is followed like the follow camera does, until it ends or the player moves
+the view.
 
 Only an actor steered with the gamepad stick keeps the view moving. Approaching
 the viewport edge then triggers one immediate, broad camera advance. There is no
@@ -45,7 +47,7 @@ engine does not remove all automatic annotations to conceal the corruption.
 
 Verification:
 
-- `python3 tests/test_free_camera.py`: production edge trigger, a still view for clicks, map routes,
+- `python3 tests/test_free_camera.py`: production edge trigger, a still view for clicks,
   scripts and key walks, stick ownership across mode and device changes, immediate broad advances
   without repeated edge nudges, diagonal lookahead, actor selection, viewport scaling, context
   isolation and log rotation.

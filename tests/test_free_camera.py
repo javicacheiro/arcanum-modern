@@ -315,4 +315,4 @@ with tempfile.TemporaryDirectory(prefix='arcanum-free-camera-owner-') as folder:
   subprocess.run([*shlex.split(os.environ.get('CC','cc')),*(['-DEVERY_MOVE'] if name=='every' else []),'-std=c17','-Wall','-Wextra','-Wno-unused-function',str(p/f'{name}.c'),'-lm','-o',str(p/name)],check=True)
   out.append(subprocess.run([str(p/name)],cwd=p,check=True,capture_output=True,text=True).stdout)
  assert out[0]==out[1] and out[0].count('advance ')>30 and out[0].count('wall ')==240 and ' advances=1 ' in out[0]
- print('PASS: clicks, map routes, scripts and key walks leave the view alone; the stick keeps every former advance')
+ print('PASS: clicks, scripts and key walks leave the view alone; the stick keeps every former advance')
