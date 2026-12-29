@@ -68,6 +68,7 @@ static const char* SDL_getenv(const char* key)
 static const char* modern_intgame_text(int number)
 {if(number==0)return level;assert(number==1004);return caption;}
 static const char* game_text(const char* value) {return value;}
+static const char* tr(const char* fr,const char* en) {(void)fr;return en;}
 ''' + '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + '\n'.join((
     function(modern, 'static bool make_font('),
     function(bar, 'static SDL_FRect bottom_bar_rect('),
