@@ -2190,18 +2190,18 @@ static void memo_place(float x,float y)
 
 /* Middle-click or Ctrl + click writes a note on the spot. Left and right
  * clicks keep plotting and deleting route points. */
+static void memo_quick_place(float x,float y)
+{
+    if(map_memo_count<64){memo_place(x,y);return;}
+    SDL_strlcpy(message_text,tr("Limite de 64 notes atteinte. Supprimez-en une d’abord.","You already have 64 notes. Delete one first."),sizeof(message_text));
+    message_time=SDL_GetTicks();
+}
 static bool memo_quick_event(SDL_Event* event)
 {
     if(event->type==SDL_EVENT_MOUSE_BUTTON_UP && memo_quick_button && event->button.button==memo_quick_button) {
         float dx=mouse_x-memo_quick_x,dy=mouse_y-memo_quick_y;
         memo_quick_button=0;
-        if(dx*dx+dy*dy<36 && !map_dragged && !memo_map_state.moving) {
-            if(map_memo_count<64)memo_place(memo_quick_x,memo_quick_y);
-            else {
-                SDL_strlcpy(message_text,tr("Limite de 64 notes atteinte. Supprimez-en une d’abord.","You already have 64 notes. Delete one first."),sizeof(message_text));
-                message_time=SDL_GetTicks();
-            }
-        }
+        if(dx*dx+dy*dy<36 && !map_dragged && !memo_map_state.moving)memo_quick_place(memo_quick_x,memo_quick_y);
         return event->button.button==SDL_BUTTON_LEFT;
     }
     if(event->type!=SDL_EVENT_MOUSE_BUTTON_DOWN)return false;

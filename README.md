@@ -388,8 +388,8 @@ picking up something in the world show their cost first; skills and inventory it
 not. With a controller, the cost is that of what **A / Cross** would do.
 
 **Maps and journal.** Drag with the left or middle mouse button to pan. Middle-click or Ctrl + click the map to
-write a note there, or use **Note** to click or enter coordinates. With a controller, choose **Note → By click**, point
-with the right stick and press **A / Cross**. In the journal, star a quest to mark it as a favorite
+write a note there, or use **Note** to click or enter coordinates. With a controller, point
+with the right stick and press **X / Square**. In the journal, star a quest to mark it as a favorite
 or pin it to track it. The [Companions chapter](docs/companion-journal.md)
 shows each companion’s status and last known location.
 
