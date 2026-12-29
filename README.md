@@ -9,6 +9,25 @@ An unofficial interface and gameplay mod for **Arcanum: Of Steamworks and
 Magick Obscura**, based on
 [Arcanum Community Edition](https://github.com/alexbatalov/arcanum-ce).
 
+## Our goal
+
+**The best possible original Arcanum experience in 2027 — in your language, on your platform.**
+
+We love the original game. We want to play Arcanum the way we remember it from our childhood — on the devices we use today.
+
+Renaissance is for players who want to experience Troika Games' Arcanum on modern hardware, not replace its original campaign with a collection of unrelated mods.
+
+Our guiding principles:
+
+- **Preserve the original.** Keep Troika's world, story, atmosphere and gameplay identity at the center. Fix bugs and consider restoring unfinished content only where supported by the original game or documented Troika material. Keep new, non-original additions optional and separate from the core experience.
+- **Modern presentation.** Improve widescreen support, resolution, HD artwork and visual quality while respecting the original art direction and building on the existing engine.
+- **Play in your language.** Aim for high-quality, complete localization; contributions from translators and native speakers are welcome.
+- **Modern quality of life.** Adopt useful RPG interface and control conventions without changing the original adventure; give players control over enhancements and aim to keep a classic experience available.
+- **Play on your platform.** Aim for Windows, Linux, Steam Deck, and macOS (Intel and Apple Silicon), with keyboard, mouse and controller support.
+- **Easy to get started.** Aim for a simple launcher-based installation for the player's own Steam or GOG copy, with clear options for installing, configuring and removing enhancements.
+
+These principles describe the project's direction; see the features, installation instructions and language-pack documentation below for current availability.
+
 [Discord](https://discord.gg/QNAjr6fHVf)
 
 ## Windows Quick start
@@ -27,7 +46,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
   hero’s in-game character sheet, with cropping, zoom, and automatic conversion
 - Custom backgrounds in character creation
 - Interactive voiced tutorial on a dedicated island
-- Zoom the world, pan with the keyboard, or use Follow Camera to move your character with WASD.
+- Zoom the world, pan with the keyboard or middle mouse button, or use Follow Camera to move your character with WASD.
   Remap your keys and play in windowed, desktop fullscreen, or exclusive fullscreen mode.
 - Inventory search, categories, equipment comparison, item details, stack
   transfers, and two banks of ten personal quick slots per controlled character.
@@ -44,7 +63,7 @@ Download the [installer](https://github.com/adraenor/arcanum-modern/releases/lat
 - Three rotating autosaves before and after combat and before eligible area
   transitions
 - Journal search, quest filters, favorites, quest tracking, and personal map notes.
-- Zoomable local maps with exploration fog, localized labels, and route planning without a waypoint limit.
+- Zoomable local maps with exploration fog, localized labels, every place you have found in town, and route planning without a waypoint limit.
 - Longer-distance pathfinding for zoomed-out movement and local-map routes with fewer automatic waypoints.
 - Books, letters, newspapers, inscriptions, telegrams and floating dialogue
   using the installed game's text, plus playback of its original cinematics.
@@ -94,7 +113,9 @@ In **Game language**, choose a language such as [Français](docs/README.fr.md),
 [Español](docs/README.es.md), [Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
 An **Installed** entry switches immediately; **Download** installs and selects
 the pack. If a language is missing, choose **Manage languages… → Refresh**.
-The launcher sets the encoding automatically. Only the French pack includes campaign voices.
+The launcher sets the encoding automatically. The French and
+[German](https://github.com/adraenor/arcanum-renaissance-german-pack) packs include campaign voices.
+German requires Renaissance 2.7.4 or later and includes subtitles for films and ending slides.
 
 To import a ZIP offline, place it in `modern-ui/language-packs/`, open
 **Manage languages…**, find the ZIP with the arrows and choose **Import**, then
@@ -175,12 +196,15 @@ may leave no report.
 
 ### Local maps
 
+Use the compass beside the zoom controls to show or hide world travel zones.
+A blue route endpoint means you can resume world travel there.
+
 When HD maps are missing, Renaissance asks whether to generate them from your
 game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
 ask again** to hide the prompt.
 
-Start or resume generation from **Options → Graphics → HD maps**. Completed
+Start or resume generation from **Options → Graphics → Clearer local maps**. Completed
 tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
 in the game folder.
 
@@ -219,12 +243,17 @@ Choose an AZERTY or QWERTY preset or customize controls in **Options → Key bin
 | End turn | E |
 | Move (follow camera) or pan (free camera) | WASD or ZQSD on AZERTY. Arrow keys also pan. |
 | Hide or restore the HUD in either camera mode | U |
+| Slide the view (free camera) or a map | Hold the middle mouse button and move the mouse |
+| Previous / next party member during exploration | `[` / `]` (the same physical keys on every layout: `^` / `$` on AZERTY) |
 | Zoom the world or a map | Mouse wheel |
 | Use a quick slot | 1–0 |
 | Assign a quick slot | Hover over an item, spell or skill and press 1–0, or drag it to the bar |
 | Second quick-slot bar | Hold Shift while using or assigning a slot |
+| Next / previous character in the inventory or character sheet | Tab / Shift + Tab, or click a portrait |
+| Item menu: equip, read, use, send or drop | Right-click an item in your own inventory |
 | Sort inventory / transfer a stack | Middle-click / Shift-click |
-| Interact with scenery / attack it | Left-click / Alt + left-click |
+| Interact with scenery / attack it in combat | Left-click / Alt + left-click |
+| Choose a dialogue answer | 1–5, also on the number pad with Num Lock on |
 | Close panel | Escape or Space |
 | Open pause menu | Escape |
 
@@ -235,7 +264,33 @@ panels. It does nothing while a companion is selected.
 shortcuts reactivate when you restock. **Transfer all** moves bag contents to
 or from a companion or container, leaving equipped and immovable items in place.
 When trading, select **Sellable** to see which items the merchant accepts.
-Items marked **!** cost more gold than the merchant has.
+Items marked **!** cost more gold than the merchant has. Each shop has its own
+buying list. For example, inventors normally buy pocket watch parts and
+eyeglasses but decline Eye Gear. Expert Haggle bypasses these lists.
+Outside combat, press Tab or click a portrait above the window to go through your
+party's inventories. The search and filter stay in place. Put down any item you are
+holding first. Closing the panel returns control to the character you had selected.
+The character sheet works the same way and stays on the open tab. Points already
+spent are kept, as when you close it. To change your hero's portrait while you
+have companions, click **...** on it.
+
+Right-click an item to equip, take off, read or use it, send it to another party
+member, or drop it. The main action opens under the pointer, so a second click
+runs it. A greyed name cannot take the item, and the reason is shown beside it.
+Items cannot be sent during combat. In trades, containers and shared inventories,
+right-click still moves the item. With a controller, press **X / Square** for the same
+menu: move with the D-pad or left stick, choose with **A / Cross**, close with
+**B / Circle**. **Y / Triangle** still equips or uses the item directly.
+
+You can also drag an item onto a portrait above the window to give it to that
+person. The bar under each name shows their load. Anyone who cannot take the item
+is greyed. When the names do not fit, point at a portrait to read one.
+
+A triangle on an item means a penalty for the character shown, such as too little
+strength for a weapon. A barred red circle means that character cannot use it, for
+example armor of another size. A companion's belongings are judged for that
+companion. Highlight the item to read the reason. A refused item also explains why
+where you dropped it.
 
 **Companions.** Click a portrait to control a companion during exploration
 and real-time combat. A grouped companion leads the party, including your
@@ -246,7 +301,12 @@ also right-click the ground. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
-allies with consecutive turns and action points left. **End turn** affects only the
+allies with consecutive turns and action points left. Point at an enemy’s portrait
+with the mouse or right stick to highlight them and preview the attack cost.
+Click or press **A / Cross** to attack or use the selected spell, skill or item.
+If the enemy is off screen, the first press brings them into view. Right-click
+or press **Y / Triangle** to center the camera without acting.
+**End turn** affects only the
 selected character. Choose **Auto allies** or **Manual allies** beside the combat
 log. In real time, the other companions act on their own. Press **Space** to
 switch modes. Returning to turn-based combat resumes the round with the same
@@ -262,7 +322,7 @@ their own supplies, including rare consumables. Recognized quest items and
 scripted items are excluded from automatic consumption. Use manual control
 to save a particular item for later.
 
-**Maps and journal.** Drag to pan. Use **Note** to mark a spot by clicking or
+**Maps and journal.** Drag with the left or middle mouse button to pan. Use **Note** to mark a spot by clicking or
 entering coordinates. In the journal, star a quest to mark it as a favorite
 or pin it to track it. The [Companions chapter](docs/companion-journal.md)
 shows each companion’s status and last known location.
@@ -284,7 +344,7 @@ In combat, a red outline marks your selected target.
 | Right stick | Point at objects, targets or map locations |
 | A / Cross | Confirm or interact with the object ahead or under the pointer |
 | B / Circle | Cancel or go back |
-| X / Square | Open inventory or assign a quick slot in the inventory, spells or skills panel |
+| X / Square | Open inventory. On an item in your own inventory, open its menu: use, assign a quick slot, send or drop. In trades, containers, spells and skills, assign a quick slot. |
 | Y / Triangle | Ready weapons, equip or remove gear, use or transfer an item, or open orders from a companion’s portrait |
 | Hold LB / L1 | Open quick slots. Hold LT / L2 for the second bar. |
 | Hold RB / R1 | Open the menu wheel |
@@ -292,8 +352,9 @@ In combat, a red outline marks your selected target.
 | Right stick click (R3) | Cycle visible targets |
 | LT / RT (L2 / R2) | Zoom the world or map. In inventory, cycle item categories. |
 | LB / RB (L1 / R1) in inventory | Switch party members outside combat. Scroll when looting or trading. |
+| LB / RB (L1 / R1) on the character sheet | Switch party members. RT / R2 goes to the next section. Alone, LB / RB change section. |
 | LT / L2 on the character sheet | Hold and press left to remove a point or right to add one. Release the direction between adjustments. |
-| LB / RB (L1 / R1) in other panels | Cycle menu choices, tabs, journal chapters, character sheet sections or schematic disciplines. Turn pages in key bindings. |
+| LB / RB (L1 / R1) in other panels | Cycle menu choices, tabs, journal chapters or schematic disciplines. Turn pages in key bindings. |
 | Start / Options | Pause menu |
 | Back / View | Open the journal or skip an optional gamepad tutorial lesson |
 
@@ -320,15 +381,23 @@ portraits, inventory icons and cinematics. **When available** uses installed
 replacements by default.
 
 Replacement cinematics keep their original `.bik` filename in
-`modern-ui/hd-movies/`. If one cannot start within two seconds, the original
-plays instead. This limit covers the replacement file lookup, open, header and
+`modern-ui/hd-movies/`. The optional subfolders `800`, `1080` and `1440` hold the
+same names in different sizes. Before each movie the game takes the smallest size
+that fills the screen without enlargement, otherwise the largest one, then the
+loose file. Unusable files are skipped. If none can start within two seconds, the
+original plays instead. This limit covers the replacement file lookup, open, header and
 first decoded picture. Playback uses that same open file and the buffered
 first-picture packets. Closing a previous prepared movie is outside this
 startup limit, as are subsequent playback reads and final close. A blocked
 replacement is abandoned without waiting for it at game shutdown.
 
+**Subtitles** in **Options → Visual effects and messages** captions the
+cinematics and ending slides in the interface font. Renaissance ships
+English subtitles; the selected language pack supplies translated ones, and
+English is shown where a pack has none. See [language packs](docs/language-packs.md#3-translate-the-text).
+
 **Text size** adjusts the HUD, dialogues, descriptions and journal.
-**Button text** scales labels separately. Both range from 75% to 150%
+**Button label size** scales labels separately. Both range from 75% to 150%
 (default 100%). The journal’s **A− / A+** controls adjust reading size only.
 Long labels wrap or show their full text on hover. The original interface (F9)
 keeps its native fonts.
@@ -446,8 +515,9 @@ no original game data in its standard packages.
   based on Grand Fix by Double G (Gentle_Giant) and eml78, with Thorn’s Mini Fix.
 - [Ukrainian pack](https://github.com/ginkokun/arcanum-renaissance-ukrainian-pack) by ginkokun,
   based on [Arcanum UA](https://github.com/lu4nik/arcanum-ua) by Artem Sylchuk (lu4nik), CC BY-NC-SA 4.0.
-- [Italian pack](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack) by Tommaso (Sololuminoso),
-  based on his [arcanum-traduzione](https://github.com/Sololuminoso/arcanum-traduzione) project.
+- [Italian pack](https://github.com/adraenor/arcanum-renaissance-italian-pack) translated by
+  [Tommaso (Sololuminoso)](https://github.com/Sololuminoso/arcanum-traduzione) and adapted for Renaissance by
+  [Michele (MicheleLopsDev)](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack).
 - **Noto fonts**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate

@@ -192,10 +192,33 @@ static void check_gamepad_ui(void)
     check_pad_tap(SDL_GAMEPAD_BUTTON_SOUTH);assert(!inven_ui_drag_item_obj_get());
     check_pad_tap(SDL_GAMEPAD_BUTTON_SOUTH);assert(inven_ui_drag_item_obj_get()==dagger);
     check_pad_tap(SDL_GAMEPAD_BUTTON_EAST);assert(!inven_ui_drag_item_obj_get() && native_panel()==2);
-    check_pad_tap(SDL_GAMEPAD_BUTTON_WEST);assert(pad_binding.type==HOTKEY_ITEM && pad_binding.item==dagger);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_WEST);
+    assert(item_menu_valid() && item_menu.item==dagger && item_menu.focus==ITEM_MENU_USE);
+    check_pad_frame("gamepad-item-menu-1280x800");
+    check_pad_tap(modern_pad_back(&gamepad));
+    assert(!item_menu_valid() && native_panel()==2 && !pad_binding.type);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_WEST);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    assert(item_menu_valid() && item_menu.focus==ITEM_MENU_ASSIGN);
+    check_pad_tap(modern_pad_confirm(&gamepad));
+    assert(!item_menu_valid() && pad_binding.type==HOTKEY_ITEM && pad_binding.item==dagger);
     check_pad_frame("gamepad-assign-item-1280x800");
     check_pad_tap(SDL_GAMEPAD_BUTTON_SOUTH);assert(!pad_binding.type);
     assert(modern_hotkey_get(0)->type==HOTKEY_ITEM && modern_hotkey_get(0)->item_obj.obj==dagger);
+    if(party_count>0) {
+        /* Send the dagger with the controller and verify actual ownership. */
+        check_pad_tap(SDL_GAMEPAD_BUTTON_WEST);
+        assert(item_menu_valid() && item_menu.item==dagger && item_menu.assign);
+        check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        assert(item_menu.focus==0);
+        int64_t recipient=item_menu_layout().members[0], owner=0;
+        check_pad_frame("gamepad-item-recipient");
+        check_pad_tap(modern_pad_confirm(&gamepad));
+        check_pad_frame(NULL);
+        assert(!item_menu_valid() && item_parent(dagger,&owner) && owner==recipient);
+        assert(item_transfer(dagger,player_get_local_pc_obj()));
+    }
     check_pad_press(SDL_GAMEPAD_BUTTON_EAST);assert(native_panel()==0);
     check_pad_release(SDL_GAMEPAD_BUTTON_EAST);assert(!mainmenu_ui_is_active());
     int64_t sheet_pc=player_get_local_pc_obj();
@@ -231,9 +254,25 @@ static void check_gamepad_ui(void)
     for(int i=0;i<9;i++)check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     assert(pad_focus_nodes[pad_focus_index].action==691);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==651);
-    check_pad_tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);assert(pad_focus_nodes[pad_focus_index].action==696);
-    check_pad_tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);assert(pad_focus_nodes[pad_focus_index].action==692);
-    check_pad_tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);check_pad_tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    if(pad_action_available(2420)) {
+        check_pad_tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+        assert(modern_charedit_object()!=sheet_pc);
+        check_pad_tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+        assert(modern_charedit_object()==sheet_pc);
+        check_pad_focus_action(651);
+        const int sections[]={692,696,651};
+        for(int i=0;i<3;i++) {
+            assert(SDL_SetJoystickVirtualAxis(check_pad_joystick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,32767));
+            check_pad_frame(NULL);SDL_Delay(120);check_pad_frame(NULL);
+            assert(pad_focus_index>=0 && pad_focus_nodes[pad_focus_index].action==sections[i]);
+            assert(SDL_SetJoystickVirtualAxis(check_pad_joystick,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,-32768));
+            check_pad_frame(NULL);
+        }
+    } else {
+        check_pad_tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);assert(pad_focus_nodes[pad_focus_index].action==696);
+        check_pad_tap(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);assert(pad_focus_nodes[pad_focus_index].action==692);
+        check_pad_tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);check_pad_tap(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    }
     assert(pad_focus_nodes[pad_focus_index].action==651);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
     assert(pad_focus_nodes[pad_focus_index].action==660);
@@ -540,7 +579,7 @@ static void check_gamepad_ui(void)
      * borderless mode disables the entire resolution row. */
     while(modern_graphics.selected.mode!=1)check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==446);
-    /* The replacement media row sits between HD maps and camera mode. */
+    /* The replacement media row sits between local maps and camera mode. */
     for(int i=0;i<pad_focus_count;i++)if(pad_focus_nodes[i].action==425) {
         check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
         assert(pad_focus_nodes[pad_focus_index].action==425);
@@ -550,7 +589,11 @@ static void check_gamepad_ui(void)
     bool camera_before=follow_camera;
     check_pad_tap(SDL_GAMEPAD_BUTTON_SOUTH);assert(follow_camera!=camera_before);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_LEFT);assert(follow_camera==camera_before);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+    assert(pad_focus_nodes[pad_focus_index].action==EDGE_SCROLL_MORE_ACTION);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==427);
+    check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    assert(pad_focus_nodes[pad_focus_index].action==EDGE_SCROLL_MORE_ACTION);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_UP);assert(pad_focus_nodes[pad_focus_index].action==429);
     check_pad_frame("gamepad-graphics-1280x800");
     const int option_tabs[]={406,408,409};
@@ -594,10 +637,10 @@ static void check_gamepad_ui(void)
     check_pad_press(SDL_GAMEPAD_BUTTON_SOUTH);assert(gamepad.swap_confirm);
     check_pad_release(SDL_GAMEPAD_BUTTON_SOUTH);assert(pad_options() && gamepad.swap_confirm);
     gamepad.swap_confirm=false;pad_load();assert(gamepad.swap_confirm);
-    char hint[64];tutorial_pad_prompt(hint,sizeof(hint),"[A] [B]");
-    char expected[64];snprintf(expected,sizeof(expected),"[%s] [%s]",modern_pad_button_name(&gamepad,SDL_GAMEPAD_BUTTON_EAST),
-        modern_pad_button_name(&gamepad,SDL_GAMEPAD_BUTTON_SOUTH));
-    assert(!strcmp(hint,expected));
+    char hint[64];pad_format_prompt(hint,sizeof(hint),"[A] [B]");
+    const char* cursor=hint;
+    assert(codepoint(&cursor)==PAD_MARK_FIRST+PAD_EAST && *cursor++==' ');
+    assert(codepoint(&cursor)==PAD_MARK_FIRST+PAD_SOUTH && !*cursor);
     check_pad_frame("gamepad-confirm-swapped");
     check_pad_tap(SDL_GAMEPAD_BUTTON_EAST);assert(!gamepad.swap_confirm);
     check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==466);
