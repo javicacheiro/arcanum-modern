@@ -107,6 +107,12 @@ static bool inventory_match(int64_t obj) { return obj == ITEM_HANDLE; }
 enum { SALE_UNFILTERED, SALE_SHORT_ON_GOLD };
 static int modern_inventory_sale_status(int64_t obj) { assert(obj == ITEM_HANDLE); return SALE_UNFILTERED; }
 static int item_inventory_location_get(int64_t obj) { assert(obj == ITEM_HANDLE); return 0; }
+enum { ITEM_SORT_SIZE, ITEM_SORT_WEIGHT };
+#define OBJ_HANDLE_NULL 0
+static const SDL_Color SHEET_IVORY = {232, 220, 190, 255};
+static int modern_inventory_sort(void) { return ITEM_SORT_SIZE; }
+static bool item_parent(int64_t obj, int64_t* owner) { *owner = 1; return obj == ITEM_HANDLE; }
+static int item_weight(int64_t obj, int64_t owner) { assert(obj == ITEM_HANDLE && owner == 1); return 0; }
 static void item_inv_icon_size(int64_t obj, int* w, int* h)
 {
     assert(obj == ITEM_HANDLE);
@@ -128,6 +134,13 @@ static void text_draw(int font, const char* text, float x, float y, SDL_Color co
     assert(clipped && font == 0 && strcmp(text, "3") == 0 && color.r == GOLD.r);
     assert(x == 26 && y == 52);
     labels++;
+}
+static struct { float size; } fonts[1] = {{17}};
+static float text_measure(int font, const char* text) { (void)font; return 8 * strlen(text); }
+static void text_draw_scaled(int font, const char* text, float x, float y, SDL_Color color, float scale)
+{
+    (void)font; (void)text; (void)x; (void)y; (void)color; (void)scale;
+    assert(!"weight is drawn only in weight order");
 }
 static int tig_art_type(tig_art_id_t id) { (void)id; return TIG_ART_TYPE_ITEM; }
 static int tig_art_num_get(tig_art_id_t id) { return (int)id; }

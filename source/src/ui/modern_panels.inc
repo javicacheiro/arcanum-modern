@@ -339,9 +339,19 @@ static void inventory_grid(SDL_FRect r,int legacy_x,int legacy_y,int rows,int sc
         }
         inventory_weapon_warning(actor,obj,footprint);
         int quantity_field;
-        if(sub_462410(obj,&quantity_field)!=-1) {
+        bool stack=sub_462410(obj,&quantity_field)!=-1;
+        if(stack) {
             char quantity[32];snprintf(quantity,sizeof(quantity),"%d",obj_field_int32_get(obj,quantity_field));
             text_draw(0,quantity,icon.x+3,icon.y+icon.h-17,GOLD);
+        }
+        if(modern_inventory_sort()==ITEM_SORT_WEIGHT) {
+            int64_t owner;char weight[24];
+            snprintf(weight,sizeof(weight),"%d",item_weight(obj,item_parent(obj,&owner)?owner:OBJ_HANDLE_NULL));
+            /* At the bottom, clear of warnings; above the count of a stack, shrunk on small cells. */
+            float size=fonts[0].size,scale=fminf(.85f,fmaxf(.55f,(icon.h-18)/size));
+            float top=stack?icon.y:icon.y+icon.h-size*scale-3;
+            fill((SDL_FRect){icon.x,top,text_measure(0,weight)*scale+6,size*scale+3},(SDL_Color){12,9,6,205});
+            text_draw_scaled(0,weight,icon.x+3,top,SHEET_IVORY,scale);
         }
         if(modern_inventory_sale_status(obj)==SALE_SHORT_ON_GOLD) {
             /* Keep the native price quote on hover and the stack count visible. */
@@ -796,6 +806,15 @@ static void draw_inventory(void)
         query.w=bag*.68f-4;
         button(sale_button,2409,tr("Vendables","Sellable"),-1,inv.sellable,!inven_ui_drag_item_obj_get());
     }
+    float sort_width=query.w*(inv.merchant && !compact?.46f:.36f);
+    SDL_FRect sort={query.x+query.w-sort_width,query.y,sort_width,query.h};
+    query.w-=sort_width+4;
+    const char* orders[]={tr("Tri : taille","Sort: size"),tr("Tri : poids","Sort: weight"),
+        tr("Tri : valeur","Sort: value"),tr("Tri : type","Sort: type")};
+    const char* order=orders[modern_inventory_sort()];
+    /* With large text in a small window, keep the order itself rather than cut it. */
+    if(text_measure(BUTTON_FONT,order)>sort.w-16)order=strrchr(order,' ')+1;
+    button(sort,2412,order,-1,false,!inven_ui_drag_item_obj_get());
     button(query,2400,"",-1,inventory_searching,true);
     button_label(0,*inventory_query?inventory_query:tr("Rechercher un objet...","Find an item..."),(SDL_FRect){query.x+10,query.y+2,query.w-20,query.h-4},false,SHEET_IVORY);
     const char* filters[]={tr("Tous","All"),tr("Armes","Weapons"),tr("Armures","Armor"),tr("Consomm.","Consumables"),tr("Autres","Other")};
@@ -1889,6 +1908,15 @@ static bool panels_action(int action)
         modern_inventory_toggle_sales();
         inventory_detail_object=0;inventory_detail_scroll=0;inventory_compare_scroll=0;
         memset(&inventory_details,0,sizeof(inventory_details));
+        return true;
+    }
+    if(p==2 && action==2412){
+        /* Choosing an order applies it immediately. */
+        if(inven_ui_drag_item_obj_get())return true;
+        inventory_search_focus(false);
+        modern_inventory_sort_set((modern_inventory_sort()+1)%ITEM_SORT_COUNT);
+        save_settings();
+        modern_inventory_action(1);
         return true;
     }
     if(p==2 && action>=2400 && action<=2406){

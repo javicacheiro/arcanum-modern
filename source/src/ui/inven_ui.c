@@ -324,6 +324,7 @@ static tig_button_handle_t inven_ui_inventory_btn;
 
 // 0x6814F0
 static bool inven_ui_arrange_vertical;
+static ItemSortOrder inven_ui_sort_order;
 
 // 0x6814F8
 static int64_t inven_ui_pc_obj;
@@ -1350,10 +1351,12 @@ static inline bool inven_ui_message_filter_handle_button_pressed(tig_button_hand
 static inline bool inven_ui_message_filter_handle_button_released(tig_button_handle_t button_handle)
 {
     if (button_handle == inven_ui_arrange_items_btn) {
-        item_arrange_inventory(inven_ui_pc_obj, inven_ui_arrange_vertical);
+        /* Repeating a chosen order keeps its layout; size alternates direction. */
+        bool vertical = inven_ui_arrange_vertical && inven_ui_sort_order == ITEM_SORT_SIZE;
+        item_sort_inventory(inven_ui_pc_obj, inven_ui_sort_order, vertical);
         item_inventory_slots_get(inven_ui_pc_obj, dword_68111C);
         if (dword_6810FC) {
-            item_arrange_inventory(qword_6813A8, inven_ui_arrange_vertical);
+            item_sort_inventory(qword_6813A8, inven_ui_sort_order, vertical);
             item_inventory_slots_get(qword_6813A8, dword_681518);
         }
         inven_ui_arrange_vertical = !inven_ui_arrange_vertical;
@@ -4587,6 +4590,14 @@ void modern_inventory_scroll(int direction)
     if(dword_681508<0)dword_681508=0;if(dword_681508>limit)dword_681508=limit;
     scrollbar_ui_control_set(inven_ui_target_inventory_scrollbar,SCROLLBAR_CURRENT_VALUE,dword_681508);
     redraw_inven(false);
+}
+int modern_inventory_sort(void)
+{
+    return inven_ui_sort_order;
+}
+void modern_inventory_sort_set(int order)
+{
+    if(order>=0 && order<ITEM_SORT_COUNT)inven_ui_sort_order=(ItemSortOrder)order;
 }
 void modern_inventory_action(int action)
 {
