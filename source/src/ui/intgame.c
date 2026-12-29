@@ -3299,6 +3299,20 @@ static bool intgame_attack_mode(int64_t actor)
         || ((combat_turn_based_is_active() || combat_realtime_active()) && combat_player_controls(actor));
 }
 
+/* Fixed objects stay usable while weapons are drawn. */
+static bool intgame_is_fixed_object(int target_type)
+{
+    return target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
+        || target_type == OBJ_TYPE_CONTAINER || target_type == OBJ_TYPE_SCENERY;
+}
+
+/* Alt attacks fixed objects only in combat; it also highlights them while exploring.
+ * Shared by clicks, hover action points and combat previews. */
+static bool intgame_fixed_object_attack_mode(int64_t actor)
+{
+    return tig_kb_get_modifier(SDL_KMOD_ALT) && intgame_attack_mode(actor);
+}
+
 /* Original held-key targeting, shared by commands, cursor and hit previews. */
 static int intgame_called_shot(void)
 {
@@ -3381,10 +3395,8 @@ void sub_54ED30(TargetDescriptor* td)
             combat_critter_activate_combat_mode(pc_obj);
         }
 
-        // Scenery remains usable while weapons are drawn; Alt explicitly attacks it.
-        bool scenery = target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
-            || target_type == OBJ_TYPE_CONTAINER || target_type == OBJ_TYPE_SCENERY;
-        bool attack = scenery ? tig_kb_get_modifier(SDL_KMOD_ALT) : intgame_attack_mode(pc_obj);
+        bool fixed_object = intgame_is_fixed_object(target_type);
+        bool attack = fixed_object ? intgame_fixed_object_attack_mode(pc_obj) : intgame_attack_mode(pc_obj);
         if (engage) {
             // The camera can block new input while it focuses the first turn.
             // Finish this click only if the same actor still has the turn.
@@ -3460,6 +3472,13 @@ void sub_54ED30(TargetDescriptor* td)
                     ui_message.str = mes_file_entry.str;
                     intgame_message_window_display_msg(&ui_message);
                     return;
+                }
+
+                if (fixed_object) {
+                    combat_log_object_attack(pc_obj, td->obj, intgame_attack_mode(pc_obj),
+                        tig_kb_get_modifier(SDL_KMOD_ALT),
+                        tig_kb_is_key_pressed(SDL_SCANCODE_LALT),
+                        tig_kb_is_key_pressed(SDL_SCANCODE_RALT));
                 }
             }
         } else {
@@ -4913,6 +4932,8 @@ void sub_551910(TigMessage* msg)
         if (!map_is_clearing_objects()) {
             if (target_pick_at_screen_xy_ex(msg->data.mouse.x, msg->data.mouse.y, &td, qword_5C7280, intgame_fullscreen)) {
                 if (!td.is_loc) {
+                    int64_t chosen = modern_portrait_target();
+                    if (chosen != OBJ_HANDLE_NULL) td.obj = chosen;
                     sub_57CCF0(combat_input_actor(), td.obj);
                     object_hover_obj_set(td.obj);
                 }
@@ -5224,6 +5245,10 @@ bool intgame_mode_supports_scrolling(IntgameMode mode)
     return intgame_mode_scrolling[mode];
 }
 
+/* What an ordinary attack click can hit: nobody in the party. */
+#define INTGAME_ATTACK_TGT (TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_ST_CRITTER_DEAD \
+    | TGT_OBJ_NO_T_WALL | TGT_NON_PARTY_CRITTERS)
+
 // 0x551F80
 void sub_551F80(void)
 {
@@ -5241,8 +5266,8 @@ void sub_551F80(void)
                 target_flags_set(TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_T_WALL | TGT_TILE);
                 qword_5C7280 = TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_T_WALL;
             } else {
-                target_flags_set(TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_ST_CRITTER_DEAD | TGT_OBJ_NO_T_WALL | TGT_TILE | TGT_NON_PARTY_CRITTERS);
-                qword_5C7280 = TGT_OBJECT | TGT_OBJ_NO_SELF | TGT_OBJ_NO_ST_CRITTER_DEAD | TGT_OBJ_NO_T_WALL | TGT_NON_PARTY_CRITTERS;
+                target_flags_set(INTGAME_ATTACK_TGT | TGT_TILE);
+                qword_5C7280 = INTGAME_ATTACK_TGT;
             }
             return;
         }
@@ -5250,6 +5275,26 @@ void sub_551F80(void)
 
     target_flags_set(TGT_OBJECT | TGT_OBJ_NO_T_WALL | TGT_TILE);
     qword_5C7280 = TGT_OBJECT;
+}
+
+/* Attack clicks pass through the party to the opponent behind. Describe that
+ * opponent too; without one, inspect whoever is under the pointer. */
+static bool intgame_combat_pick(int x, int y, TargetDescriptor* td, uint64_t inspect_tgt)
+{
+    int64_t pc_obj = player_get_local_pc_obj();
+
+    if (intgame_mode_get() == INTGAME_MODE_MAIN
+        && pc_obj != OBJ_HANDLE_NULL
+        && combat_critter_is_combat_mode_active(pc_obj)
+        && !tig_kb_get_modifier(SDL_KMOD_ALT)
+        && target_pick_at_screen_xy_ex(x, y, td, INTGAME_ATTACK_TGT, intgame_fullscreen)
+        && !td->is_loc
+        && obj_type_is_critter(obj_field_int32_get(td->obj, OBJ_F_TYPE))
+        && !critter_is_dead(td->obj)) {
+        return true;
+    }
+
+    return target_pick_at_screen_xy_ex(x, y, td, inspect_tgt, intgame_fullscreen);
 }
 
 // 0x552050
@@ -6333,6 +6378,8 @@ void sub_553A70(TigMessage* msg)
     }
 
     if (target_pick_at_screen_xy_ex(msg->data.mouse.x, msg->data.mouse.y, &td, qword_5C7280, intgame_fullscreen)) {
+        int64_t chosen = modern_portrait_target();
+        if (chosen != OBJ_HANDLE_NULL) td.obj = chosen;
         if (obj != td.obj) {
             sub_57CCF0(player_get_local_pc_obj(), td.obj);
             object_hover_obj_set(td.obj);
@@ -8491,7 +8538,7 @@ void sub_557370(int64_t source_obj, int64_t target_obj)
             case OBJ_TYPE_PORTAL:
             case OBJ_TYPE_CONTAINER:
             case OBJ_TYPE_SCENERY:
-                if (tig_kb_get_modifier(SDL_KMOD_ALT)) {
+                if (intgame_fixed_object_attack_mode(source_obj)) {
                     combat_check_attack(source_obj, target_obj);
                 } else if ((spell_flags & OSF_POLYMORPHED) == 0) {
                     combat_check_use_obj(source_obj, target_obj);
@@ -9162,8 +9209,10 @@ bool modern_world_resize(int width, int height, float anchor_x, float anchor_y)
     if (tig_window_is_hidden(dword_64C52C)) follower_ui_hide();
     /* Round the two anchor positions, not each incremental difference: a held
      * trigger must not accumulate half-pixel truncation on every frame. */
-    location_origin_reframe((int)(width*anchor_x)-(int)(old_width*anchor_x),
-        (int)(height*anchor_y)-(int)(old_height*anchor_y));
+    int reframe_x = (int)(width*anchor_x)-(int)(old_width*anchor_x);
+    int reframe_y = (int)(height*anchor_y)-(int)(old_height*anchor_y);
+    location_origin_reframe(reframe_x, reframe_y);
+    modern_follow_camera_reframe(reframe_x, reframe_y, width/2-old_width/2, height/2-old_height/2);
     object_hover_obj_set(OBJ_HANDLE_NULL);
     iso_invalidate_rect(&resize.content_rect);
     SDL_Renderer* renderer;
@@ -9191,7 +9240,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
     if(target && obj_handle_is_valid(target))td=(TargetDescriptor){.obj=target,.is_loc=false};
     else {
         if (!sub_5518C0(x,y)) return false;
-        if (!target_pick_at_screen_xy_ex(x,y,&td,TGT_OBJECT|TGT_OBJ_NO_T_WALL|TGT_TILE,intgame_fullscreen)) return false;
+        if (!intgame_combat_pick(x,y,&td,TGT_OBJECT|TGT_OBJ_NO_T_WALL|TGT_TILE)) return false;
     }
     p->target = td.is_loc ? OBJ_HANDLE_NULL : td.obj;
     if (p->target == p->actor && intgame_mode_get() == INTGAME_MODE_MAIN) return false;
@@ -9229,8 +9278,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
         /* Skills and items have specific validation/costs: don't invent a quote. */
         return false;
     } else if (p->target && ((obj_type_is_critter(target_type) && !critter_is_dead(p->target))
-        || (tig_kb_get_modifier(SDL_KMOD_ALT) && (target_type == OBJ_TYPE_WALL || target_type == OBJ_TYPE_PORTAL
-            || target_type == OBJ_TYPE_CONTAINER || target_type == OBJ_TYPE_SCENERY)))) {
+        || (intgame_is_fixed_object(target_type) && intgame_fixed_object_attack_mode(p->actor)))) {
         p->kind = 1; p->cost = combat_attack_cost(p->actor);
         int64_t weapon = item_wield_get(p->actor, ITEM_INV_LOC_WEAPON);
         if (!modern_weapon_usable(p->actor, weapon)) {

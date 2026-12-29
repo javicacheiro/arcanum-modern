@@ -55,11 +55,15 @@ static void pad_wheel_prompt(SDL_GamepadButton button,const char* label,float cx
 {
     float width=fminf(148,button_text_bounds(BUTTON_FONT,label).w);
     float x=cx-(width+40)/2;
-    SDL_FRect disk={x,y-16,32,32},src={1400,1980,64,64};
-    if(pad_wheel_texture)SDL_RenderTexture(renderer,pad_wheel_texture,&src,&disk);
-    else outline(disk,GOLD);
-    pad_glyph_symbol(disk,button);
+    pad_glyph((SDL_FRect){x,y-16,32,32},button);
     pad_wheel_text(BUTTON_FONT,label,cx+20,y,width+1,28,color);
+}
+
+/* Bank number + actual controller trigger, not a keyboard Alt chord.
+ * pad_format_prompt turns LT into the connected controller's own icon. */
+static const char* pad_quickslot_bank_prompt(int offset)
+{
+    return offset ? "2/2 · LT" : "1/2 · LT";
 }
 
 static void pad_draw_wheel(void)
@@ -99,7 +103,8 @@ static void pad_draw_wheel(void)
             Hotkey* hotkey=modern_hotkey_get(offset+i);
             bool occupied=hotkey && hotkey->type!=HOTKEY_NONE;
             if(occupied)draw_quickslot_item(hotkey,(SDL_FRect){x-30,y-47,60,60});
-            char number[16];snprintf(number,sizeof(number),"%s%d",offset?"Alt + ":"",(i+1)%10);
+            char number[16];
+            snprintf(number, sizeof(number), "%d", (i + 1) % 10);
             pad_wheel_text(occupied?BUTTON_FONT:3,number,x,y+(occupied?33:0),116,48,active?ivory:cream);
         }
     }
@@ -111,8 +116,14 @@ static void pad_draw_wheel(void)
     const char* confirm=menus?tr("Relâcher RB / R1","Release RB / R1"):tr("Relâcher LB / L1","Release LB / L1");
     pad_wheel_text(2,title,cx,cy-(menus?41:49),202,64,ivory);
     if(pad_binding.type)pad_wheel_prompt(modern_pad_confirm(&gamepad),tr("Affecter","Assign"),cx,cy-3,GOLD);
-    else pad_wheel_text(BUTTON_FONT,confirm,cx,cy+(menus?13:0),210,32,GOLD);
-    if(!menus)pad_wheel_text(BUTTON_FONT,offset?tr("Barre Alt","Alt bar"):tr("LT : barre Alt","LT: Alt bar"),
-        cx,cy+29,209,32,cream);
+    else {
+        char line[256];pad_format_prompt(line,sizeof(line),confirm);
+        pad_wheel_text(BUTTON_FONT,line,cx,cy+(menus?13:0),210,32,GOLD);
+    }
+    if(!menus) {
+        char line[256];
+        pad_format_prompt(line, sizeof(line), pad_quickslot_bank_prompt(offset));
+        pad_wheel_text(BUTTON_FONT,line,cx,cy+29,209,32,cream);
+    }
     pad_wheel_prompt(modern_pad_back(&gamepad),tr("Annuler","Cancel"),cx,cy+(menus?52:63),cream);
 }
