@@ -432,6 +432,7 @@ void gamelib_reset(void)
 
     modern_companions_reset();
     modern_autosave_reset();
+    modern_combat_log_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();
@@ -1290,6 +1291,7 @@ static bool gamelib_load_internal(const char* name, bool* recovered_progression)
     gamelib_save_log("load_phase", "");
     modern_companions_reset();
     modern_autosave_reset();
+    modern_combat_log_reset();
     modern_world_updates_reset();
     modern_progression_reset();
     sector_save_error_reset();

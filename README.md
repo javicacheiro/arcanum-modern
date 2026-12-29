@@ -287,6 +287,10 @@ switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Auto allies** on. Your save remembers both settings.
 
+The **log** keeps conversations and fights in the order they happened, in both combat
+modes. Its filters show everything, conversations or combat. It is not part of a save:
+it starts empty when a game is loaded.
+
 **Expert AI** is optional in single-player combat. It plans action sequences in
 turn-based mode and reassesses threats between actions in real time. The first launch
 offers to enable it for both sides. Press Escape to decide next time. In the
