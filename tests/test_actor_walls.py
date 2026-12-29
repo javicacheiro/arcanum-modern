@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise observer snapshots and simultaneous wall updates from production code."""
 from pathlib import Path
-import os,re,subprocess,tempfile
+import os,re,shlex,subprocess,tempfile
 root=Path(__file__).resolve().parents[1]
 source=(root/'source/src/game/wallcheck.c').read_text()
 combat_source=(root/'source/src/game/combat.c').read_text()
@@ -84,5 +84,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-all-actor-walls-') as d:
     p=Path(d);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True,env=dict(os.environ,ASAN_OPTIONS='detect_leaks=0'))

@@ -38,6 +38,10 @@ jobs:
             /source/first_party/tig/src/font.c
             /source/first_party/tig/src/core.c
             /source/first_party/tig/src/message.c
+            /source/first_party/tig/src/mouse.c
+            /source/first_party/tig/src/window.c
+            /source/first_party/tig/src/button.c
+            /source/first_party/tig/include/tig/window.h
             /source/first_party/mss_compat/src/mss_compat.c
             /source/first_party/tig/include/tig/file.h
             /source/first_party/tig/include/tig/text_encoding.h
@@ -50,6 +54,7 @@ jobs:
             /tools/tutorial/build-content.py
             /tutorial/
             /tools/generate-aid.py
+            /tools/map_archive.py
             /tools/language-packs/
             /tools/launcher/src/
             /tests/
@@ -328,6 +333,68 @@ jobs:
       - name: Check item targeting and consumable scrolls
         if: ${{ !cancelled() }}
         run: python3 tests/test_item_direct_use.py
+      - name: Check character creation, backgrounds and portraits
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_background_choices.py
+          python3 tests/test_background_creation.py
+          python3 tests/test_background_effects.py
+          python3 tests/test_background_loadout.py
+          python3 tests/test_background_name.py
+          python3 tests/test_background_profile.py
+          python3 tests/test_background_rules.py
+          python3 tests/test_creation_controls.py
+          python3 tests/test_creation_draft.py
+          python3 tests/test_creation_navigation.py
+          python3 tests/test_portrait_catalogue.py
+          python3 tests/test_portrait_image.py
+      - name: Check followers, companion commands and maintained spells
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_follower_commands.py
+          python3 tests/test_follower_lifetime.py
+          python3 tests/test_follower_pickup.py
+          python3 tests/test_companion_traps.py
+          python3 tests/test_manual_companion.py
+          python3 tests/test_maintained_spells.py
+      - name: Check mouse, inventory and option controls
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_hover.py
+          python3 tests/test_hover_details.py
+          python3 tests/test_dialog_mouse_release.py
+          python3 tests/test_inventory_middle_sort.py
+          python3 tests/test_inventory_search_input.py
+          python3 tests/test_menu_feedback.py
+          python3 tests/test_options_controls.py
+          python3 tests/test_always_run_option.py
+          python3 tests/test_world_zoom.py
+      - name: Check window layout, walls, bubbles and map caches
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_native_layout.py
+          python3 tests/test_display_config.py
+          python3 tests/test_actor_walls.py
+          python3 tests/test_wall_union.py
+          python3 tests/test_world_bubbles.py
+          python3 tests/test_townmap_fog_cache.py
+          python3 tests/test_map_archive.py
+      - name: Check scripts, campaign guards, item spells and object lifetimes
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_script_native_actions.py
+          python3 tests/test_campaign_reward.py
+          python3 tests/test_scroll_cast.py
+          python3 tests/test_lock_states.py
+          python3 tests/test_object_combat_exit.py
+          python3 tests/test_tactical_object_lifetime.py
+          python3 tests/test_quest_filters.py
+      - name: Check save deletion and sound ranges
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_save_delete.py
+          python3 tests/test_footstep_range.py
+          python3 tests/test_positional_sound_range.py
       - name: Check HD map pixels and worker completion
         if: ${{ !cancelled() }}
         run: |

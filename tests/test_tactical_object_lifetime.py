@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression for cached turn portraits outliving destroyed engine objects."""
 from pathlib import Path
-import os, subprocess, tempfile
+import os, shlex, subprocess, tempfile
 s=(Path(__file__).resolve().parents[1]/'source/src/ui/modern_combat.inc').read_text()
 a=s.index('static int64_t tactical_order_actor(');f=s[a:s.index('\n}',a)+2]
 code=r'''
@@ -30,6 +30,6 @@ portrait=s.split('static void tactical_portrait(')[1].split('static bool tactica
 assert portrait.index('!obj_handle_is_valid(actor)')<portrait.index('intgame_examine_portrait(')
 with tempfile.TemporaryDirectory(prefix='arcanum-lifetime-') as folder:
  p=Path(folder);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)
 print('PASS: live/released/null handles, cleared list, bounds, portrait and click guards')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise live spell filtering and stop guards, including stale HUD clicks."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 root=Path(__file__).resolve().parents[1] / 'source/src'
 def extract(file,name):
     source=(root/file).read_text()
@@ -68,6 +68,6 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-maintained-') as directory:
     p=Path(directory);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)
 print('PASS: maintained spells, ownership, availability, stale clicks and turn changes')

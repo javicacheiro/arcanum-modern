@@ -1,5 +1,6 @@
 """Exercise production script actions; no reimplementation of their operations."""
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -68,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='renaissance-script-actions-') as tempor
     source = Path(temporary) / 'test.c'
     binary = Path(temporary) / 'test'
     source.write_text(code, encoding='utf-8')
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra', '-Werror',
                     str(source), '-o', str(binary)], check=True)
     results = [subprocess.run([str(binary), mode]).returncode for mode in ('flags', 'divide')]
     assert results == [0, 0], results

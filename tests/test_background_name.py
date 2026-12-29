@@ -1,5 +1,6 @@
 """Run the engine's background-name reader against missing and long records."""
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,6 +34,6 @@ with tempfile.TemporaryDirectory(prefix='renaissance-background-name-') as tmp:
     source = Path(tmp) / 'test.c'
     binary = Path(tmp) / 'test'
     source.write_text(code, encoding='utf-8')
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra',
                     '-Werror', str(source), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

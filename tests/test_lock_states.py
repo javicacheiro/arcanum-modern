@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
@@ -65,7 +66,7 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix='arcanum-locks-') as directory:
     p = Path(directory)
     (p / 'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', str(root / 'source/src'),
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', '-I', str(root / 'source/src'),
                     str(p / 'test.c'), '-o', str(p / 'test')], check=True)
     subprocess.run([str(p / 'test')], check=True)
 print('PASS: permanent and temporary unlocks, pending relock, doors, containers, invalid targets')

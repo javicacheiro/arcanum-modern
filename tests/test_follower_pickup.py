@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the real AI search with ground items, junk piles and party ownership."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 root = Path(__file__).resolve().parents[1]
 s = (root/'source/src/game/ai.c').read_text()
 function = re.search(r'^bool ai_look_for_item_func\([^\n]*\)\n\{.*?^\}', s, re.M | re.S).group()
@@ -78,5 +78,5 @@ int main(void){
 assert 'settings_register(&settings, MODERN_FOLLOWER_AUTO_PICKUP_KEY, "1", NULL)' in (root/'source/src/game/gamelib.c').read_text()
 with tempfile.TemporaryDirectory(prefix='arcanum-pickup-') as d:
  p=Path(d);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

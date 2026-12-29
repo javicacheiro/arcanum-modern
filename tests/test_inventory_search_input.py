@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A search must not swallow item assignment or the following SDL text event."""
 from pathlib import Path
-import os, subprocess, tempfile
+import os, shlex, subprocess, tempfile
 root=Path(__file__).resolve().parents[1]
 s=(root/'source/src/ui/modern_panels.inc').read_text()
 a=s.index('static bool inventory_search_event(');body=s[a:s.index('\n}',a)+2]
@@ -44,5 +44,5 @@ int main(void){
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-search-input-') as folder:
  p=Path(folder);(p/'test.c').write_text(code)
- subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
+ subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra','-Werror',str(p/'test.c'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)

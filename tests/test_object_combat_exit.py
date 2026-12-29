@@ -2,6 +2,7 @@
 """Cancel party object attacks without clearing critter hostility or other goals."""
 from pathlib import Path
 import os
+import shlex
 import subprocess
 import tempfile
 
@@ -72,6 +73,6 @@ int main(void){
 with tempfile.TemporaryDirectory(prefix='arcanum-object-exit-') as directory:
     path = Path(directory)
     (path / 'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c17', '-Wall', '-Wextra', '-Werror',
                     str(path / 'test.c'), '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)

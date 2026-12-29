@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
@@ -65,6 +66,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-world-sound-') as directory:
     c = Path(directory) / 'test.c'
     exe = Path(directory) / 'test'
     c.write_text(code)
-    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', str(c), '-lm', '-o', str(exe)], check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC', 'cc')), '-std=c11', str(c), '-lm', '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print('PASS: all positional sizes, 10-tile boundary, player listener, ongoing refresh, menu fallback')

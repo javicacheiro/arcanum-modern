@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check every engine quest state against the journal's exclusive filters."""
 from pathlib import Path
-import os, re, subprocess, tempfile
+import os, re, shlex, subprocess, tempfile
 root = Path(__file__).resolve().parents[1] / 'source/src'
 source = (root / 'ui/modern_ui.c').read_text()
 function = re.search(r'static bool quest_filter_matches\(.*?\n\}', source, re.S).group()
@@ -22,6 +22,6 @@ int main(void) {
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-quest-filters-') as directory:
     p=Path(directory);(p/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra',str(p/'test.c'),'-o',str(p/'test')],check=True)
     subprocess.run([str(p/'test')],check=True)
 print('PASS: all quest states, pending turn-in, rival completion, exclusive filters')
