@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Log window: wrapping, input, entries, filters, capacity, speed and session reset."""
+"""Log window: wrapping, input, entries, capacity, speed and session reset."""
 from pathlib import Path
 import os
 import shlex
@@ -19,13 +19,12 @@ def cut(source, start, end):
     return source[begin:source.index(end, begin)]
 
 
-log_states = cut(modern, 'enum { LOG_ALL', '\n\n').split('static SDL_FRect')[0]
 menu_paragraph = '{return menu_paragraph_aligned(text,rect,offset,color,false);}\n'
 paragraph = 'static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,' + cut(modern, 'bool align_center)\n{\n    int row=0', menu_paragraph) + menu_paragraph
 lines = '\n'.join(line for line in modern.splitlines() if line.startswith('static float text_line_height('))
 storage = 'static bool tactical_log_open;'
 entries = (ui / 'modern_log.inc').read_text() + cut(combat, '/* The history belongs to one game session. */', 'void modern_combat_rejected(')
-panel = cut(combat, 'static SDL_FRect tactical_log_rect(', 'static void tactical_portraits_clear(')
+panel = cut(combat, 'static SDL_FRect tactical_log_button(', 'static void tactical_portraits_clear(')
 bar_rect = '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + cut(
     bar, 'static SDL_FRect bottom_bar_rect(', 'static SDL_FRect bottom_bar_message_rect(')
 
@@ -58,14 +57,10 @@ static struct {struct {float xadvance;} glyphs[GLYPH_COUNT];float density;} font
 static int text_scale=100;
 static float canvas_w,canvas_h=900,mouse_x,mouse_y;
 static bool enabled=true,turn_based,realtime;
-static int saves;
 static bool combat_turn_based_is_active(void){return turn_based;}
 static bool tactical_active(void){return turn_based;}
 static bool combat_realtime_active(void){return realtime;}
-static void save_settings(void){saves++;}
-static const char* tactical_text(int id){assert(id==TC_LOG);return "Log";}
-static const char* labels[3]={"All","Conversations","Combat"};
-static const char* tr(const char* fr,const char* en){(void)fr;return !strcmp(en,"All")?labels[0]:!strcmp(en,"Conversations")?labels[1]:labels[2];}
+static const char* tactical_text(int id){assert(id==TC_LOG);return "Combat log";}
 static bool inside(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
 static size_t SDL_utf8strlcpy(char* d,const char* s,size_t n){
     size_t i=strlen(s);if(i>=n){i=n-1;while(i && ((unsigned char)s[i]&0xC0)==0x80)i--;}
@@ -83,13 +78,6 @@ static float text_measure(int f,const char* s);
 static void fits(const char* s,float width){if(strlen(s)>2)assert(text_measure(0,s)<=width+.01f);}
 static void button(SDL_FRect r,int action,const char* label,int icon,bool active,bool available)
 {(void)icon;(void)active;fits(label,r.w-16);buttons[button_count].rect=r;buttons[button_count].action=action;buttons[button_count++].enabled=available;}
-static float render_scale=1.5f,smallest_label;
-static void* renderer;
-static void SDL_GetRenderScale(void* r,float* x,float* y){(void)r;*x=*y=render_scale;}
-static void SDL_SetRenderScale(void* r,float x,float y){(void)r;assert(x==y && x>0);render_scale=x;}
-static SDL_Color menu_control_color(SDL_FRect r,bool selected,bool available){(void)r;(void)selected;(void)available;return GOLD;}
-static bool button_label(int f,const char* s,SDL_FRect r,bool c,SDL_Color k)
-{(void)f;(void)c;(void)k;assert(r.w>20);fits(s,r.w);smallest_label=fminf(smallest_label,render_scale/1.5f);return true;}
 static void hud_panel(SDL_FRect r){assert(r.w>0);}
 static struct {float x,y,w,h;} marks[256];static int mark_count,rules;static float rule_y;
 static void fill(SDL_FRect r,SDL_Color c){(void)c;marks[mark_count].x=r.x;marks[mark_count].y=r.y;marks[mark_count].w=r.w;marks[mark_count++].h=r.h;}
@@ -99,8 +87,8 @@ static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_
 static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;drawn[drawn_count].c=c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
-''' + log_states + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
-static void draw(void){smallest_label=1;button_count=drawn_count=mark_count=rules=0;draw_tactical_log();}
+''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
+static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_tactical_log();}
 static SDL_FRect find(int action){
     for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
     return (SDL_FRect){0};
@@ -116,7 +104,6 @@ static void scale_text(int scale){
 static const char* last(void){return log_entry(log_count-1)->text;}
 static void fresh(void){
     modern_combat_log_reset();turn_based=realtime=false;
-    tactical_log_filter=LOG_ALL;saves=0;
 }
 
 static void contents(void){
@@ -149,10 +136,18 @@ static void window_(void){
     tactical_log_open=true;
     for(int scale=75;scale<=150;scale+=25) {
         scale_text(scale);draw();SDL_FRect r=tactical_log_rect();
-        assert(r.h==318 && button_count==6 && available(1107) && !available(1108));
+        assert(r.h==318 && button_count==3 && available(1107) && !available(1108));
         assert(drawn_count-1==(int)((r.h-tactical_log_header()-10+.5f)/text_line_height()) && drawn_count>6);
-        assert(find(1117).x+find(1117).w<find(1107).x && find(1115).y+find(1115).h<=r.y+tactical_log_header());
+        assert(find(1107).x>r.x+text_measure(0,"Combat log")+12);
     }
+    /* The window never covers the button that closes it, on any screen. */
+    turn_based=false;
+    for(int width=1200;width<=2000;width+=400) {
+        canvas_w=width;draw();SDL_FRect r=tactical_log_rect();
+        strip=buttons[0].rect;assert(buttons[0].action==1106 && strip.w==190);
+        assert(r.y+r.h<strip.y && r.y>0 && r.h==318 && tactical_log_region(strip.x+5,strip.y+5));
+    }
+    canvas_w=1600;
     /* A loaded save closes it with its contents. */
     modern_combat_log_reset();turn_based=false;draw();assert(!button_count);
     scale_text(100);
@@ -163,7 +158,7 @@ static void input(void){
     char text[600];
     for(int i=0;i<30;i++){snprintf(text,sizeof(text),"entry %d with enough words that it needs to wrap over several rows here, because this window is wide and it takes a long line to fill one",i);modern_combat_log(1,text);}
     draw();SDL_FRect r=tactical_log_rect();
-    /* Every row lies inside the window, one line apart, below the title and the filters. */
+    /* Every row lies inside the window, one line apart, below the title. */
     for(int i=1;i<drawn_count;i++) {
         assert(drawn[i].x==r.x+23 && drawn[i].x+text_measure(1,drawn[i].text)<=r.x+r.w-11);
         assert(drawn[i].y>=r.y+tactical_log_header() && drawn[i].y+27<=r.y+r.h-9);
@@ -191,7 +186,7 @@ static void conversation(void){
     fresh();canvas_w=1600;scale_text(100);
     /* A conversation brings the button and never opens the log. */
     modern_conversation_begin();modern_conversation_line(2,"Halt!",NULL,false);modern_conversation_line(1,"Why?","Pourquoi ?",true);
-    draw();assert(log_count==2 && button_count==1 && !drawn_count && !saves);
+    draw();assert(log_count==2 && button_count==1 && !drawn_count);
     assert(!strcmp(log_entry(0)->text,"Wolf : Halt!") && !strcmp(last(),"Hero : Pourquoi ?"));
     assert(log_entry(0)->start && !log_entry(1)->start);
     modern_conversation_line(2,"  ",NULL,false);modern_conversation_line(0,"Nobody",NULL,false);assert(log_count==2);
@@ -209,34 +204,13 @@ static void conversation(void){
     }
     assert(seen==4 && mark_count==2 && marks[0].w==marks[0].h+0 && marks[1].h>2*marks[1].w);
     assert(memcmp(&colors[0],&colors[1],sizeof(GOLD)) && memcmp(&colors[0],&colors[2],sizeof(GOLD)) && memcmp(&colors[1],&colors[2],sizeof(GOLD)));
-    /* Each filter shows its own entries, in order, and is remembered. */
-    saves=0;tactical_log_show(LOG_CONVERSATIONS);draw();assert(saves==1 && shown("Halt!") && shown("Again?") && !shown("succeed"));
-    tactical_log_show(LOG_COMBAT);draw();assert(shown("Hero -> Wolf") && !shown("Halt!") && !rules);
-    int rows=log_shown_rows;modern_conversation_line(2,"Hidden",NULL,false);assert(log_shown_rows==rows);
-    tactical_log_show(LOG_ALL);
     /* Reading older lines is not disturbed by lines of any kind. */
     for(int i=0;i<40;i++)modern_conversation_line(2,"A longer line that surely wraps over some rows of the log",NULL,false);
     tactical_log_move(7);draw();char first[256];strcpy(first,drawn[1].text);float y=drawn[1].y;
     modern_conversation_line(1,"Another long answer that also needs some rows of the log",NULL,true);
     draw();assert(!strcmp(first,drawn[1].text) && y==drawn[1].y);
     tactical_log_move(-100000);modern_conversation_line(2,"Newest",NULL,false);draw();assert(shown("Newest"));
-    modern_combat_log_reset();draw();assert(!log_count && !log_bytes && !log_shown_rows && !button_count);
-}
-
-static void filters(void){
-    /* The filters fit between the title and the arrows, long translations and large text included. */
-    const char* longest[]={"Alles anzeigen","Unterhaltungen","Kampfhandlungen"};
-    const float canvases[]={1200,1492,1600};
-    for(int size=0;size<2;size++)for(int scale=75;scale<=150;scale+=25)for(int screen=0;screen<3;screen++) {
-        fresh();turn_based=tactical_log_open=true;canvas_w=canvases[screen];scale_text(scale);
-        if(size)for(int i=0;i<3;i++)labels[i]=longest[i];
-        draw();SDL_FRect r=tactical_log_rect(),a=find(1115),b=find(1116),c=find(1117);
-        assert(a.x>=r.x+9 && b.x>=a.x+a.w+4 && c.x>=b.x+b.w+4 && c.x+c.w<find(1107).x);
-        assert(a.w>40 && b.w>a.w-1 && a.y>r.y && a.y+a.h<=r.y+tactical_log_header() && a.h>=24);
-        assert(render_scale==1.5f);
-        if(!size && scale<=100 && !screen)assert(smallest_label==1 && b.w>=text_measure(0,labels[1])+22);
-    }
-    labels[0]="All";labels[1]="Conversations";labels[2]="Combat";
+    modern_combat_log_reset();draw();assert(!log_count && !log_bytes && !log_rows && !button_count);
 }
 
 static double seconds(clock_t from){return (double)(clock()-from)/CLOCKS_PER_SEC;}
@@ -251,7 +225,7 @@ static void capacity(void){
     tactical_log_open=true;
     clock_t from=clock();draw();double first=seconds(from);
     int total=0;for(int i=0;i<log_count;i++)total+=log_entry(i)->rows;
-    assert(total==log_shown_rows && log_shown_rows>LOG_CAPACITY);
+    assert(total==log_rows && log_rows>LOG_CAPACITY);
     /* Later frames draw what is visible and wrap nothing else, wherever they are scrolled. */
     tactical_log_move(1<<30);from=clock();
     for(int i=0;i<200;i++)draw();
@@ -261,7 +235,7 @@ static void capacity(void){
     /* Dropping the oldest keeps the count of rows right. */
     for(int i=0;i<50;i++)modern_conversation_line(2,"Short",NULL,false);
     total=0;for(int i=0;i<log_count;i++)total+=log_entry(i)->rows;
-    draw();assert(log_count==LOG_CAPACITY && total==log_shown_rows);
+    draw();assert(log_count==LOG_CAPACITY && total==log_rows);
     /* One entry stays whole; only its storage is bounded, at a character. */
     static char accents[2*LOG_ENTRY_LIMIT];for(int i=0;i<LOG_ENTRY_LIMIT-1;i++){accents[2*i]=(char)0xc3;accents[2*i+1]=(char)0xa9;}
     log_append(LOG_ENTRY_COMBAT,"",accents);assert(strlen(last())==LOG_ENTRY_LIMIT-2);
@@ -275,8 +249,8 @@ static void capacity(void){
 
 int main(void){
     scale_text(100);canvas_w=1600;
-    contents();window_();input();conversation();filters();capacity();
-    puts("PASS: log window, wrapping, scrolling, input, entries, filters, capacity and reset");
+    contents();window_();input();conversation();capacity();
+    puts("PASS: log window, wrapping, scrolling, input, entries, visible button, capacity and reset");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
@@ -290,7 +264,6 @@ with tempfile.TemporaryDirectory(prefix='arcanum-combat-log-') as folder:
 assert 'if(tactical_log_region(x,y))return true;' in cut(modern, 'static bool hud_region(float x,float y)\n{', '\n}')
 events = cut(modern, 'static bool handle_ui_event(SDL_Event* event)\n{', '\n}')
 assert events.index('tactical_log_event(event)') < events.index('world_zoom_event(event)')
-assert 'if(action>=1115 && action<=1117){tactical_log_show(action-1115);return true;}' in combat
 
 # A new game and a loaded save both clear the history.
 gamelib = (game / 'gamelib.c').read_text()

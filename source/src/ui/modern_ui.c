@@ -1743,8 +1743,6 @@ static int text_paragraph(int font,float line_height,const char* text,SDL_FRect 
 static bool draw_portrait(int number,SDL_FRect rect);
 static bool hud_region(float x,float y);
 static SDL_FRect bottom_bar_rect(float x,float y,float w,float h);
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
 static SDL_FRect bottom_bar_message_rect(void);
 
 static bool hud_message_visible(void)
@@ -3764,7 +3762,6 @@ static void save_settings(void)
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
         fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
-        fprintf(f,"LogFilter=%d\n",tactical_log_filter);
         if (*configured_encoding) fprintf(f, "GameEncoding=%s\n", configured_encoding);
         if (*configured_legacy_encoding) fprintf(f, "LegacyGameEncoding=%s\n", configured_legacy_encoding);
         if(fclose(f)==0) SDL_RenamePath("modern-ui/settings.ini.tmp","modern-ui/settings.ini");
@@ -3798,7 +3795,7 @@ static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
-    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;tactical_log_filter=LOG_ALL;
+    inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
     configured_legacy_encoding[0] = 0;
@@ -3815,7 +3812,6 @@ static void load_settings(void)
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
-        else if(sscanf(line,"LogFilter=%1d %c",&value,&trailing)==1 && value>=LOG_ALL && value<=LOG_COMBAT)tactical_log_filter=value;
         else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
         else if(sscanf(line,"ShowMapNotes=%1d %c",&value,&trailing)==1 && (value==0 || value==1))memos_visible=value==1;
         else if(sscanf(line,"JournalFavoritesOnly=%1d %c",&value,&trailing)==1 && (value==0 || value==1))journal_favorites_default=value==1;

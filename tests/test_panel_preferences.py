@@ -44,8 +44,6 @@ static int text_scale, button_scale, game_encoding, inventory_compare_scroll, in
 static bool follow_camera, skip_map_generation, settings_loaded;
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
 static bool map_exits_visible;
-enum { LOG_ALL, LOG_CONVERSATIONS, LOG_COMBAT };
-static int tactical_log_filter;
 static bool journal, dirty, journal_favorites, journal_favorites_default;
 static int spread, chapter, quest_filter, journal_jump=-1, tracked_quest=42;
 static char search[64];
