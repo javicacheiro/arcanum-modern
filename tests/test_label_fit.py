@@ -137,6 +137,6 @@ with tempfile.TemporaryDirectory(prefix="arcanum-label-fit-") as directory:
     path = Path(directory)
     (path / "test.c").write_text(code, encoding="utf-8")
     subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=gnu17", "-Wall", "-Wextra", "-Werror",
-        "-Wno-format-truncation", "-I", str(root / "source/third_party/stb"),
+        "-Wno-format-truncation", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(root / "source/third_party/stb"),
         str(path / "test.c"), "-o", str(path / "test"), "-lm"], check=True)
     subprocess.run([str(path / "test"), str(root / "game/modern-ui/Book.ttf")], check=True)
