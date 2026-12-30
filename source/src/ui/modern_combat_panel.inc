@@ -138,7 +138,7 @@ static void draw_combat_cost(const ModernCombatPreview* p)
 {
     if(combat_refused() || p->cost<=0 || (hud_region(mouse_x,mouse_y) && !pad_target_locked()))return;
     char text[64];snprintf(text,sizeof(text),"%s%d %s",p->count>1?"~":"",p->cost,tactical_text(TC_AP));
-    SDL_FRect ink=button_text_bounds(0,text),log=tactical_log_rect();
+    SDL_FRect ink=button_text_bounds(0,text),log=fight_log_rect();
     float w=ceilf(ink.w)+16,h=ceilf(ink.h)+12,x=mouse_x+24,y=mouse_y+22;
     if(pad_target_locked()) {
         SDL_FPoint point=tactical_point(p->location);x=point.x+24;y=point.y+22;
@@ -149,6 +149,50 @@ static void draw_combat_cost(const ModernCombatPreview* p)
     tactical_quote_rect=(SDL_FRect){x,y,w,h};
     fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,over?POINTS_MISSING:POINTS_SPENT);
     combat_text(0,text,(SDL_FRect){x+8,y+4,w-16,h-8},1,over?POINTS_MISSING:PANEL_LIGHT,1);
+}
+
+/* Everything about the hovered object but its name and gauges. */
+static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)
+{
+    size_t used=0;
+    description[0]=0;
+    for(int i=0;i<detail->count;i++) {
+        if(!strcmp(detail->lines[i],detail->title))continue;
+        bool gauge=false;
+        for(int j=0;j<detail->bar_count;j++)if(detail->bar_lines[j]==i)gauge=true;
+        if(gauge)continue;
+        int written=snprintf(description+used,capacity-used,"%s%s",used?separator:"",detail->lines[i]);
+        if(written<0 || (size_t)written>=capacity-used)break;
+        used+=(size_t)written;
+    }
+}
+
+/* The name stays while a longer description cycles below it: a value such as
+ * "89/100" says nothing alone. Short lines share a row before cycling. */
+static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)
+{
+    char description[40100];
+    int visible=SDL_max(1,(int)(text.h/line_height+0.01f));
+    SDL_FRect measure={0,0,text.w,0};
+    const char* title=game_text(detail->title);
+    int title_rows=text_paragraph(0,line_height,title,measure,0,GOLD,false);
+    hover_description(detail,detail->bar_count?"   |   ":"\n",description,sizeof(description));
+    int rows=text_paragraph(0,line_height,game_text(description),measure,0,GOLD,false);
+    if(title_rows+rows>visible && !detail->bar_count) {
+        hover_description(detail,"   |   ",description,sizeof(description));
+        rows=text_paragraph(0,line_height,game_text(description),measure,0,GOLD,false);
+    }
+    if(rows)title_rows=SDL_min(title_rows,SDL_max(1,visible-1));
+    if(title_rows)text_paragraph(0,line_height,title,(SDL_FRect){text.x,text.y,text.w,(title_rows+0.01f)*line_height},0,GOLD,false);
+    int body=visible-title_rows;
+    if(!rows || body<=0)return;
+    /* Reset the cycle when a different object is inspected. */
+    static char previous[45000];static Uint64 since;
+    char inspected[45000];snprintf(inspected,sizeof(inspected),"%s\n%s",detail->title,description);
+    if(strcmp(previous,inspected)){SDL_strlcpy(previous,inspected,sizeof(previous));since=SDL_GetTicks();}
+    int offset=rows>body?((SDL_GetTicks()-since)/3500)%((rows+body-1)/body)*body:0;
+    text_paragraph(0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
+        (body+0.01f)*line_height},offset,GOLD,false);
 }
 
 static const ModernDetails* combat_panel_details(void)
@@ -228,7 +272,7 @@ static void draw_combat_subject(const ModernDetails* details,const char* reason,
     const struct ModernHit* hit=&details->hit;
     /* Explanations stand on the points, or where they would be in real time. */
     SDL_FRect frame=combat_points_rect();
-    if(frame.w<=0)frame=(SDL_FRect){(canvas_w-640)/2,tactical_log_top()-6,640,0};
+    if(frame.w<=0)frame=(SDL_FRect){(canvas_w-640)/2,fight_log_button().y,640,0};
     int hovered=-2;
     if(hit->shown) {
         float side=fminf(r.h,92);

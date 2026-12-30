@@ -39,6 +39,8 @@ static const ModernDetails* modern_combat_hover_details(int64_t viewer)
         intgame_examine_critter(viewer,object,name);
         modern_details_capture=NULL;modern_details_passthrough=passthrough;
         modern_hit_details(viewer,object,&details);
+        /* The original description shows the symbols alone. */
+        for(int i=0;i<details.hit.count && i<4;i++)details.extra_icons[details.extra_count++]=details.hit.penalties[i].icon;
         previous_object=object;previous_viewer=viewer;refreshed=now;
     }
     return details.count?&details:NULL;
