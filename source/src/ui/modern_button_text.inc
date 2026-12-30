@@ -1,5 +1,6 @@
-/* Button labels use a separate scale from reading text.
- * Fit by wrapping/truncating, never by shrinking the requested character size. */
+/* Button labels use a separate scale from reading text. They fit by wrapping
+ * or truncating. Only button_label_fit may also shrink, down to this scale. */
+#define BUTTON_LABEL_SMALLEST 80 /* percent */
 static char button_overflow_hint[1024];
 
 typedef struct ButtonTextLayout {
@@ -45,6 +46,18 @@ static bool button_text_fit(int font_id,char* text,float width)
     return true;
 }
 
+/* A line can end after a slash between two words, as in "Blessings/Curses",
+ * but not inside a value such as "12/20". Returns where the next line starts. */
+static int button_text_break(const char* text,int i)
+{
+    if(text[i]==' ')return text[i+1]?i+1:0;
+    if(text[i]!='/' || !i)return 0;
+    /* Letters: ASCII ones without their case bit, or part of a UTF-8 one. */
+    int before=(unsigned char)text[i-1],after=(unsigned char)text[i+1];
+    return (before>=128 || ((before|32)>='a' && (before|32)<='z'))
+        && (after>=128 || ((after|32)>='a' && (after|32)<='z'))?i+1:0;
+}
+
 static ButtonTextLayout button_text_layout(int font_id,const char* text,float width,float height)
 {
     ButtonTextLayout layout={0};layout.count=1;
@@ -62,17 +75,22 @@ static ButtonTextLayout button_text_layout(int font_id,const char* text,float wi
     float best=full.w;
     int split=-1;
     if(full.w>width)for(int i=1;layout.lines[0][i];i++) {
-        if(layout.lines[0][i]!=' ' || !layout.lines[0][i+1])continue;
-        layout.lines[0][i]=0;
+        int next=button_text_break(layout.lines[0],i);
+        if(!next)continue;
+        /* The slash stays on the first line, the space on neither. */
+        int cut=layout.lines[0][i]==' '?i:next;
+        SDL_FRect b=button_text_bounds(font_id,layout.lines[0]+next);
+        char kept=layout.lines[0][cut];
+        layout.lines[0][cut]=0;
         SDL_FRect a=button_text_bounds(font_id,layout.lines[0]);
-        SDL_FRect b=button_text_bounds(font_id,layout.lines[0]+i+1);
-        layout.lines[0][i]=' ';
+        layout.lines[0][cut]=kept;
         float widest=fmaxf(a.w,b.w);
         if(a.h+b.h+2<=height && widest<best) {best=widest;split=i;}
     }
     if(split>0) {
-        SDL_strlcpy(layout.lines[1],layout.lines[0]+split+1,sizeof(layout.lines[1]));
-        layout.lines[0][split]=0;layout.count=2;
+        int next=button_text_break(layout.lines[0],split);
+        SDL_strlcpy(layout.lines[1],layout.lines[0]+next,sizeof(layout.lines[1]));
+        layout.lines[0][layout.lines[0][split]==' '?split:next]=0;layout.count=2;
     }
     for(int i=0;i<layout.count;i++) {
         if(button_text_fit(font_id,layout.lines[i],width))layout.shortened=true;
@@ -118,4 +136,20 @@ static bool button_label(int font_id,const char* text,SDL_FRect rect,bool center
     if(layout.shortened && inside(rect,mouse_x,mouse_y))
         SDL_strlcpy(button_overflow_hint,text,sizeof(button_overflow_hint));
     return layout.shortened;
+}
+
+/* For a fixed space whose translation can be much longer: shrink a little when
+ * that shows the whole label, otherwise shorten it like any other. */
+static bool button_label_fit(int font_id,const char* text,SDL_FRect rect,bool center,SDL_Color color)
+{
+    int size=100;
+    while(size>BUTTON_LABEL_SMALLEST && button_text_layout(font_id,text,rect.w*100/size,rect.h*100/size).shortened)size-=5;
+    float scale=size/100.0f;
+    if(size==100 || SDL_RenderClipEnabled(renderer)
+        || button_text_layout(font_id,text,rect.w/scale,rect.h/scale).shortened)return button_label(font_id,text,rect,center,color);
+    float sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
+    SDL_SetRenderScale(renderer,sx*scale,sy*scale);
+    button_label(font_id,text,(SDL_FRect){rect.x/scale,rect.y/scale,rect.w/scale,rect.h/scale},center,color);
+    SDL_SetRenderScale(renderer,sx,sy);
+    return false;
 }

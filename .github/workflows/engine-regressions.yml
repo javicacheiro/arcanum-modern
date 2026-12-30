@@ -178,14 +178,21 @@ jobs:
         run: |
           python3 tests/test_background_names.py
           python3 tests/test_sheet_labels.py
-      - name: Check compact tactical log caption
+      - name: Check the combat bar and labels that must fit
         if: ${{ !cancelled() }}
+<<<<<<< HEAD
         run: python3 tests/test_tactical_log_label.py
       - name: Check the combat mode toggles and End turn button
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_combat_toggles.py
           python3 tests/test_end_turn_button.py
+=======
+        run: |
+          python3 tests/test_tactical_log_label.py
+          python3 tests/test_combat_bar.py
+          python3 tests/test_label_fit.py
+>>>>>>> 0b69423d9ff55def74893b46fa9101b68ffe6d57
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py

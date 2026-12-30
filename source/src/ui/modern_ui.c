@@ -1210,7 +1210,9 @@ static void button(SDL_FRect rect, int action, const char* label, int icon, bool
         SDL_FRect text_rect=icon>=0
             ? (SDL_FRect){rect.x+rect.h+3,rect.y+3,rect.w-rect.h-9,rect.h-6}
             : (SDL_FRect){rect.x+8,rect.y+3,rect.w-16,rect.h-6};
-        button_label(BUTTON_FONT,label,text_rect,icon<0,color);
+        /* The icon leaves less than the full width: shrink rather than cut. */
+        if(icon>=0)button_label_fit(BUTTON_FONT,label,text_rect,false,color);
+        else button_label(BUTTON_FONT,label,text_rect,true,color);
     }
     if(!available && !ornate_menu_style() && !((drawing_hud || drawing_play_panel) && hud_atlas)) fill(rect,(SDL_Color){0,0,0,85});
     if (button_count < MAX_BUTTONS) buttons[button_count++] = (Button) { rect, action, available, brass };
@@ -3477,19 +3479,22 @@ static void draw_maintained_spells(void)
     if(!slots)return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
-    float width=190+visible*46+(pages>1?62:0),x=(canvas_w-width)/2,y=82;
+    /* Widen the panel for a longer translation, within reason. */
+    const char* title=tactical_text(TC_MAINTAINED);
+    float title_width=fmaxf(150,fminf(240,ceilf(button_text_bounds(0,title).w)+2));
+    float width=40+title_width+visible*46+(pages>1?62:0),x=(canvas_w-width)/2,y=82;
     maintained_rect=integrated?top_bar_rect(535,10,340,72):(SDL_FRect){x,y,width,64};
     if(!integrated) {
         hud_panel(maintained_rect);
-        text_compact(tactical_text(TC_MAINTAINED),x+14,y+12,150,false,GOLD);
+        button_label_fit(0,title,(SDL_FRect){x+14,y+8,title_width,26},false,GOLD);
         char count[40];snprintf(count,sizeof(count),"%d / %d",maintained_count,capacity);
-        text_draw(0,count,x+14,y+36,MUTED);
+        hud_number(count,(SDL_FRect){x+14,y+35,button_text_bounds(0,count).w,24},MUTED);
     }
     bool ready=combat_input_ready(actor) && intgame_mode_get()!=INTGAME_MODE_DIALOG;
     int hovered=-1;SDL_FRect hover={0};
     for(int i=0;i<visible;i++) {
         int index=maintained_page*page_size+i;bool active=index<maintained_count;
-        SDL_FRect r=integrated?top_bar_spell_rect(i):(SDL_FRect){x+174+i*46,y+10,40,44};
+        SDL_FRect r=integrated?top_bar_spell_rect(i):(SDL_FRect){x+24+title_width+i*46,y+10,40,44};
         if(integrated && top_bar_texture)top_bar_control(r,2500+i,active && ready);
         else button(r,2500+i,"",-1,active,active && ready);
         if(active) {
@@ -3662,6 +3667,7 @@ static void draw_gameplay_hud(void)
     if(hud && !journal && !panel)draw_tactical_log();
     draw_party();
     draw_quest_tracker();
+    if(show_bars && tactical_active())draw_tactical_order_hint();
 }
 
 static void render_overlay(SDL_Renderer* target)
