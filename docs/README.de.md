@@ -1,12 +1,12 @@
 # Arcanum Renaissance — Deutsche Anleitung
 
-[English · Vollständige Anleitung](../README.md) · [Français](README.fr.md) · **Deutsch** · [Español](README.es.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md)
+[English · Vollständige Anleitung](../README.md) · [Français](README.fr.md) · **Deutsch** · [Español](README.es.md) · [Italiano](README.it.md) · [Polski](README.pl.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [日本語](README.ja.md)
 
 Mit **Arcanum Renaissance** kannst du deine Gefährten im rundenbasierten Kampf selbst steuern, Ausrüstung vergleichen und auf der Karte eine Route einzeichnen. Im Tutorial auf der Insel kannst du die Steuerung ausprobieren, bevor du die Kampagne beginnst.
 
 ## Spiel vorbereiten
 
-Das [deutsche Sprachpaket](https://github.com/adraenor/arcanum-renaissance-german-pack) setzt die **englische Ausgabe von Arcanum 1.0.7.4** und **Renaissance ab Version 2.7.4** voraus. Version 2.7.3 kann das Spiel aktualisieren, unterstützt aber noch keine Sprachpakete mit Untertiteln.
+Das [deutsche Sprachpaket](https://github.com/adraenor/arcanum-renaissance-german-pack) setzt die **englische Ausgabe von Arcanum 1.0.7.4** und **Renaissance ab Version 2.8.0** voraus. Version 2.7.3 kann das Spiel aktualisieren, unterstützt aber noch keine Sprachpakete mit Untertiteln.
 
 Wenn du bereits eine deutsche Übersetzung installiert hast, verwende eine unveränderte englische Kopie in einem eigenen Ordner. Beende das Spiel, sichere deine Spielstände und prüfe, ob du Schreibrechte im Spielordner hast.
 
