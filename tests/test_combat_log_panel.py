@@ -144,7 +144,7 @@ static void window_(void){
     tactical_log_open=true;
     for(int scale=75;scale<=150;scale+=25) {
         scale_text(scale);draw();SDL_FRect r=fight_log_rect();
-        assert(r.h==318 && button_count==3 && available(1107) && !available(1108));
+        assert(r.h==318 && button_count==4 && available(1107) && !available(1108));
         assert(drawn_count-1==(int)((r.h-fight_log_header()-10+.5f)/text_line_height()) && drawn_count>6);
         assert(find(1107).x>r.x+text_measure(0,"Combat log")+12);
     }

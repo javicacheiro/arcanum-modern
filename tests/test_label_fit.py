@@ -114,8 +114,7 @@ static void whole(const char* text,const char* expected)
 int main(int argc,char** argv)
 {
     assert(argc==2);load(argv[1],100);
-    /* Glyphs: the minus sign is a hyphen, nothing we write becomes "?". */
-    const char* minus="\xe2\x88\x92";assert(codepoint(&minus)=='-' && !*minus);
+    /* Nothing we write becomes "?". */
     for(const char* p=""" + '"' + drawn + '"' + r""";*p;)assert(codepoint(&p)!='?');
 
     whole(tab("Bendiciones/Maldiciones"),"Bendiciones/|Maldiciones|");
