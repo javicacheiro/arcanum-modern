@@ -702,6 +702,8 @@ fn utf8_packs_name_the_encoding_of_older_saves() -> Result<()> {
         ("es", "utf-8", Some("windows-1252")),
         ("fr", "utf-8", Some("windows-1252")),
         ("it", "utf-8", Some("windows-1252")),
+        ("ja", "utf-8", Some("windows-1252")),
+        ("pl", "utf-8", Some("windows-1250")),
         ("ru", "utf-8", Some("windows-1251")),
         ("uk", "utf-8", Some("windows-1251")),
         ("zz", "utf-8", None),
@@ -914,6 +916,39 @@ fn published_french_pack() -> Result<()> {
 }
 
 #[test]
+fn published_japanese_pack() -> Result<()> {
+    let Some(src) = std::env::var_os("RENAISSANCE_JAPANESE_PACK_TEST") else {
+        return Ok(());
+    };
+    let _labels = TEST_LABELS.lock().unwrap();
+    let (root, mut store) = fixture("en", false);
+    store.engine = "2.8.0".into();
+    assert!(store.compatible(&store.release("ja").unwrap().meta).is_err());
+    store.engine = "2.8.1".into();
+    if src == "github" {
+        store.choose_game_language("ja", true, &|| false, || true)?;
+    } else {
+        store.install(&regular(Path::new(&src), PACK_LIMIT)?, store.release("ja"))?;
+        store.select("ja")?;
+    }
+    let old = Store::open(root.path(), "2.8.0")?;
+    assert_eq!(old.choice(), "ja");
+    assert_eq!(old.language(), "en");
+    let fresh = Store::open(root.path(), "2.8.1")?;
+    assert_eq!(fresh.load_labels(), "ja");
+    assert_eq!(localized("ja", "Jouer", "Play"), "プレイ");
+    let pack = fresh.local("ja")?;
+    for path in ["global/mes/stat.mes", "module/dlg/01324virgil.dlg",
+        "module/movies/01138.srt", "module/sound/speech/slide/v1_m.srt",
+        "global/tutorial/pack/journal.mes", "notices/credits.txt"] {
+        assert!(pack.files.contains_key(path), "{path}");
+    }
+    fresh.remove("ja")?;
+    assert_eq!(fresh.load_labels(), "en");
+    Ok(())
+}
+
+#[test]
 fn published_german_pack() -> Result<()> {
     let Some(src) = std::env::var_os("RENAISSANCE_GERMAN_PACK_TEST") else {
         return Ok(());
@@ -1015,6 +1050,38 @@ fn published_italian_pack() -> Result<()> {
     assert_eq!(localized("it", "Envoyer à", "Send to"), "Invia a");
     assert_eq!(environment(root.path())[ENCODING], "utf-8");
     set_labels("", "", HashMap::new());
+    Ok(())
+}
+
+#[test]
+fn published_polish_pack() -> Result<()> {
+    let Some(src) = std::env::var_os("RENAISSANCE_POLISH_PACK_TEST") else {
+        return Ok(());
+    };
+    let _labels = TEST_LABELS.lock().unwrap();
+    let (root, mut store) = fixture("en", false);
+    store.engine = "2.7.2".into();
+    assert!(store.compatible(&store.release("pl").unwrap().meta).is_err());
+    store.engine = BUILD_VERSION.into();
+    if src == "github" {
+        store.choose_game_language("pl", true, &|| false, || true)?;
+    } else {
+        store.install(&regular(Path::new(&src), PACK_LIMIT)?, store.release("pl"))?;
+        store.select("pl")?;
+    }
+    let fresh = Store::open(root.path(), BUILD_VERSION)?;
+    assert_eq!(fresh.load_labels(), "pl");
+    assert_eq!(localized("pl", "Jouer", "Play"), "Graj");
+    let env = environment(root.path());
+    assert_eq!(env[LANGUAGE], "pl");
+    assert_eq!(env[ENCODING], "utf-8");
+    assert_eq!(env[LEGACY_ENCODING], "windows-1250");
+    let pack = fresh.local("pl")?;
+    for path in ["global/mes/stat.mes", "module/dlg/01324virgil.dlg", "notices/credits.txt"] {
+        assert!(pack.files.contains_key(path), "{path}");
+    }
+    fresh.remove("pl")?;
+    assert_eq!(fresh.load_labels(), "en");
     Ok(())
 }
 
