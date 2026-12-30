@@ -77,6 +77,7 @@ static const char* modern_intgame_text(int i){(void)i;return "Inventory";}
 static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
  (void)r;(void)t;(void)on;(void)e;if(action>=3100)rows[row_count++]=action-3100;
 }
+static void option_tab(SDL_FRect r,int action,const char* t,bool open,bool e){option_button(r,action,t,open,e);}
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
 static void draw_pad_options(float x,float y,float w){(void)x;(void)y;(void)w;}
