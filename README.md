@@ -304,12 +304,14 @@ with the mouse or right stick to highlight them and preview the attack cost.
 Click or press **A / Cross** to attack or use the selected spell, skill or item.
 If the enemy is off screen, the first press brings them into view. Right-click
 or press **Y / Triangle** to center the camera without acting.
-**End turn** affects only the
-selected character. Choose **Allies: AI** or **Allies: you** beside the combat
-log. In real time, the other companions act on their own. Press **Space** to
-switch modes. Returning to turn-based combat resumes the round with the same
-initiative order and remaining action points. You control the selected companion
-when their turn comes, even with **Allies: AI** on. Your save remembers both settings.
+**End turn** (the green arrow) affects only the selected character. Two round buttons
+beside it are lit when on: **manual companions** (off lets the combat AI play them) and
+**turn-based combat** (off is real time, also **Space**). Point at a button to read what
+it does; with a controller, use the right stick and **A / Cross**, or **L3** to end the
+turn. In real time, the other companions act on their own. Returning to turn-based
+combat resumes the round with the same initiative order and remaining action points.
+You control the selected companion when their turn comes, even with manual companions
+off. Your save remembers both settings.
 
 In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,

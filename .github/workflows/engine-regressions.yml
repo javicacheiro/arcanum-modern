@@ -181,6 +181,11 @@ jobs:
       - name: Check compact tactical log caption
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_log_label.py
+      - name: Check the combat mode toggles and End turn button
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/test_combat_toggles.py
+          python3 tests/test_end_turn_button.py
       - name: Check that the tactical move preview quotes the whole route
         if: ${{ !cancelled() }}
         run: python3 tests/test_tactical_move_preview.py
