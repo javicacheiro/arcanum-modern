@@ -99,6 +99,7 @@ static void bottom_bar_vitals(int64_t vitals)
     bottom_bar_resource(critter_fatigue_current(vitals),critter_fatigue_max(vitals),true);
 }
 
+static float tactical_log_top(void);
 static bool draw_bottom_hover(SDL_FRect content)
 {
     if(journal || native_panel() || (hud_region(mouse_x,mouse_y) && !modern_portrait_target()))return false;
@@ -112,7 +113,7 @@ static bool draw_bottom_hover(SDL_FRect content)
         content.w=fminf(canvas_w-80,720);
         content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
-        content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
+        content.y=tactical_log_top()-content.h-26;
         hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
     }
     bool picture=detail->portrait>=0 || detail->icon>=0;

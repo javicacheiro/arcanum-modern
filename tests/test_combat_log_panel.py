@@ -146,10 +146,12 @@ static void window_(void){
         canvas_w=width;draw();SDL_FRect r=tactical_log_rect();
         strip=buttons[0].rect;assert(buttons[0].action==1106 && strip.w==190);
         assert(r.y+r.h<strip.y && r.y>0 && r.h==318 && tactical_log_region(strip.x+5,strip.y+5));
+        /* Descriptions end 16 above this: clear of the button, or of the bar without it. */
+        assert(tactical_log_top()-16<strip.y && tactical_log_top()<bottom_bar_rect(0,0,0,0).y);
     }
     canvas_w=1600;
     /* A loaded save closes it with its contents. */
-    modern_combat_log_reset();turn_based=false;draw();assert(!button_count);
+    modern_combat_log_reset();turn_based=false;draw();assert(!button_count && tactical_log_top()==bottom_bar_rect(0,0,0,0).y);
     scale_text(100);
 }
 

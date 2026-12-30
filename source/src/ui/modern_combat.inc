@@ -120,6 +120,12 @@ static SDL_FRect tactical_log_button(void)
     return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30};
 }
 
+/* What floats above the bar stays above the button too, while there is one. */
+static float tactical_log_top(void)
+{
+    return !tactical_active() && log_count?tactical_log_button().y+6:bottom_bar_rect(0,0,0,0).y;
+}
+
 static SDL_FRect tactical_log_rect(void)
 {
     SDL_FRect bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
