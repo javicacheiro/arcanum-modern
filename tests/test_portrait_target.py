@@ -29,7 +29,7 @@ outside = outside[:outside.index("pointer_outside=false;") + 23]
 tick = function(combat, "static void tactical_tick(void)")
 assert "portrait_target_reset();" in tick[:tick.index("enabled=true;")]
 assert tick.index("tactical_count=combat_turn_order") < tick.index("tactical_page=i/10;") < tick.index("tactical_camera_tick();") < tick.index("portrait_target_tick();") < tick.index("SDL_GetTicks()-tactical_preview_time>=80")
-preview = tick[tick.index("(gamepad.active?"):]
+preview = tick[tick.index("(combat_panel_held()?"):]
 preview = preview[:preview.index(";")]
 over_hud = function(combat, "static bool tactical_preview_over_hud(void)")
 draw = function(combat, "static void draw_tactical_preview(void)")
@@ -102,6 +102,9 @@ static bool combat_input_ready(int64_t o){return ready && !tactical_camera.movin
 static int intgame_mode_get(void){return mode;}
 static bool tactical_region(float x,float y){(void)x;return y<76;}
 static bool hud_region(float x,float y){return tactical_region(x,y);}
+static int64_t combat_panel_held(void){return 0;} /* Covered by test_hit_target.py. */
+static Uint32 world_buttons,hud_buttons;
+#define SDL_BUTTON_MASK(b) (1u<<((b)-1))
 static void combat_log_engagement(int64_t o,int64_t t,const char* s){assert(o==(input?input:HERO) && t);snprintf(logged,sizeof(logged),"%s",s);logs++;}
 static void sub_54EA80(TargetDescriptor* t){assert(!t->is_loc);ordered=t->obj;orders++;}
 static int64_t tactical_order_actor(int i){return i>=0 && i<tactical_count && obj_handle_is_valid(order[i])?order[i]:0;}
