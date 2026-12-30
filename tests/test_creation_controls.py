@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise real creation adapters and translated-text wrapping with engine doubles."""
 from pathlib import Path
+import shlex
 import os
 import shlex
 import subprocess
@@ -17,7 +18,7 @@ harness = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-''' + (root / 'source/src/ui/modern_glyphs.h').read_text() + r'''
+''' + (root / 'source/src/ui/modern_glyphs.h').read_text() + (root / 'source/src/ui/modern_japanese_text.h').read_text() + r'''
 #define SKILL_COUNT 16
 #define TECH_COUNT 8
 #define COLLEGE_COUNT 16
