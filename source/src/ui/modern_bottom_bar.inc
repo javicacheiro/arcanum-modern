@@ -233,7 +233,7 @@ static void bottom_bar_ammo(int64_t owner,bool combat)
 }
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content);
-static void draw_combat_toggles(SDL_FRect content,bool turn_based);
+static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content);
 
 static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals)
 {
@@ -281,11 +281,8 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
     bottom_bar_number(gold,bottom_bar_rect(230,198,185,51));
 
     SDL_FRect content=bottom_bar_message_rect();
-    if(!combat && combat_realtime_active()){
-        draw_combat_toggles(content,false);
-        content.h-=36;
-    }
     if(combat)draw_tactical_bottom_content(pc,available,content);
+    else if(combat_realtime_active())draw_realtime_bottom_content(pc,content);
     else if(draw_bottom_hover(content)) {
         /* Hover inspection has priority over transient messages. */
     } else if(hud_message_visible()) {

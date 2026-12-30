@@ -53,15 +53,10 @@ static void combat_icons_free(void)
     for(int i=0;i<COMBAT_ICON_COUNT;i++){SDL_DestroyTexture(combat_icons[i]);combat_icons[i]=NULL;}
 }
 
-/* Companions and turn-based: a column at the right of the panel during turns.
- * In real time a row, where the place of End turn stays empty. */
-static SDL_FRect combat_control_rect(SDL_FRect content,int slot,bool turn_based)
+/* Companions and turn-based: a column at the right of the panel in both modes. */
+static SDL_FRect combat_control_rect(SDL_FRect content,int slot)
 {
-    if(turn_based)return (SDL_FRect){content.x+content.w-COMBAT_CONTROL_SIZE,content.y+8+slot*46,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
-    const float gap=8,main_gap=22;
-    float width=3*COMBAT_CONTROL_SIZE+gap+main_gap;
-    float x=content.x+(content.w-width)/2+slot*(COMBAT_CONTROL_SIZE+gap)+(slot==2?main_gap-gap:0);
-    return (SDL_FRect){x,content.y+content.h-COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
+    return (SDL_FRect){content.x+content.w-COMBAT_CONTROL_SIZE,content.y+8+slot*46,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
 }
 
 /* Lit when on and dark when off, like the character and inventory buttons.
@@ -100,7 +95,7 @@ static void draw_combat_toggles(SDL_FRect content,bool turn_based)
     bool available=!tig_net_is_active(),manual=!combat_companion_ai_get();
     /* Real time ignores this setting: show it, but do not offer it. */
     bool pending=turn_based && combat_companion_ai_pending();
-    SDL_FRect companions=combat_control_rect(content,0,turn_based),turns=combat_control_rect(content,1,turn_based);
+    SDL_FRect companions=combat_control_rect(content,0),turns=combat_control_rect(content,1);
     combat_toggle(companions,1109,COMBAT_ICON_COMPANIONS,manual,pending,available && turn_based);
     combat_toggle(turns,1112,COMBAT_ICON_TURNS,turn_based,false,available && intgame_mode_get()!=INTGAME_MODE_DIALOG);
     combat_toggle_hint(companions,tr("Compagnons manuels","Manual companions"),manual,"",

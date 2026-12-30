@@ -226,7 +226,9 @@ static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)
 static void draw_combat_subject(const ModernDetails* details,const char* reason,SDL_FRect r)
 {
     const struct ModernHit* hit=&details->hit;
-    SDL_FRect frame={combat_points_rect().x,combat_points_rect().y,combat_points_rect().w,0};
+    /* Explanations stand on the points, or where they would be in real time. */
+    SDL_FRect frame=combat_points_rect();
+    if(frame.w<=0)frame=(SDL_FRect){(canvas_w-640)/2,tactical_log_top()-6,640,0};
     int hovered=-2;
     if(hit->shown) {
         float side=fminf(r.h,92);
@@ -254,20 +256,28 @@ static void draw_combat_subject(const ModernDetails* details,const char* reason,
     for(int i=0;i<details->bar_count;i++)
         draw_combat_bar(details,i,hit->shown?(SDL_FRect){r.x+i*(r.w/2+4),r.y+2*row,r.w/2-4,row}:(SDL_FRect){r.x,r.y+(2+i)*row,r.w,row});
     if(!hit->shown)return;
-    draw_combat_aim(hit,(SDL_FRect){r.x,r.y+3*row,r.w,row});
+    if(tactical_active())draw_combat_aim(hit,(SDL_FRect){r.x,r.y+3*row,r.w,row});
+    else {
+        /* No parts to choose in real time: say what lowers the chance instead. */
+        char names[1024]="";
+        for(int i=0;i<hit->count;i++) {
+            char label[256];hit_penalty_label(hit,i,label,sizeof(label));
+            if(*names)SDL_strlcat(names,"  ·  ",sizeof(names));
+            SDL_strlcat(names,label,sizeof(names));
+        }
+        combat_text(0,names,(SDL_FRect){r.x,r.y+3*row,r.w,row},0,GOLD,1);
+    }
     if(hovered>-2)draw_hit_hint(hit,hovered,frame);
 }
 
-static void draw_combat_actor(int64_t actor,bool ready,const char* reason,SDL_FRect r)
+/* Whoever the panel returns to when nobody is pointed at. */
+static void draw_combat_actor(int64_t actor,const char* status,bool refused,SDL_FRect r)
 {
     float h=fminf(r.h,60),x=r.x+h*.76f+12,w=r.w-h*.76f-12;
     char name[1024];object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));
-    const char* status=ready?tr("À vous de jouer","Your turn")
-        :!combat_player_controls(actor) && player_is_local_pc_obj(critter_pc_leader_get(actor))?tr("Tour du compagnon","Companion turn")
-        :tactical_text(combat_player_controls(actor)?TC_BUSY:TC_WAIT);
     tactical_portrait(actor,(SDL_FRect){r.x,r.y+(r.h-h)/2,h*.76f,h});
     combat_text(0,game_text(name),(SDL_FRect){x,r.y+r.h/2-26,w,25},0,GOLD,1.1f);
-    combat_text(0,reason?reason:status,(SDL_FRect){x,r.y+r.h/2+2,w,24},0,reason?POINTS_MISSING:MUTED,1);
+    combat_text(0,status,(SDL_FRect){x,r.y+r.h/2+2,w,24},0,refused?POINTS_MISSING:MUTED,1);
 }
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
@@ -284,5 +294,32 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
     if(details) {
         draw_combat_subject(details,reason,info);
         hover_panel_drawn(info,details->hit.shown);
-    } else draw_combat_actor(actor,ready,reason,info);
+    } else {
+        const char* status=ready?tr("À vous de jouer","Your turn")
+            :!combat_player_controls(actor) && player_is_local_pc_obj(critter_pc_leader_get(actor))?tr("Tour du compagnon","Companion turn")
+            :tactical_text(combat_player_controls(actor)?TC_BUSY:TC_WAIT);
+        draw_combat_actor(actor,reason?reason:status,reason!=NULL,info);
+    }
+}
+
+/* Real time uses the same panel, without points, End turn or parts to aim at. */
+static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)
+{
+    SDL_FRect info={content.x,content.y+2,content.w-50,content.h-4};
+    const ModernDetails* details=combat_panel_details();
+    hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
+    draw_combat_toggles(content,false);
+    if(details) {
+        draw_combat_subject(details,NULL,info);
+        hover_panel_drawn(info,details->hit.shown);
+    } else if(hud_message_visible()) {
+        int rows=menu_paragraph(message_text,(SDL_FRect){0,0,info.w,0},0,GOLD);
+        float height=rows*text_line_height();
+        if(height<=info.h)menu_paragraph_aligned(message_text,(SDL_FRect){info.x,info.y+(info.h-height)/2,info.w,height},0,GOLD,true);
+        else if(!journal && !native_panel())draw_hud_message();
+    } else {
+        char status[256];snprintf(status,sizeof(status),"%s %d   ·   %02d:%02d",
+            game_text(modern_intgame_text(0)),stat_level_get(actor,STAT_LEVEL),datetime_current_hour(),datetime_current_minute());
+        draw_combat_actor(actor,status,false,info);
+    }
 }
