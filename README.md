@@ -295,7 +295,9 @@ and real-time combat. A grouped companion leads the party, including your
 hero, while selected. Outside combat, click `=` to detach or `/` to regroup
 without changing selection. To return to your hero, click their portrait at
 the top left or click the selected companion again. Outside combat, you can
-also right-click the ground. Right-click a familiar’s portrait to give orders
+also right-click the ground. While aiming a spell, skill or item, click a portrait,
+your hero’s included, to target that character. With a controller, point at it with the
+right stick and press **A / Cross**. Right-click a familiar’s portrait to give orders
 or dismiss it permanently.
 
 **Combat** starts in turn-based mode. Use the initiative bar to switch between
