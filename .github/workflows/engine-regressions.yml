@@ -182,6 +182,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python3 tests/test_tactical_log_label.py
+          python3 tests/test_combat_log_panel.py
+          python3 tests/test_conversation_log.py
           python3 tests/test_combat_bar.py
           python3 tests/test_label_fit.py
           python3 tests/test_combat_panel.py
