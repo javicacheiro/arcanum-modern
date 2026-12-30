@@ -515,10 +515,17 @@ static void pad_cycle_target(void)
     modern_pad_log("target-cycle",count,count?next:-1);
 }
 
+static int64_t pad_front_target(int64_t actor);
 static bool pad_combat_preview(ModernCombatPreview* preview)
 {
     int64_t portrait=modern_portrait_target();
     if(portrait)return modern_combat_preview_at(preview,0,0,portrait);
+    int64_t actor=combat_input_actor();
+    /* Without a pointer or a chosen target, Confirm acts on what is just ahead. */
+    if(!pad_cursor_mode && !pad_target_valid(actor) && intgame_mode_get()==INTGAME_MODE_MAIN) {
+        int64_t ahead=pad_front_target(actor);
+        return ahead && modern_combat_preview_at(preview,0,0,ahead);
+    }
     return modern_combat_preview_at(preview,(int)(mouse_x*hrp_iso_window_width_get()/canvas_w),
         (int)(mouse_y*hrp_iso_window_height_get()/canvas_h),pad_target_valid(combat_input_actor())?pad_target:0);
 }

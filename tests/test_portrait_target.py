@@ -116,6 +116,7 @@ static int hotbar_offset(void){return 0;}
 static void menu_button_sound(int x,int y){(void)x;(void)y;assert(0);}
 static int64_t pad_target;
 static ObjectID pad_target_id;
+static int64_t pad_front_target(int64_t o){(void)o;return 0;}
 static bool modern_gamepad_pointer_parked(void){return gamepad.active && (!pad_cursor_mode || pad_radial);}
 """ + function(pad,"static bool pad_target_valid(int64_t actor)") + function(pad,"static bool pad_target_locked(void)") + function(pad,"static int64_t pad_locked_portrait(void)") + r"""
 static bool combat_shared_turn_select(int64_t o){if(o!=ALLY)return false;shared++;return true;}

@@ -107,6 +107,7 @@ jobs:
           python3 tests/test_critical_ui.py
           python3 tests/test_ce_spell_cost.py
           python3 tests/test_combat_click.py
+          python3 tests/test_combat_cost_quote.py
           python3 tests/test_combat_overlap.py
           python3 tests/test_combat_occupancy.py
           python3 tests/test_combat_hover.py
