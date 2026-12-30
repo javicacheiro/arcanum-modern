@@ -63,7 +63,7 @@ typedef struct {float x,y,w,h;} SDL_FRect;
 typedef struct {unsigned char r,g,b,a;} SDL_Color;
 static SDL_Color GOLD;
 """ + types + r"""
-""" + (ui / "modern_glyphs.h").read_text(encoding="utf-8") + r"""
+""" + (ui / "modern_glyphs.h").read_text(encoding="utf-8") + (ui / "modern_japanese_text.h").read_text(encoding="utf-8") + r"""
 static struct {struct {float xadvance;} glyphs[GLYPH_COUNT];float density;} fonts[2];
 enum {HERO=1,ALLY,WOLF,BANDIT,LAST};
 static Uint64 now;
