@@ -53,13 +53,10 @@ static void combat_icons_free(void)
     for(int i=0;i<COMBAT_ICON_COUNT;i++){SDL_DestroyTexture(combat_icons[i]);combat_icons[i]=NULL;}
 }
 
-/* Companions, turn-based and End turn, whose place stays empty in real time. */
+/* Companions and turn-based: a column at the right of the panel in both modes. */
 static SDL_FRect combat_control_rect(SDL_FRect content,int slot)
 {
-    const float gap=8,main_gap=22;
-    float width=3*COMBAT_CONTROL_SIZE+gap+main_gap;
-    float x=content.x+(content.w-width)/2+slot*(COMBAT_CONTROL_SIZE+gap)+(slot==2?main_gap-gap:0);
-    return (SDL_FRect){x,content.y+content.h-COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
+    return (SDL_FRect){content.x+content.w-COMBAT_CONTROL_SIZE,content.y+8+slot*46,COMBAT_CONTROL_SIZE,COMBAT_CONTROL_SIZE};
 }
 
 /* Lit when on and dark when off, like the character and inventory buttons.
@@ -110,9 +107,8 @@ static void draw_combat_toggles(SDL_FRect content,bool turn_based)
 
 /* An action, not a setting: a green arrow, never lit red. A gold rim marks it
  * as the main control while the turn can be ended. */
-static void draw_end_turn_button(SDL_FRect content,bool ready)
+static void draw_end_turn_button(SDL_FRect r,bool ready)
 {
-    SDL_FRect r=combat_control_rect(content,2);
     float cx=r.x+r.w/2,cy=r.y+r.h/2,side=r.w*.6f;
     SDL_FRect glyph={cx-side/2,cy-side/2,side,side};
     bool hovered=inside(r,mouse_x,mouse_y);

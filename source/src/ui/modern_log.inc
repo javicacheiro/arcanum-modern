@@ -10,7 +10,7 @@ typedef struct LogEntry {
     bool start; /* First line of a conversation. */
 } LogEntry;
 static LogEntry log_entries[LOG_CAPACITY];
-static int log_count, log_head, log_bytes, log_rows, tactical_log_scroll;
+static int log_count, log_head, log_bytes, log_rows, fight_log_scroll;
 static unsigned log_serial;
 static bool log_conversation_start;
 /* Everything that changes line breaks. Zero width: nothing measured yet. */
@@ -73,13 +73,13 @@ static void log_append(LogEntryType type,const char* name,const char* text)
     entry->rows=log_entry_rows(entry);
     log_rows+=entry->rows;
     /* Keep the entries being read in place. */
-    if(tactical_log_scroll>0)tactical_log_scroll+=entry->rows;
+    if(fight_log_scroll>0)fight_log_scroll+=entry->rows;
 }
 
 static void log_clear(void)
 {
     while(log_count)log_drop_oldest();
-    log_head=log_rows=tactical_log_scroll=0;
+    log_head=log_rows=fight_log_scroll=0;
     log_conversation_start=false;
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two combat toggles show the current settings, in one place in both modes."""
+"""The two combat toggles show the current settings, inside the panel in both modes."""
 from pathlib import Path
 import os
 import shlex
@@ -8,6 +8,7 @@ import tempfile
 
 ui = Path(__file__).resolve().parents[1] / 'source/src/ui'
 combat = (ui / 'modern_combat.inc').read_text()
+panel = (ui / 'modern_combat_panel.inc').read_text()
 bar = (ui / 'modern_bottom_bar.inc').read_text()
 controls = (ui / 'modern_combat_controls.inc').read_text()
 
@@ -66,13 +67,14 @@ static void hud_control_hint(const char* s,SDL_FRect anchor,float x,float w)
     + function(bar, 'static SDL_FRect bottom_bar_rect(float x,float y,float w,float h)') \
     + function(bar, 'static SDL_FRect bottom_bar_message_rect(void)') \
     + without(controls, 'static void combat_icons_load(void)', 'static void combat_icons_free(void)',
-              'static void draw_end_turn_button(SDL_FRect content,bool ready)') + r'''
+              'static void draw_end_turn_button(SDL_FRect r,bool ready)') + r'''
 static void draw(bool turns)
 {
     count=ellipses=icons=0;hint[0]=0;draw_combat_toggles(bottom_bar_message_rect(),turns);
     assert(count==2 && icons==2 && drawn[0].action==1109 && drawn[1].action==1112);
 }
-static void point(int i){mouse_x=drawn[i].r.x+17;mouse_y=drawn[i].r.y+17;}
+static void point(int i){mouse_x=drawn[i].r.x+19;mouse_y=drawn[i].r.y+19;}
+static void over(int i,bool turns){mouse_x=-1;draw(turns);point(i);draw(turns);}
 static int brightness(SDL_Color c){return c.r+c.g+c.b;}
 int main(void)
 {
@@ -81,12 +83,11 @@ int main(void)
     const int screens[][2]={{800,600},{1280,1024},{1280,720},{1920,1080},{3440,1440}};
     for(int s=0;s<5;s++) {
         canvas_w=screens[s][0]*900.f/screens[s][1];mouse_x=mouse_y=-1;
-        SDL_FRect content=bottom_bar_message_rect(),end=combat_control_rect(content,2);
+        SDL_FRect content=bottom_bar_message_rect();
+        /* A column at the right, beside whoever is described, at the same place in both modes. */
         draw(true);SDL_FRect first=drawn[0].r,second=drawn[1].r;
-        /* One row inside the panel, with a place kept for End turn, clear of the text above. */
-        assert(first.x>=content.x && end.x+end.w<=content.x+content.w && first.w==first.h);
-        assert(first.x+first.w<second.x && second.x+second.w<end.x && first.y==second.y && second.y==end.y);
-        assert(first.y>=content.y+content.h-36 && first.y+first.h<=content.y+content.h+.01f);
+        assert(first.x==second.x && first.x+first.w<=content.x+content.w+.01f && first.y>=content.y);
+        assert(first.y+first.h<second.y && second.y+second.h<=content.y+content.h && first.w==first.h);
         draw(false);assert(!memcmp(&first,&drawn[0].r,sizeof(first)) && !memcmp(&second,&drawn[1].r,sizeof(second)));
     }
     /* Lit means on: manual companions and turn-based combat, in any combination. */
@@ -98,19 +99,19 @@ int main(void)
     /* Real time keeps the companion setting readable but dimmed and inactive. */
     companion_ai=false;draw(false);
     assert(!drawn[0].available && memcmp(&tints[0],&on,sizeof(on)) && tints[0].r>2*tints[0].g);
-    point(0);draw(false);
+    over(0,false);
     assert(!strncmp(hint,"Manual companions : On  ·  Turn-based only:",strlen("Manual companions : On  ·  Turn-based only:")));
     /* Hover names the setting, its state and the key in use. It keeps the glyph's colour. */
-    draw(true);assert(!strcmp(hint,"Manual companions : On") && !memcmp(&tints[0],&on,sizeof(on)));
+    over(0,true);assert(!strcmp(hint,"Manual companions : On") && !memcmp(&tints[0],&on,sizeof(on)));
     companion_ai=true;draw(true);assert(!strcmp(hint,"Manual companions : Off") && !memcmp(&tints[0],&off,sizeof(off)));
-    point(1);draw(true);assert(!strcmp(hint,"Turn-Based : On  [Space]"));
-    key="Shift + R";draw(false);assert(!strcmp(hint,"Turn-Based : Off  [Shift + R]"));
-    gamepad.active=true;draw(false);assert(!strcmp(hint,"Turn-Based : Off"));gamepad.active=false;
+    over(1,true);assert(!strcmp(hint,"Turn-Based : On  [Space]"));
+    key="Shift + R";over(1,false);assert(!strcmp(hint,"Turn-Based : Off  [Shift + R]"));
+    gamepad.active=true;over(1,false);assert(!strcmp(hint,"Turn-Based : Off"));gamepad.active=false;
     key_binding[KB_MODE]=0;draw(false);assert(!strcmp(hint,"Turn-Based : Off"));
     /* A choice that waits for the current action is marked and explained. */
     mouse_x=-1;draw(true);int plain=ellipses;companion_pending=true;draw(true);assert(ellipses==plain+2);
-    point(0);draw(true);assert(!strcmp(hint,"Manual companions : Off  ·  Companions: change after the current action"));
-    draw(false);assert(!strstr(hint,"after the current action"));
+    over(0,true);assert(!strcmp(hint,"Manual companions : Off  ·  Companions: change after the current action"));
+    over(0,false);assert(!strstr(hint,"after the current action"));
     net=true;draw(true);assert(!drawn[0].available && !drawn[1].available);net=false;
     mode=INTGAME_MODE_DIALOG;draw(true);assert(!drawn[1].available);
     assert(combat_control_has_hint(1112) && !combat_control_has_hint(5));
@@ -133,9 +134,10 @@ with tempfile.TemporaryDirectory(prefix='arcanum-toggles-') as folder:
     subprocess.run([str(path / 'test')], check=True)
 
 # Both modes draw the same pair, and each action still does what it did.
-content = function(combat, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
+content = function(panel, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
 assert 'draw_combat_toggles(content,true);' in content
-assert 'if(!combat && combat_realtime_active()){\n        draw_combat_toggles(content,false);' in bar
+# Real time keeps its original button.
+assert 'if(!combat && combat_realtime_active()){\n        draw_combat_mode_button(content,false);' in bar
 assert 'combat_companion_ai_set(!combat_companion_ai_get());return true;' in combat
 main = (ui / 'modern_ui.c').read_text()
 assert 'combat_turn_based_toggle();' in function(main, 'static void activate(int action)')

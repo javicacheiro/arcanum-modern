@@ -1212,9 +1212,7 @@ static void button(SDL_FRect rect, int action, const char* label, int icon, bool
         SDL_FRect text_rect=icon>=0
             ? (SDL_FRect){rect.x+rect.h+3,rect.y+3,rect.w-rect.h-9,rect.h-6}
             : (SDL_FRect){rect.x+8,rect.y+3,rect.w-16,rect.h-6};
-        /* The icon leaves less than the full width: shrink rather than cut. */
-        if(icon>=0)button_label_fit(BUTTON_FONT,label,text_rect,false,color);
-        else button_label(BUTTON_FONT,label,text_rect,true,color);
+        button_label(BUTTON_FONT,label,text_rect,icon<0,color);
     }
     if(!available && !ornate_menu_style() && !((drawing_hud || drawing_play_panel) && hud_atlas)) fill(rect,(SDL_Color){0,0,0,85});
     if (button_count < MAX_BUTTONS) buttons[button_count++] = (Button) { rect, action, available, brass };
@@ -3480,7 +3478,8 @@ static void draw_maintained_spells(void)
     bool integrated=!tactical_active();
     int page_size=integrated?3:5;
     if(integrated && slots<3)slots=3;
-    if(!slots)return;
+    /* An empty list would only hide the fight. */
+    if(!slots || (!integrated && !maintained_count))return;
     int pages=(slots+page_size-1)/page_size;if(maintained_page>=pages)maintained_page=pages-1;
     int visible=slots-maintained_page*page_size;if(visible>page_size)visible=page_size;
     /* Widen the panel for a longer translation, within reason. */
@@ -4049,6 +4048,7 @@ static bool handle_ui_event(SDL_Event* event)
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
     if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
+    if(combat_panel_escape(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
     int ww,wh;SDL_GetWindowSize(window,&ww,&wh);

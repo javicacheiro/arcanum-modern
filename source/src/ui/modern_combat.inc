@@ -8,6 +8,9 @@ static bool tactical_active(void);
 static ModernCombatPreview tactical_preview;
 static bool tactical_has_preview;
 static Uint64 tactical_preview_time;
+enum { TACTICAL_LOG_CAPACITY = 128, TACTICAL_LOG_ROWS = 4 };
+static char tactical_lines[TACTICAL_LOG_CAPACITY][4096];
+static int tactical_line_count, tactical_line_head, tactical_log_scroll;
 static struct { int number; SDL_Texture* texture; float width,height; } tactical_portraits[32];
 static int tactical_portrait_count;
 
@@ -30,7 +33,39 @@ static const char* tactical_text(int id)
     return tr(fr[id],en[id]);
 }
 
+static void tactical_log_append_line(const char* text)
+{
+    SDL_strlcpy(tactical_lines[tactical_line_head],text,sizeof(tactical_lines[0]));
+    tactical_line_head=(tactical_line_head+1)%TACTICAL_LOG_CAPACITY;
+    if(tactical_line_count<TACTICAL_LOG_CAPACITY)tactical_line_count++;
+    if(tactical_log_scroll>0 && tactical_log_scroll<tactical_line_count-TACTICAL_LOG_ROWS)tactical_log_scroll++;
+}
+
+static void tactical_log_append(const char* text)
+{
+    while(*text){
+        const char* end=text;
+        const char* space=NULL;
+        for(int count=0;*end && count<120;count++){
+            if(*end==' ')space=end;
+            end++;
+            while((*end & 0xc0)==0x80)end++;
+        }
+        if(*end && space && space>text)end=space;
+        char row[512];size_t length=(size_t)(end-text);
+        if(length>=sizeof(row))length=sizeof(row)-1;
+        memcpy(row,text,length);row[length]=0;tactical_log_append_line(row);
+        text=end;while(*text==' ')text++;
+    }
+}
+
 #include "modern_log.inc"
+
+/* Turns use the panel in the middle of the bar and the log above it. */
+static bool combat_panel_active(void)
+{
+    return tactical_active();
+}
 
 /* The history belongs to one game session. */
 void modern_combat_log_reset(void)
@@ -57,6 +92,7 @@ static void tactical_log_write(int64_t attacker,int64_t target,const char* text)
     }
     snprintf(line,sizeof(line),"%s%s%s%s%s",from,*to?" -> ":"",to,*from || *to?" : ":"",text);
     log_append(LOG_ENTRY_COMBAT,"",line);
+    if(combat_turn_based_is_active())tactical_log_append(line);
 }
 
 void modern_combat_event(int64_t attacker,int64_t target,const char* raw)
@@ -88,6 +124,9 @@ void modern_combat_damage(int64_t target,int health,int fatigue,int poison)
     tactical_log_write(target,OBJ_HANDLE_NULL,text);
 }
 
+/* The last order the engine refused, for the panel. */
+static struct { char text[1024]; Uint64 time; } combat_refusal;
+
 void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required)
 {
     if(!enabled || !actor || !obj_handle_is_valid(actor)
@@ -107,91 +146,65 @@ void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required
     Uint64 now=SDL_GetTicks();
     if(last_actor==actor && !strcmp(last_text,text) && now-last_time<750)return;
     last_actor=actor;last_time=now;SDL_strlcpy(last_text,text,sizeof(last_text));
-    SDL_strlcpy(message_text,text,sizeof(message_text));message_time=now;
+    if(combat_panel_active()){SDL_strlcpy(combat_refusal.text,text,sizeof(combat_refusal.text));combat_refusal.time=now;}
+    else {SDL_strlcpy(message_text,text,sizeof(message_text));message_time=now;}
     char name[1024],from[1024],to[1024]="",line[4096];
     object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));from_game(name,from,sizeof(from));
     if(target && obj_handle_is_valid(target)){object_examine_display(target,player_get_local_pc_obj(),name,sizeof(name));from_game(name,to,sizeof(to));}
     snprintf(line,sizeof(line),"%s%s%s : %s",from,*to?" -> ":"",to,text);
     if(combat_logged())log_append(LOG_ENTRY_COMBAT,"",line);
+    tactical_log_append(line);
 }
 
-static SDL_FRect tactical_log_button(void)
-{
-    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30};
-}
+#include "modern_fight_log.inc"
 
-/* What floats above the bar stays above the button too, while there is one. */
-static float tactical_log_top(void)
-{
-    return !tactical_active() && log_count?tactical_log_button().y+6:bottom_bar_rect(0,0,0,0).y;
-}
-
-static SDL_FRect tactical_log_sized(SDL_FRect bar,float bottom);
+/* Outside turns the log keeps its original place and look. */
 static SDL_FRect tactical_log_rect(void)
 {
     SDL_FRect bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
-    /* Outside fights the button is above the bar: keep it in sight. */
-    float bottom=tactical_active()?bar.y-12:tactical_log_button().y-8;
-    return tactical_log_sized(bar,bottom);
+    return (SDL_FRect){bar.x,bar.y-330,bar.w,318};
 }
-
-#include "modern_log_size.inc"
 
 static bool tactical_log_region(float x,float y)
 {
-    return (tactical_log_open && inside(tactical_log_rect(),x,y)) || tactical_log_border(x,y)
-        || (!tactical_active() && log_count && inside(tactical_log_button(),x,y));
+    if(combat_panel_active())return fight_log_region(x,y);
+    return (tactical_log_open && inside(tactical_log_rect(),x,y))
+        || (!tactical_active() && tactical_line_count && inside((SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30},x,y));
 }
 
-static float tactical_log_header(void) {return fmaxf(40,text_line_height()+14);}
-
-static SDL_FRect tactical_log_page(void)
-{
-    SDL_FRect r=tactical_log_rect();
-    float top=tactical_log_header();
-    SDL_FRect text={r.x+12,r.y+top,r.w-24,r.h-top-10};
-    log_measure(text.w);
-    return text;
-}
-static int tactical_log_visible_rows(SDL_FRect text) {return SDL_max(1,(int)((text.h+.5f)/text_line_height()));}
-
-/* Positive amounts go back in time. */
 static void tactical_log_move(int amount)
 {
-    SDL_FRect text=tactical_log_page();
-    int limit=SDL_max(0,log_rows-tactical_log_visible_rows(text));
-    tactical_log_scroll=SDL_clamp(tactical_log_scroll+amount,0,limit);
+    if(combat_panel_active()){fight_log_move(amount);return;}
+    int limit=tactical_line_count>TACTICAL_LOG_ROWS?tactical_line_count-TACTICAL_LOG_ROWS:0;
+    tactical_log_scroll+=amount;
+    if(tactical_log_scroll<0)tactical_log_scroll=0;
+    if(tactical_log_scroll>limit)tactical_log_scroll=limit;
 }
 
 static bool tactical_log_event(SDL_Event* event)
 {
-    if(tactical_log_drag_event(event))return true;
+    if(combat_panel_active())return fight_log_event(event);
     if(event->type!=SDL_EVENT_MOUSE_WHEEL || !tactical_log_open || !inside(tactical_log_rect(),mouse_x,mouse_y))return false;
-    if(event->wheel.y!=0)tactical_log_move(event->wheel.y>0?2:-2);
+    tactical_log_move(event->wheel.y>0?1:-1);
     return true;
 }
 
 static void draw_tactical_log(void)
 {
-    if(!tactical_active() && log_count)
-        button(tactical_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
+    if(combat_panel_active()){draw_fight_log();return;}
+    if(!tactical_active() && tactical_line_count)
+        button((SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30},1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
     if(!tactical_log_open)return;
-    SDL_FRect r=tactical_log_rect();hud_panel(r);draw_tactical_log_border(r);
+    SDL_FRect r=tactical_log_rect();hud_panel(r);
     text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);
-    SDL_FRect text=tactical_log_page();
-    float step=text_line_height();
-    int visible_rows=tactical_log_visible_rows(text),total=log_rows;
-    tactical_log_move(0);
-    button((SDL_FRect){r.x+r.w-120,r.y+5,32,27},1107,"<",-1,false,tactical_log_scroll<total-visible_rows);
+    button((SDL_FRect){r.x+r.w-120,r.y+5,32,27},1107,"<",-1,false,tactical_log_scroll<tactical_line_count-TACTICAL_LOG_ROWS);
     button((SDL_FRect){r.x+r.w-80,r.y+5,32,27},1108,">",-1,false,tactical_log_scroll>0);
     button((SDL_FRect){r.x+r.w-40,r.y+5,32,27},1106,"×",-1,false,true);
-    int row=SDL_min(total,visible_rows)+tactical_log_scroll;
-    for(int i=log_count-1;i>=0 && row>0;i--) {
-        const LogEntry* entry=log_entry(i);
-        row-=entry->rows;
-        if(row>=visible_rows)continue;
-        int skip=SDL_max(0,-row),top=SDL_max(0,row),shown=SDL_min(entry->rows-skip,visible_rows-top);
-        log_draw_entry(i,(SDL_FRect){text.x,text.y+top*step,text.w,shown*step+.5f},skip,top==0);
+    int end=tactical_line_count-tactical_log_scroll;
+    int first=end>TACTICAL_LOG_ROWS?end-TACTICAL_LOG_ROWS:0;
+    for(int i=first;i<end;i++){
+        int index=(tactical_line_head-tactical_line_count+i+TACTICAL_LOG_CAPACITY)%TACTICAL_LOG_CAPACITY;
+        menu_paragraph(tactical_lines[index],(SDL_FRect){r.x+12,r.y+40+(i-first)*68,r.w-24,66},0,MUTED);
     }
 }
 
@@ -311,25 +324,29 @@ static bool tactical_camera_event(SDL_Event* event)
     return event->type==SDL_EVENT_MOUSE_BUTTON_UP || event->type==SDL_EVENT_MOUSE_WHEEL;
 }
 
+/* As long as its fighters, and as wide on the last page as on the others. */
+static SDL_FRect tactical_order_frame(void)
+{
+    return (SDL_FRect){(canvas_w-930)/2,10,150+SDL_clamp(tactical_count,1,10)*78,66};
+}
+static bool combat_points_region(float x,float y);
 static bool tactical_region(float x,float y)
 {
     if(hud_hidden)return false;
-    return maintained_region(x,y) || party_region(x,y) || inside((SDL_FRect){(canvas_w-930)/2,10,930,66},x,y)
+    return maintained_region(x,y) || party_region(x,y) || inside(tactical_order_frame(),x,y) || combat_points_region(x,y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y)
         || tactical_log_region(x,y);
 }
 /* The buttons are listed again while a frame is drawn: whose portrait is aimed
  * at is settled before that. */
 static int64_t tactical_aimed;
+static void combat_aim_clear(void);
+static int64_t combat_panel_held(void);
 static bool tactical_preview_over_hud(void)
 {
     if(gamepad.active && modern_gamepad_pointer_parked())return false; /* Nothing is pointed at. */
     /* A stick click locks the target independently of the last cursor position. */
-<<<<<<< HEAD
-    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !combat_panel_held();
-=======
-    return tactical_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_portrait_target() && !tactical_aimed;
->>>>>>> f69b377c0c39b54e87eea7fc371d2a6918395c39
+    return hud_region(mouse_x,mouse_y) && !pad_target_locked() && !modern_combat_subject() && !combat_panel_held() && !tactical_aimed;
 }
 static void tactical_tick(void)
 {
@@ -339,7 +356,7 @@ static void tactical_tick(void)
         if(tactical_was_active){tactical_portraits_clear();tactical_actor=0;tactical_has_preview=false;}
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
-        portrait_target_reset();combat_aim_clear();
+        portrait_target_reset();combat_aim_clear();combat_refusal.text[0]=0;
         tactical_was_active=false;return;
     }
     enabled=true;
@@ -366,35 +383,17 @@ static void tactical_tick(void)
     if(SDL_GetTicks()-tactical_preview_time>=80){
         tactical_preview_time=SDL_GetTicks();
         tactical_has_preview=!modern_combat_input_blocked() && !native_panel() && !native_menu() && !tactical_preview_over_hud()
-<<<<<<< HEAD
-            && (combat_panel_held()?modern_combat_preview_at(&tactical_preview,0,0,combat_panel_held())
-=======
             && (tactical_aimed?modern_combat_preview_at(&tactical_preview,0,0,tactical_aimed)
->>>>>>> f69b377c0c39b54e87eea7fc371d2a6918395c39
+                :combat_panel_held()?modern_combat_preview_at(&tactical_preview,0,0,combat_panel_held())
                 :gamepad.active?pad_combat_preview(&tactical_preview):portrait_target_preview(&tactical_preview));
     }
-}
-/* Why the order under the pointer cannot be given, or NULL. */
-static const char* tactical_refusal(const ModernCombatPreview* p)
-{
-    static char text[512];
-    if(p->skill_blocked) {
-        char raw[256];
-        if(!intgame_firearms_requirement(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))return NULL;
-        from_game(raw,text,sizeof(text));
-        return text;
-    }
-    if(!p->in_range)return tactical_text(TC_RANGE);
-    if(p->blocked)return tr("Ligne de vue bloquée","Line of sight blocked");
-    if(!p->reachable)return tactical_text(TC_BLOCKED);
-    if(!p->resources)return tr("Fatigue insuffisante","Insufficient fatigue");
-    return p->affordable?NULL:tr("PA insuffisants","Insufficient AP");
 }
 static SDL_FPoint tactical_point(int64_t loc)
 {
     int64_t x,y;location_xy(loc,&x,&y);
     return (SDL_FPoint){(x+40)*canvas_w/hrp_iso_window_width_get(),(y+20)*canvas_h/hrp_iso_window_height_get()};
 }
+static void draw_combat_cost(const ModernCombatPreview* p);
 static void draw_tactical_preview(void)
 {
     draw_portrait_target();
@@ -421,82 +420,7 @@ static void draw_tactical_preview(void)
             if(i)SDL_RenderLine(renderer,last.x,last.y,pt.x,pt.y);last=pt;
         }
     }
-    char line[1200],object[1024]="";
-    if(p->kind==3)object_examine_display(p->target,player_get_local_pc_obj(),object,sizeof(object));
-    const char* action=p->kind==0?tactical_text(TC_MOVE):p->kind==1?tactical_text(TC_ATTACK):p->kind==3?game_text(object)
-        :game_text(spell_name(modern_spell_selected()));
-    /* Movement is a quote: the original animation stack can charge a partial
-     * first/last tile differently from the geometric path. */
-    snprintf(line,sizeof(line),"%s  ·  %s %s%d %s",action,game_text(modern_intgame_text(15)),p->count>1?"~ ":"",p->cost,tactical_text(TC_AP));
-    /* The explanation of a symbol takes the place of the action quote. */
-    if(hit_hint_visible)return;
-    int remaining=combat_action_points_get()-p->cost;
-    char budget[120];snprintf(budget,sizeof(budget),"  ·  %s %s%d %s",tr("Restants","Remaining"),p->count>1?"~":"",remaining>0?remaining:0,tactical_text(TC_AP));
-    SDL_strlcat(line,budget,sizeof(line));
-    /* Without a route there is no cost to quote: show the reason alone. */
-    if(!p->reachable)SDL_strlcpy(line,action,sizeof(line));
-    char detail[512]="";
-    if(p->skill_blocked) {
-        char raw[256];
-        if(intgame_firearms_requirement(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))
-            from_game(raw,detail,sizeof(detail));
-    } else if(!p->in_range)SDL_strlcat(detail,tactical_text(TC_RANGE),sizeof(detail));
-    else if(!p->reachable)SDL_strlcat(detail,tactical_text(TC_BLOCKED),sizeof(detail));
-    if(p->blocked)SDL_strlcat(detail,tr("  ·  Ligne de vue bloquée","  ·  Line of sight blocked"),sizeof(detail));
-    if(!p->resources)SDL_strlcat(detail,tr("  ·  Fatigue insuffisante","  ·  Insufficient fatigue"),sizeof(detail));
-    else if(p->reachable && !p->affordable)SDL_strlcat(detail,tr("  ·  PA insuffisants","  ·  Insufficient AP"),sizeof(detail));
-    if(p->range>0){snprintf(budget,sizeof(budget),"  ·  %s %d",tr("Portée","Range"),p->range);SDL_strlcat(detail,budget,sizeof(detail));}
-    if(p->chance>=0){snprintf(budget,sizeof(budget),"  ·  %s %d%%",game_text(modern_intgame_text(20)),p->chance);SDL_strlcat(detail,budget,sizeof(detail));}
-    if(p->kind==1 && p->count>1)SDL_strlcat(detail,"  ·  ",sizeof(detail)),SDL_strlcat(detail,tactical_text(TC_AFTER_MOVE),sizeof(detail));
-    if(p->fatigue)SDL_strlcat(detail,"  ·  ",sizeof(detail)),SDL_strlcat(detail,tactical_text(TC_FATIGUE),sizeof(detail));
-    /* The reason starts its own line: no separator in front of it. */
-    static const char separator[] = "  ·  ";
-    if (!strncmp(detail, separator, sizeof(separator) - 1))
-        memmove(detail, detail + sizeof(separator) - 1, strlen(detail) - sizeof(separator) + 2);
-    char health[1200]="";
-    /* Exact party health is useful while aiming, including a one-point deficit.
-     * Read the current engine values; do not predict healing or reveal enemies. */
-    if(p->kind==2 && p->target && obj_handle_is_valid(p->target)
-        && obj_type_is_critter(obj_field_int32_get(p->target,OBJ_F_TYPE))
-        && (player_is_local_pc_obj(p->target) || player_is_local_pc_obj(critter_pc_leader_get(p->target)))) {
-        char name[1024];object_examine_display(p->target,player_get_local_pc_obj(),name,sizeof(name));
-        int current=object_hp_current(p->target),maximum=object_hp_max(p->target);
-        snprintf(health,sizeof(health),"%s  ·  %s : %d / %d",game_text(name),character_text(106),current,maximum);
-        if(current<maximum){char deficit[40];snprintf(deficit,sizeof(deficit),"  (−%d)",maximum-current);SDL_strlcat(health,deficit,sizeof(health));}
-    }
-    float step=text_line_height();
-    float height=step*(1+(int)(*health!=0)+(int)(*detail!=0))+12;
-    float width=fminf(900,fmaxf(text_measure(0,detail),fmaxf(text_measure(0,line),text_measure(0,health)))+42);
-    SDL_FRect card=hover_panel_rect();
-    float x=fminf(canvas_w-width-12,fmaxf(12,mouse_x-width/2)),y=fminf(bottom_bar_rect(0,0,0,0).y-12-height,mouse_y+36);
-    if(p->target && obj_handle_is_valid(p->target) && gamepad.active && modern_gamepad_pointer_parked()) {
-        x=(canvas_w-width)/2;
-        y=(card.h>0?card.y:bottom_bar_rect(0,0,0,0).y)-12-height;
-        TigRect target;object_get_rect(p->target,0,&target);
-        float sx=canvas_w/hrp_iso_window_width_get(),sy=canvas_h/hrp_iso_window_height_get();
-        if(target.x*sx<x+width && (target.x+target.width)*sx>x && (target.y+target.height)*sy>y)
-            y=fmaxf(8,target.y*sy-height-8);
-    } else if(p->target && p->target==modern_portrait_target()) {
-        /* Beside the initiative bar, clear of the information panel and the target. */
-        x=(canvas_w-width)/2;y=gamepad.active?238:154;
-        TigRect target;object_get_rect(p->target,0,&target);
-        float sx=canvas_w/hrp_iso_window_width_get(),sy=canvas_h/hrp_iso_window_height_get();
-        if(target.x*sx<x+width && (target.x+target.width)*sx>x && (target.y+target.height)*sy>y && target.y*sy<y+height)
-            y=(target.y+target.height)*sy+8;
-    } else if(tactical_aimed) {
-        /* Under the description of the portrait, or over it near the bottom bar. */
-        x=fminf(canvas_w-width-12,party_hint.x);y=party_hint.y+party_hint.h+8;
-        if(gamepad.active && y<238 && y+height>154)y=238; /* Clear of the controller hints. */
-        if(y+height>bottom_bar_rect(0,0,0,0).y-12)y=party_hint.y-height-8;
-    }
-    /* Keep action cost/chance feedback clear of the character inspection card. */
-    if(card.h>0 && x<card.x+card.w && x+width>card.x && y<card.y+card.h && y+height>card.y)
-        y=fmaxf(8,card.y-height-8);
-    tactical_quote_rect=(SDL_FRect){x,y,width,height};
-    fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,p->affordable?green:red);
-    text_compact(line,x+10,y+6,width-20,false,p->affordable?GOLD:red);
-    if(*detail)text_compact(detail,x+10,y+6+step,width-20,false,p->affordable?MUTED:red);
-    if(*health)text_compact(health,x+10,y+6+step*(1+(int)(*detail!=0)),width-20,false,GOLD);
+    draw_combat_cost(p);
 }
 static void tactical_button(SDL_FRect r,int action,const char* label,bool selected,bool available)
 {
@@ -523,48 +447,86 @@ static const char* tactical_log_button_text(void)
     return label;
 }
 
+typedef struct CombatRow {
+    SDL_FRect allies, log, mode, end;
+    bool end_key; /* the End turn button has room for its key */
+} CombatRow;
+
+static const char* combat_allies_text(bool automatic)
+{
+    return automatic ? tr("Alliés : IA", "Allies: AI") : tr("Alliés : vous", "Allies: you");
+}
+
+/* The four buttons share the row by the width of their words, which differ a
+ * lot between languages. Both states of a button count, so that a click does
+ * not move the row, and Turn-Based stays where Real Time was. */
+static CombatRow combat_row(SDL_FRect content)
+{
+    const float gap = 3, inset = 7, height = 30;
+    float text[4], total = 0, room = content.w - 3 * gap - 4 * inset - 0.5f;
+    char end[160];
+    text[0] = fmaxf(button_text_bounds(BUTTON_FONT, combat_allies_text(true)).w, button_text_bounds(BUTTON_FONT, combat_allies_text(false)).w);
+    text[1] = button_text_bounds(BUTTON_FONT, tactical_log_button_text()).w;
+    text[2] = button_text_bounds(BUTTON_FONT, combat_mode_text(0)).w;
+    text[2] = fmaxf(text[2], button_text_bounds(BUTTON_FONT, combat_mode_text(1)).w);
+    snprintf(end, sizeof(end), "%s [%s]", tactical_text(TC_END), key_name(KB_END));
+    text[3] = button_text_bounds(BUTTON_FONT, end).w;
+    for (int i = 0; i < 4; i++)
+        total += text[i];
+    CombatRow row = { .end_key = total <= room };
+    if (!row.end_key) {
+        total -= text[3];
+        text[3] = button_text_bounds(BUTTON_FONT, tactical_text(TC_END)).w;
+        total += text[3];
+    }
+    if (total > room) {
+        /* Shorten the longest words only; the short ones stay whole. */
+        float limit = room / 4;
+        for (int pass = 0; pass < 4; pass++) {
+            float left = room;
+            int wide = 0;
+            for (int i = 0; i < 4; i++) {
+                if (text[i] > limit)
+                    wide++;
+                else
+                    left -= text[i];
+            }
+            if (wide) limit = left / wide;
+        }
+        for (int i = 0; i < 4; i++)
+            text[i] = fminf(text[i], limit);
+        total = room;
+    }
+    float x = content.x, spare = (room + 0.5f - total) / 4; /* never lose a letter to rounding */
+    SDL_FRect* slots[] = { &row.allies, &row.log, &row.mode, &row.end };
+    for (int i = 0; i < 4; i++) {
+        float width = text[i] + inset + spare;
+        *slots[i] = (SDL_FRect) { x, content.y + content.h - height, width, height };
+        x += width + gap;
+    }
+    return row;
+}
+
+/* The pending mark must not cost the word that names who plays; the hover hint explains it too. */
+static void combat_allies_label(SDL_FRect slot, bool automatic, bool pending, char* label, size_t size)
+{
+    snprintf(label, size, "%s *", combat_allies_text(automatic));
+    if (!pending || button_text_bounds(BUTTON_FONT, label).w > slot.w - 7)
+        snprintf(label, size, "%s", combat_allies_text(automatic));
+}
+
+static void draw_combat_mode_button(SDL_FRect content, bool turn_based)
+{
+    tactical_button(combat_row(content).mode, 1112, combat_mode_text(turn_based ? 0 : 1), false,
+        !tig_net_is_active() && intgame_mode_get() != INTGAME_MODE_DIALOG);
+}
+
 static SDL_FRect tactical_order_rect(int column)
 {
     return (SDL_FRect){(canvas_w-930)/2+118+column*78,16,74,53};
 }
 
-static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
-{
-    /* Inspection occupies only the upper part: turn controls never disappear.
-     * Above the bar, it leaves the active character here too. */
-    float control_height=30,step=text_line_height();
-    SDL_FRect info=content;info.h-=control_height+6;
-    step=fminf(step,(info.h-12)/2);
-    if(!draw_bottom_hover(info) || hover_panel_above) {
-        tactical_portrait(actor,(SDL_FRect){info.x,info.y+2,42,55});
-        float x=info.x+52,width=info.w-52;
-        char name[1024];object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));
-        button_label(0,game_text(name),(SDL_FRect){x,info.y,width,step},false,GOLD);
-        int pa=combat_action_points_get(),maximum=SDL_max(5,stat_level_get(actor,STAT_SPEED));
-        char points[96];snprintf(points,sizeof(points),"%s  %d / %d",tactical_text(TC_AP),pa,maximum);
-        button_label(1,points,(SDL_FRect){x,info.y+step,width*.46f,step},false,GOLD);
-        bool preview=tactical_has_preview && tactical_preview.actor==actor && !native_panel() && !tactical_preview_over_hud();
-        const char* refusal=preview?tactical_refusal(&tactical_preview):NULL;
-        /* A refused order spends nothing; points that are missing are still shown. */
-        int cost=preview && tactical_preview.reachable && tactical_preview.resources?tactical_preview.cost:0,after=pa-cost;
-        char status[128]="";
-        if(!ready)SDL_strlcpy(status,!combat_player_controls(actor) && player_is_local_pc_obj(critter_pc_leader_get(actor))
-            ?tr("Tour du compagnon","Companion turn"):tactical_text(combat_player_controls(actor)?TC_BUSY:TC_WAIT),sizeof(status));
-        else if(refusal)SDL_strlcpy(status,refusal,sizeof(status));
-        else if(preview)snprintf(status,sizeof(status),"%s %s%d %s",tr("Après :","After:"),tactical_preview.count>1?"~":"",SDL_max(0,after),tactical_text(TC_AP));
-        button_label(0,status,(SDL_FRect){x+width*.47f,info.y+step,width*.53f,step},true,
-            refusal?(SDL_Color){236,128,95,255}:MUTED);
-        int cells=SDL_min(maximum,30);
-        for(int i=0;i<cells;i++)fill((SDL_FRect){x+i*width/cells,info.y+info.h-10,width/cells-3,8},
-            i*maximum<pa*cells?(i*maximum>=after*cells?(SDL_Color){215,157,70,255}:(SDL_Color){126,173,108,255})
-                :i*maximum<cost*cells?(SDL_Color){236,70,48,255}:(SDL_Color){57,49,35,255});
-    }
-    float gap=6,log_width=content.w*.175f-2*gap;
-    SDL_FRect log={content.x,content.y+content.h-(COMBAT_CONTROL_SIZE+control_height)/2,log_width,control_height};
-    tactical_button(log,1106,tactical_log_button_text(),tactical_log_open,true);
-    draw_combat_toggles(content,true);
-    draw_end_turn_button(content,ready);
-}
+#include "modern_combat_panel.inc"
 
 /* Drawn after the maintained spells, which start just below this bar. */
 static void draw_tactical_order_hint(void)
@@ -573,7 +535,7 @@ static void draw_tactical_order_hint(void)
     for(int j=0;j<10;j++){
         SDL_FRect rect=tactical_order_rect(j);
         int64_t obj=tactical_order_actor(tactical_page*10+j);
-        if(!obj || !inside(rect,mouse_x,mouse_y))continue;
+        if(!obj || !inside(rect,mouse_x,mouse_y) || obj==modern_portrait_target())continue; /* The panel describes targets. */
         char name[1024];object_examine_display(obj,player_get_local_pc_obj(),name,sizeof(name));
         hud_control_hint(game_text(name),rect,rect.x+rect.w/2,540);
     }
@@ -602,7 +564,7 @@ static void draw_tactical_round(SDL_FRect frame,const char* label)
 
 static void draw_tactical_hud(void)
 {
-    float tx=(canvas_w-930)/2;hud_frame((SDL_FRect){tx,10,930,66},false);
+    float tx=tactical_order_frame().x;hud_frame(tactical_order_frame(),false);
     char round[40];snprintf(round,sizeof(round),"%s %d",tactical_text(TC_ROUND),combat_turn_based_turn_get());
     draw_tactical_round((SDL_FRect){tx+29,18,77,22},round);
     button((SDL_FRect){tx+31,43,31,25},1101,"<",-1,false,tactical_page>0);

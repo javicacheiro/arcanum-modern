@@ -46,7 +46,10 @@ int64_t modern_portrait_target(void)
 int64_t modern_combat_subject(void)
 {
     int64_t portrait=modern_portrait_target();
-    return portrait?portrait:pad_locked_portrait();
+    if(portrait)return portrait;
+    int64_t locked=pad_locked_portrait();
+    /* A companion whose portrait a spell or an item is aimed at. */
+    return locked || !tactical_active()?locked:tactical_aimed;
 }
 
 static bool portrait_settling(void)

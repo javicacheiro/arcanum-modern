@@ -30,9 +30,10 @@ choice = choice[:choice.index(";")]
 settle = "    tactical_aimed=party_aimed();\n"
 assert tick.index(settle) < tick.index("tactical_preview_over_hud()")
 draw = function(combat, "static void draw_tactical_preview(void)")
-place = draw[draw.index("    } else if(tactical_aimed) {") + len("    } else "):]
-place = place[:place.index("\n    }\n") + 7]
-assert party.count("party_hint=tip;hud_panel(tip);") == 2
+assert "hud_panel" not in draw
+# The panel describes the target, so its portrait does not open a second box.
+subject = function((root / "source/src/ui/modern_portrait_target.inc").read_text(encoding="utf-8"), "int64_t modern_combat_subject(void)")
+assert "pc!=tactical_aimed" in party and "obj!=tactical_aimed" in party and party.count("party_hint=tip;hud_panel(tip);") == 2
 
 # The engine's own dispatch, which must explain a refusal like a click on the figure.
 intgame = (root / "source/src/ui/intgame.c").read_text(encoding="utf-8")
@@ -105,8 +106,8 @@ typedef struct { int64_t target; } ModernCombatPreview;
 static struct { bool active; } gamepad;
 static int64_t party_menu_obj,party_members[2]={ALLY,HERO};
 static int party_count=1,over=-1;static bool pad_locked;
-static float mouse_x,mouse_y,canvas_w=1200;
-static SDL_FRect party_hint={114,103,300,43};static ModernCombatPreview tactical_preview;
+static float mouse_x,mouse_y;
+static ModernCombatPreview tactical_preview;
 static bool party_region(float x,float y){(void)x;(void)y;return over>=0;}
 static bool hud_region(float x,float y){(void)x;(void)y;return over!=-1;}
 #define tactical_region hud_region
@@ -114,7 +115,9 @@ static bool drawing; /* The list of buttons starts empty. */
 static int hit(float x,float y){(void)x;(void)y;return drawing?-1:over;}
 static bool pad_target_locked(void){return pad_locked;}
 static int64_t modern_portrait_target(void){return OBJ_HANDLE_NULL;}
+static int64_t combat_panel_held(void){return OBJ_HANDLE_NULL;}
 static bool parked;static bool modern_gamepad_pointer_parked(void){return parked;}
+static int64_t locked_on;static int64_t pad_locked_portrait(void){return locked_on;}
 static bool pad_combat_preview(ModernCombatPreview* p){p->target=GONE;return true;}
 static bool modern_combat_preview(ModernCombatPreview* p){p->target=STRANGER;return true;}
 static bool portrait_target_preview(ModernCombatPreview* p){return modern_combat_preview(p);}
@@ -127,7 +130,7 @@ static bool modern_party_can_control(int64_t o){(void)o;return true;}
 static void follow_walk_stop(void){}
 static int party_companion_rows(void){return 6;}
 static bool party_active(void){return true;}
-""" + module + party[party.index("static int64_t party_button_object("):party.index("/* Whoever a click on the portrait")] + aimed + "static int64_t tactical_aimed;\n" + gate + r"""
+""" + module + party[party.index("static int64_t party_button_object("):party.index("/* Whoever a click on the portrait")] + aimed + "static int64_t tactical_aimed;\n" + subject + gate + r"""
 static int64_t tactical_pressed_actor;
 static int pending_action=-1;static bool pad_cursor_mode=true;static int64_t pad_target;
 static bool critter_is_active(int64_t o){return o==input;}
@@ -147,14 +150,9 @@ static int64_t quoted(int button)
     assert(hidden==tactical_preview_over_hud());if(hidden)return 0;
     tactical_preview.target=0;return """ + choice + r"""?tactical_preview.target:0;
 }
-static float placed(float width,float height)
-{
-    float x=0,y=0;
-    """ + place + r"""
-    assert(x>=8 && x+width<=canvas_w-12);return y;
-}
 static void quotes(void)
 {
+    turns=true;
     party_menu_obj=0;
     for(mode=INTGAME_MODE_SPELL;mode<=INTGAME_MODE_ITEM;mode++) {
         assert(quoted(2730)==HERO && quoted(1800)==ALLY);
@@ -167,11 +165,10 @@ static void quotes(void)
     }
     /* Nothing is being aimed: portraits have no price. */
     mode=INTGAME_MODE_MAIN;assert(!quoted(2730) && !quoted(1800));
-    /* Clear of the description, on the other side when the bar is near. */
-    tactical_aimed=HERO;
-    assert(placed(500,93)==154 && placed(1100,93)==154);
-    gamepad.active=true;assert(placed(500,93)==238);gamepad.active=false;
-    party_hint.y=560;assert(placed(500,93)==459);
+    /* The panel describes the same target as the price, during turns. */
+    turns=true;tactical_aimed=HERO;assert(modern_combat_subject()==HERO);
+    locked_on=GONE;assert(modern_combat_subject()==GONE);locked_on=0;
+    turns=false;assert(!modern_combat_subject());tactical_aimed=0;
 }
 static void reset(int m,bool t){mode=m;turns=t;ready=true;refuse=dialog_refused=false;input=hero=HERO;selected=0;
     targets=selects=focused=shared=0;targeted=0;rejection=0;healed=0;}

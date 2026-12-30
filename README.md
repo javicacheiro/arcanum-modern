@@ -306,8 +306,8 @@ with the mouse or right stick to highlight them and preview the attack cost.
 Click or press **A / Cross** to attack or use the selected spell, skill or item.
 If the enemy is off screen, the first press brings them into view. Right-click
 or press **Y / Triangle** to center the camera without acting.
-**End turn** (the green arrow) affects only the selected character. Two round buttons
-beside it are lit when on: **manual companions** (off lets the combat AI play them) and
+**End turn** (the green arrow) affects only the selected character. During turns, two round
+buttons in the panel are lit when on: **manual companions** (off lets the combat AI play them) and
 **turn-based combat** (off is real time, also **Space**). Point at a button to read what
 it does; with a controller, use the right stick and **A / Cross**, or **L3** to end the
 turn. In real time, the other companions act on their own. Returning to turn-based
@@ -315,16 +315,20 @@ combat resumes the round with the same initiative order and remaining action poi
 You control the selected companion when their turn comes, even with manual companions
 off. Your save remembers both settings.
 
-In combat, pointing at an enemy shows your chance to hit on a **bullseye**, with a
+During turns, the bar above the quick slots shows the action points of whoever acts:
+green stays after the action, orange is its cost, red is missing. A cost in brackets
+belongs to an action that is not possible; the panel says why in red.
+
+During turns, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
 distance, cover, light, injuries, a blocked shot, or conflicting magick and
 technology. Move the pointer onto that panel to read what a symbol or the bullseye
-means. In turn-based combat, choose **Body, Head, Arm or Leg** there to aim every attack
+means; **Escape** returns to your character. Choose **Body, Head, Arm or Leg** there to aim every attack
 on that enemy until you choose again or the turn ends. With a controller, point at the
 enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
 
-The **log** keeps conversations and fights in the order they happened, in both combat
-modes. It is not part of a save: it starts empty when a game is loaded. Drag its
+During turns, the **log** shows conversations and fights in the order they happened.
+It is not part of a save: it starts empty when a game is loaded. Drag its
 borders to resize it. With a controller, point at a border with the right stick, hold
 **A / Cross** and move the stick.
 

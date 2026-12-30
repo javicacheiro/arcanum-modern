@@ -29,11 +29,7 @@ outside = outside[:outside.index("pointer_outside=false;") + 23]
 tick = function(combat, "static void tactical_tick(void)")
 assert "portrait_target_reset();" in tick[:tick.index("enabled=true;")]
 assert tick.index("tactical_count=combat_turn_order") < tick.index("tactical_page=i/10;") < tick.index("tactical_camera_tick();") < tick.index("portrait_target_tick();") < tick.index("SDL_GetTicks()-tactical_preview_time>=80")
-<<<<<<< HEAD
-preview = tick[tick.index("(combat_panel_held()?"):]
-=======
 preview = tick[tick.index("(tactical_aimed?"):]
->>>>>>> f69b377c0c39b54e87eea7fc371d2a6918395c39
 preview = preview[:preview.index(";")]
 over_hud = function(combat, "static bool tactical_preview_over_hud(void)")
 draw = function(combat, "static void draw_tactical_preview(void)")

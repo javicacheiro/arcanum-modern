@@ -55,6 +55,7 @@ static int64_t modern_hover_object, portrait, stack[4];
 static int64_t modern_combat_subject(void) { return portrait; }
 static int64_t modern_hover_hold(int64_t picked) { return picked; }
 static void modern_hit_details(int64_t viewer, int64_t o, ModernDetails* d) { (void)viewer; (void)o; (void)d; }
+static bool modern_alt_key(bool companion) { assert(!companion); return alt; }
 static uint64_t qword_5C7280, target_flags;
 static int mode;
 static Uint64 ticks;

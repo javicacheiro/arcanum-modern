@@ -158,6 +158,7 @@ enum {MODERN_HIT_STRENGTH,MODERN_HIT_RANGE,MODERN_HIT_DISTANCE,MODERN_HIT_COVER,
 typedef struct ModernDetails {
     int count, icon, portrait;
     int bar_count,bar_values[2],bar_kinds[2],bar_lines[2];
+    int extra_count,extra_icons[4];
     /* Set only for an attack target: the native bullseye and its symbols. */
     struct ModernHit {
         bool shown,dark_sight,magic_weapon;
