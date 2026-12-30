@@ -57,7 +57,7 @@ static void* window;
 static void save_settings(void){saves++;}
 static void SDL_CaptureMouse(bool on){captured=on;}
 static const SDL_Color GOLD={1,0,0,0},MUTED={3,0,0,0};
-''' + (ui / 'modern_glyphs.h').read_text() + r'''
+''' + (ui / 'modern_glyphs.h').read_text() + (ui / 'modern_japanese_text.h').read_text() + r'''
 static struct {struct {float xadvance;} glyphs[GLYPH_COUNT];float density;} fonts[2];
 static int text_scale=100;
 static float canvas_w,canvas_h=900,mouse_x,mouse_y;
