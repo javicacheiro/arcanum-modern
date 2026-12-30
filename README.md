@@ -311,8 +311,8 @@ switch modes. Returning to turn-based combat resumes the round with the same
 initiative order and remaining action points. You control the selected companion
 when their turn comes, even with **Allies: AI** on. Your save remembers both settings.
 
-The **log** keeps conversations and fights in the order they happened, in both combat
-modes. It is not part of a save: it starts empty when a game is loaded. Drag its
+Outside fights, the **log** shows conversations and fights in the order they happened.
+It is not part of a save: it starts empty when a game is loaded. Drag its
 borders to resize it. With a controller, point at a border with the right stick, hold
 **A / Cross** and move the stick.
 
