@@ -136,8 +136,9 @@ with tempfile.TemporaryDirectory(prefix='arcanum-toggles-') as folder:
 # Both modes draw the same pair, and each action still does what it did.
 content = function(panel, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
 assert 'draw_combat_toggles(content,true);' in content
-# Real time keeps its original button.
-assert 'if(!combat && combat_realtime_active()){\n        draw_combat_mode_button(content,false);' in bar
+realtime = function(panel, 'static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)')
+assert 'draw_combat_toggles(content,false);' in realtime and 'draw_combat_points' not in realtime and 'end_turn' not in realtime
+assert 'else if(combat_realtime_active())draw_realtime_bottom_content(pc,content);' in bar
 assert 'combat_companion_ai_set(!combat_companion_ai_get());return true;' in combat
 main = (ui / 'modern_ui.c').read_text()
 assert 'combat_turn_based_toggle();' in function(main, 'static void activate(int action)')
