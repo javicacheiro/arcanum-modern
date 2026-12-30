@@ -193,6 +193,7 @@ code += '\n' + function(written, 'written_ui_parse_classic_page') + '\n'
 
 code += r'''
 typedef struct {int cap,rate;} ProgressionRules;
+static int log_width, log_height;
 static int text_scale,button_scale;
 static bool map_exits_visible;
 static bool follow_camera,skip_map_generation,settings_loaded,inventory_compare,memos_visible,journal_favorites_default;

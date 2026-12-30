@@ -101,6 +101,7 @@ static void bottom_bar_vitals(int64_t vitals)
 }
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 static bool hover_panel_above; /* The last description did not fit in the bar. */
 <<<<<<< HEAD
 =======
@@ -149,6 +150,9 @@ static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float lin
 }
 
 >>>>>>> 0b69423d9ff55def74893b46fa9101b68ffe6d57
+=======
+static float tactical_log_top(void);
+>>>>>>> 44454d71391042af9dfa4c3f8c1e784a843559e1
 static bool draw_bottom_hover(SDL_FRect content)
 {
     hit_hint_visible=hover_panel_above=false;
@@ -194,10 +198,15 @@ static bool draw_bottom_hover(SDL_FRect content)
         content.w=fminf(canvas_w-80,720);
         content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
+<<<<<<< HEAD
         content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
         world_hover_rect=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
         hud_panel(world_hover_rect);hover_panel_above=true;
 >>>>>>> 2d1127e0a80f9bf9a86e4ed8e69de46c0b226909
+=======
+        content.y=tactical_log_top()-content.h-26;
+        hud_panel((SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20});
+>>>>>>> 44454d71391042af9dfa4c3f8c1e784a843559e1
     }
     hover_panel_drawn(frame,detail->hit.shown);
     if(detail->portrait>=0)draw_portrait(detail->portrait,(SDL_FRect){content.x,content.y+2,48,57});

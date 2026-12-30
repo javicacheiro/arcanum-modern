@@ -40,6 +40,7 @@ typedef struct { int cap, rate; } ProgressionRules;
 static ProgressionRules rules;
 #define modern_progression_rules(defaults) rules
 #define modern_progression_set_rules(value,defaults) (rules=(value))
+static int log_width, log_height;
 static int text_scale, button_scale, game_encoding, inventory_compare_scroll, inventory_filter, stock_first;
 static bool follow_camera, skip_map_generation, settings_loaded;
 static bool inventory_searching, inventory_compare=true, memos_visible=true;
