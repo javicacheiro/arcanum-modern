@@ -196,9 +196,8 @@ int main(void)
 # --- Holding the panel, laying the symbols out and explaining them. ---
 panel = read("ui/modern_hit_target.inc")
 bottom = read("ui/modern_bottom_bar.inc")
-hover = function(bottom, "static bool draw_bottom_hover(SDL_FRect content)")
-assert hover.index("modern_hover_details()") < hover.index("!hover_hold.object") < hover.index("hover_panel_drawn(frame,detail->hit.shown);")
-assert "extra_icons" not in header + intgame + bottom + read("ui/modern_panels.inc")
+subject = function(read("ui/modern_combat_panel.inc"), "static const ModernDetails* combat_panel_details(void)")
+assert subject.index("modern_hover_details()") < subject.index("!hover_hold.object")
 quote = function(read("ui/modern_combat.inc"), "static void draw_tactical_preview(void)")
 cost = function(read("ui/modern_combat_panel.inc"), "static void draw_combat_cost(const ModernCombatPreview* p)")
 assert "hit_hint" not in cost and "chance" not in cost
@@ -235,7 +234,8 @@ static int64_t modern_portrait_target(void){return chosen;}
 static int64_t pad_locked_portrait(void){return gamepad.active?locked:0;}
 static int64_t modern_combat_subject(void){return chosen?chosen:pad_locked_portrait();}
 static bool parked;static bool modern_gamepad_pointer_parked(void){return parked;}
-static bool enabled=true,turns=true;static bool tactical_active(void){return turns;}
+static bool enabled=true,turns=true,realtime;static bool tactical_active(void){return turns;}
+static bool combat_panel_active(void){return turns || realtime;}
 enum { HIT_LOC_TORSO, SDL_SCANCODE_UNKNOWN=0, SDL_SCANCODE_COMMA=54, SDL_SCANCODE_PERIOD, SDL_SCANCODE_SLASH, SDL_KMOD_NONE=0 };
 typedef int SDL_Scancode;
 static int64_t actor=1;static int64_t combat_input_actor(void){return actor;}
@@ -323,6 +323,9 @@ int main(void)
     aim();buttons=1;assert(at(800,320,4,16)==4);
     aim();assert(at(800,555,0,16)==3 && at(800,600,0,16)==3);buttons=1;assert(at(800,600,4,16)==3);
     /* A panel that opens under the pointer does not hide the characters behind it. */
+    /* Real time holds the target too; outside fights nothing is held and nothing covers the ground. */
+    aim();turns=false;realtime=true;assert(at(800,555,0,16)==3 && at(800,700,0,16)==3 && covers(0));
+    realtime=false;assert(!at(800,600,0,16) && !hover_hold.object && !covers(0) && at(800,600,4,16)==4 && !covers(4));turns=true;
     aim();now+=5000;at(10,10,0,0);assert(at(800,620,5,16)==5 && at(790,620,4,16)==4 && at(780,620,0,16)==4);
     /* Nothing stale. */
     aim();dead[3]=true;assert(!at(800,320,0,16));
@@ -430,19 +433,11 @@ int main(void)
     hit_penalty_help(&hit,MODERN_HIT_LIGHT,text,sizeof(text));hit.dark_sight=true;hit_penalty_help(&hit,MODERN_HIT_LIGHT,other,sizeof(other));assert(strcmp(text,other));
     hit_target_help(&hit,text,sizeof(text));assert(!strcmp(text,"Edwin  ·  To Hit: 0%  ·  Called shot -50  ·  AC -6"));
 
-    /* All eight fit inside the panel at every text size, and the pointer finds each one. */
+    /* Each explanation stands above the panel at every text size, in both languages. */
     for(scale=.75f;scale<=1.5f;scale+=.25f)for(int l=0;l<2;l++) {
-        french=l;label_area=(SDL_FRect){600,600,572,0};memset(art,0,sizeof(art));labels=0;
-        int hovered=-2,rows=draw_hit_penalties(&hit,label_area,false,NULL);assert(!labels && rows>=2 && rows<=8);
-        assert(draw_hit_penalties(&hit,label_area,true,&hovered)==rows && labels==8);
-        for(int i=0;i<6;i++)assert(art[icons[i]]==1);
-        bool found[8]={0};float step=fmaxf(24,text_line_height());
-        for(mouse_y=601;mouse_y<600+rows*step;mouse_y+=step)for(mouse_x=600;mouse_x<1172;mouse_x+=4){hovered=-2;draw_hit_penalties(&hit,label_area,true,&hovered);if(hovered>=0)found[hovered]=true;}
-        for(int i=0;i<8;i++)assert(found[i]);
+        french=l;mouse_x=700;
         for(int i=-1;i<8;i++){hit_hint_visible=false;draw_hit_hint(&hit,i,card);assert(hit_hint_visible && box.y>=8 && box.y+box.h<=card.y && box.x>=card.x-.1f && box.x+box.w<=card.x+card.w+.1f);}
     }
-    draw_hit_bullseye(&hit,(SDL_FRect){0,0,80,89});assert(art[582]==1 && !strcmp(bullseye,"0%"));
-    hit.count=0;assert(!draw_hit_penalties(&hit,label_area,false,NULL));
 }
 """)
 

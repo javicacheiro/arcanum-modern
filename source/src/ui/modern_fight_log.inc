@@ -1,0 +1,82 @@
+/* The log during fights: what was said and what happened, in order, in a window
+ * that stands above its button and can be resized. */
+static SDL_FRect fight_log_button(void)
+{
+    /* During turns the points of whoever acts begin beside it. */
+    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,tactical_active()?164:190,30};
+}
+
+static SDL_FRect fight_log_sized(SDL_FRect bar,float bottom);
+static SDL_FRect fight_log_rect(void)
+{
+    SDL_FRect bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
+    /* The button that closes it stays in sight. */
+    return fight_log_sized(bar,fight_log_button().y-8);
+}
+
+#include "modern_log_size.inc"
+
+static bool fight_log_region(float x,float y)
+{
+    return (tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
+        || ((tactical_active() || log_count) && inside(fight_log_button(),x,y));
+}
+
+/* Whoever stands behind the open window is not outlined over its text. */
+static bool fight_log_covers(SDL_FRect r)
+{
+    SDL_FRect log=fight_log_rect();
+    return combat_panel_active() && tactical_log_open && r.x<log.x+log.w && r.x+r.w>log.x && r.y<log.y+log.h && r.y+r.h>log.y;
+}
+
+static float fight_log_header(void) {return fmaxf(40,text_line_height()+14);}
+
+static SDL_FRect fight_log_page(void)
+{
+    SDL_FRect r=fight_log_rect();
+    float top=fight_log_header();
+    SDL_FRect text={r.x+12,r.y+top,r.w-24,r.h-top-10};
+    log_measure(text.w);
+    return text;
+}
+static int fight_log_visible_rows(SDL_FRect text) {return SDL_max(1,(int)((text.h+.5f)/text_line_height()));}
+
+/* Positive amounts go back in time. */
+static void fight_log_move(int amount)
+{
+    SDL_FRect text=fight_log_page();
+    int limit=SDL_max(0,log_rows-fight_log_visible_rows(text));
+    fight_log_scroll=SDL_clamp(fight_log_scroll+amount,0,limit);
+}
+
+static bool fight_log_event(SDL_Event* event)
+{
+    if(fight_log_drag_event(event))return true;
+    if(event->type!=SDL_EVENT_MOUSE_WHEEL || !tactical_log_open || !inside(fight_log_rect(),mouse_x,mouse_y))return false;
+    if(event->wheel.y!=0)fight_log_move(event->wheel.y>0?2:-2);
+    return true;
+}
+
+static void draw_fight_log(void)
+{
+    if(tactical_active() || log_count)
+        button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
+    if(!tactical_log_open)return;
+    SDL_FRect r=fight_log_rect();hud_panel(r);draw_fight_log_border(r);
+    text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);
+    SDL_FRect text=fight_log_page();
+    float step=text_line_height();
+    int visible_rows=fight_log_visible_rows(text),total=log_rows;
+    fight_log_move(0);
+    button((SDL_FRect){r.x+r.w-120,r.y+5,32,27},1107,"<",-1,false,fight_log_scroll<total-visible_rows);
+    button((SDL_FRect){r.x+r.w-80,r.y+5,32,27},1108,">",-1,false,fight_log_scroll>0);
+    button((SDL_FRect){r.x+r.w-40,r.y+5,32,27},1106,"×",-1,false,true);
+    int row=SDL_min(total,visible_rows)+fight_log_scroll;
+    for(int i=log_count-1;i>=0 && row>0;i--) {
+        const LogEntry* entry=log_entry(i);
+        row-=entry->rows;
+        if(row>=visible_rows)continue;
+        int skip=SDL_max(0,-row),top=SDL_max(0,row),shown=SDL_min(entry->rows-skip,visible_rows-top);
+        log_draw_entry(i,(SDL_FRect){text.x,text.y+top*step,text.w,shown*step+.5f},skip,top==0);
+    }
+}

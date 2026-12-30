@@ -914,7 +914,7 @@ static void pad_ui_tick(void)
     if(!pad_talk_valid())pad_talk_choice=-1;
     if(!modal && pad_world_ready()) {
         if(pad_talk_choice>=0){pad_talk_tick(pressed);return;}
-        bool resizing=tactical_log_drag_controller(pad_cursor_mode && (pressed&PAD_BUTTON(modern_pad_confirm(&gamepad))),
+        bool resizing=fight_log_drag_controller(pad_cursor_mode && (pressed&PAD_BUTTON(modern_pad_confirm(&gamepad))),
             (gamepad.held&PAD_BUTTON(modern_pad_confirm(&gamepad)))!=0);
         if(!pad_radial && (pressed&(PAD_BUTTON(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)|PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)))) {
             pad_menu_radial=(pressed&PAD_BUTTON(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER))!=0;
@@ -1114,6 +1114,7 @@ static void pad_draw_silhouette(int64_t obj, TigRect rect, float sx, float sy, S
 {
     const int pad = 2;
     SDL_FRect fallback = {rect.x * sx - 3, rect.y * sy - 3, rect.width * sx + 6, rect.height * sy + 6};
+    if(fight_log_covers(fallback))return;
     if(rect.width <= 0 || rect.height <= 0 || rect.width > 512 || rect.height > 512) {
         outline(fallback, tint);
         return;

@@ -74,7 +74,6 @@ static void draw(bool turns)
     assert(count==2 && icons==2 && drawn[0].action==1109 && drawn[1].action==1112);
 }
 static void point(int i){mouse_x=drawn[i].r.x+19;mouse_y=drawn[i].r.y+19;}
-/* Each mode has its own layout. */
 static void over(int i,bool turns){mouse_x=-1;draw(turns);point(i);draw(turns);}
 static int brightness(SDL_Color c){return c.r+c.g+c.b;}
 int main(void)
@@ -84,16 +83,12 @@ int main(void)
     const int screens[][2]={{800,600},{1280,1024},{1280,720},{1920,1080},{3440,1440}};
     for(int s=0;s<5;s++) {
         canvas_w=screens[s][0]*900.f/screens[s][1];mouse_x=mouse_y=-1;
-        SDL_FRect content=bottom_bar_message_rect(),end=combat_control_rect(content,2,false);
-        draw(false);SDL_FRect first=drawn[0].r,second=drawn[1].r;
-        /* In real time one row inside the panel, clear of the text above. */
-        assert(first.x>=content.x && end.x+end.w<=content.x+content.w && first.w==first.h);
-        assert(first.x+first.w<second.x && second.x+second.w<end.x && first.y==second.y && second.y==end.y);
-        assert(first.y>=content.y+content.h-COMBAT_CONTROL_SIZE-4 && first.y+first.h<=content.y+content.h+.01f);
-        /* During turns a column at the right, beside whoever is described. */
-        draw(true);first=drawn[0].r;second=drawn[1].r;
+        SDL_FRect content=bottom_bar_message_rect();
+        /* A column at the right, beside whoever is described, at the same place in both modes. */
+        draw(true);SDL_FRect first=drawn[0].r,second=drawn[1].r;
         assert(first.x==second.x && first.x+first.w<=content.x+content.w+.01f && first.y>=content.y);
         assert(first.y+first.h<second.y && second.y+second.h<=content.y+content.h && first.w==first.h);
+        draw(false);assert(!memcmp(&first,&drawn[0].r,sizeof(first)) && !memcmp(&second,&drawn[1].r,sizeof(second)));
     }
     /* Lit means on: manual companions and turn-based combat, in any combination. */
     companion_ai=false;draw(true);SDL_Color on=tints[1];int lit=ellipses;
@@ -141,7 +136,9 @@ with tempfile.TemporaryDirectory(prefix='arcanum-toggles-') as folder:
 # Both modes draw the same pair, and each action still does what it did.
 content = function(panel, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
 assert 'draw_combat_toggles(content,true);' in content
-assert 'if(!combat && combat_realtime_active()){\n        draw_combat_toggles(content,false);' in bar
+realtime = function(panel, 'static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)')
+assert 'draw_combat_toggles(content,false);' in realtime and 'draw_combat_points' not in realtime and 'end_turn' not in realtime
+assert 'else if(combat_realtime_active())draw_realtime_bottom_content(pc,content);' in bar
 assert 'combat_companion_ai_set(!combat_companion_ai_get());return true;' in combat
 main = (ui / 'modern_ui.c').read_text()
 assert 'combat_turn_based_toggle();' in function(main, 'static void activate(int action)')

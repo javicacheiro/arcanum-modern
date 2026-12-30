@@ -39,10 +39,6 @@ name = function(combat, "static void draw_tactical_order_name(const char* name,f
 turn_bar = function(combat, "static void draw_tactical_hud(void)")
 names = re.search(r"        \w+\(game_text\(name\),x\+38,[^;]*;", turn_bar)[0]
 slot = re.search(r"\(SDL_FRect\)\{(x\+[^,]*\+i\*46),y\+10,40,44\}", panel)[1]
-button = function(main, "static void button(SDL_FRect rect, int action, const char* label, int icon, bool active, bool available)")
-with_icon = button[button.index("        SDL_FRect text_rect="):]
-with_icon = with_icon[:with_icon.index("    }\n")]
-
 code = r"""
 #include <assert.h>
 #include <math.h>
@@ -110,15 +106,6 @@ static void load(const char* path,int scale)
     }
 }
 static void clear(void){output[0]=0;rows=0;widest=lowest=highest=0;smallest=1;}
-static const char* tab(const char* label)
-{
-    /* One journal tab: 180 x 44 with its icon. */
-    clear();
-    SDL_FRect rect={100,100,180,44};int icon=1;SDL_Color color=GOLD;
-""" + with_icon + r"""
-    assert(widest<=rect.x+rect.w && highest>=rect.y && lowest<=rect.y+rect.h);
-    return output;
-}
 static float maintained(const char* text,int visible,int pages)
 {
     clear();
@@ -159,17 +146,6 @@ int main(int argc,char** argv)
     const char* minus="\xe2\x88\x92";assert(codepoint(&minus)=='-' && !*minus);
     for(const char* p=""" + '"' + drawn + '"' + r""";*p;)assert(codepoint(&p)!='?');
 
-    whole(tab("Bendiciones/Maldiciones"),"Bendiciones/|Maldiciones|");
-    whole(tab("B\u00e9n\u00e9dictions/Mal\u00e9dictions"),"B\u00e9n\u00e9dictions/|Mal\u00e9dictions|");
-    whole(tab("Segnungen/Verw\u00fcnschungen"),"Segnungen/|Verw\u00fcnschungen|");
-    whole(tab("Blessings/Curses"),"Blessings/Curses|");
-    whole(tab("Notes and Rumors"),"Notes and|Rumors|");
-    whole(tab("Quests"),"Quests|");assert(smallest==1);
-    /* One long word gets a little smaller; only then is it cut. */
-    whole(tab("Charakterhintergrund"),"Charakterhintergrund|");assert(smallest<1 && smallest>=0.79f && scale==1);
-    assert(strstr(tab("Donaudampfschifffahrtsgesellschaft"),"...") && smallest==1);
-    /* A slash inside a value is not a place to break. */
-    ButtonTextLayout value=button_text_layout(0,"120/200",40,60);assert(value.count==1 && value.shortened);
     /* Other buttons keep the requested size. */
     clear();button_label(BUTTON_FONT,"Charakterhintergrund",(SDL_FRect){0,0,127,38},true,GOLD);assert(strstr(output,"...") && smallest==1);
 
@@ -188,7 +164,7 @@ int main(int argc,char** argv)
     for(int size=75;size<=150;size+=25) {
         load(argv[1],size);counted(0,2);counted(12,5);
     }
-    puts("PASS: drawable glyphs, labels broken at a slash, slight shrinking and the maintained spells title");
+    puts("PASS: drawable glyphs, slight shrinking of the maintained spells title, whole labels elsewhere");
 }
 """
 with tempfile.TemporaryDirectory(prefix="arcanum-label-fit-") as directory:

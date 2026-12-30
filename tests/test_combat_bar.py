@@ -33,8 +33,9 @@ purse = between(bar, "    draw_art(474,", "    SDL_FRect content=")
 ammunition = between(bar, "    /* Ammunition stays visible", "    draw_experience_gauge(")
 owner = function(bottom, "static int64_t bottom_bar_ammo_owner(int64_t actor)")
 ammo = function(bottom, "static void bottom_bar_ammo(int64_t owner,bool combat)")
-hover = function(bottom, "static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)")
-hover += function(bottom, "static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)")
+panel = (ui / "modern_combat_panel.inc").read_text(encoding="utf-8")
+hover = function(panel, "static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)")
+hover += function(panel, "static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)")
 paragraph = function(main, "static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,bool align_center)")
 order_rect = function(combat, "static SDL_FRect tactical_order_rect(int column)")
 order_hint = function(combat, "static void draw_tactical_order_hint(void)")
@@ -70,7 +71,8 @@ static float canvas_w=1600,mouse_x,mouse_y;
 static int tactical_page;
 static const int purse_of[LAST]={0,405,30,0,999},ammo_of[LAST]={0,12,7,3,88};
 static bool armed[LAST];
-static bool parked;
+static bool parked,realtime;
+static bool combat_realtime_active(void){return realtime;}
 static int64_t aimed;
 static int gold_shown,ammo_shown,ammo_art,hints;
 static char hint[64],drawn[4096];
@@ -131,7 +133,10 @@ int main(void)
 {
     for(int i=0;i<LAST;i++)armed[i]=true;
     /* The hero's money, whoever is acting. The ammunition of the party only. */
+    /* Outside fights the bar shows whoever is led, as it always did. */
+    for(int64_t o=HERO;o<=ALLY;o++){bar(o,false);assert(gold_shown==purse_of[o] && ammo_shown==ammo_of[o]);}
     for(int turns=0;turns<2;turns++)for(int64_t o=HERO;o<LAST;o++) {
+        realtime=!turns;
         bar(o,turns);assert(gold_shown==405);
         assert(ammo_shown==(o==ALLY?7:12) && ammo_art==(o==ALLY?250:251));
     }

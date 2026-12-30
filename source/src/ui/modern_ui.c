@@ -1235,9 +1235,7 @@ static void button(SDL_FRect rect, int action, const char* label, int icon, bool
         SDL_FRect text_rect=icon>=0
             ? (SDL_FRect){rect.x+rect.h+3,rect.y+3,rect.w-rect.h-9,rect.h-6}
             : (SDL_FRect){rect.x+8,rect.y+3,rect.w-16,rect.h-6};
-        /* The icon leaves less than the full width: shrink rather than cut. */
-        if(icon>=0)button_label_fit(BUTTON_FONT,label,text_rect,false,color);
-        else button_label(BUTTON_FONT,label,text_rect,true,color);
+        button_label(BUTTON_FONT,label,text_rect,icon<0,color);
     }
     if(!available && !ornate_menu_style() && !((drawing_hud || drawing_play_panel) && hud_atlas)) fill(rect,(SDL_Color){0,0,0,85});
     if (button_count < MAX_BUTTONS) buttons[button_count++] = (Button) { rect, action, available, brass };
