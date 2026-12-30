@@ -164,7 +164,9 @@ static const ModernDetails* combat_panel_details(void)
 static int draw_combat_bullseye(const struct ModernHit* hit,SDL_FRect r)
 {
     const float places[8][2]={{.20f,.60f},{.80f,.60f},{.32f,.85f},{.68f,.85f},{.20f,.14f},{.80f,.14f},{.50f,.72f},{.50f,.06f}};
-    int hovered=inside(r,mouse_x,mouse_y)?-1:-2;
+    /* A pointer hidden by the controller explains nothing. */
+    bool pointing=!modern_gamepad_pointer_parked();
+    int hovered=pointing && inside(r,mouse_x,mouse_y)?-1:-2;
     char text[16];snprintf(text,sizeof(text),"%d%%",hit->chance);
     draw_art(582,r,true);
     SDL_FRect figure={r.x+6,r.y+r.h*(hit->count?.14f:.30f),r.w-12,r.h*.40f};
@@ -173,7 +175,7 @@ static int draw_combat_bullseye(const struct ModernHit* hit,SDL_FRect r)
     for(int i=0;i<hit->count && i<8;i++) {
         SDL_FRect cell={r.x+r.w*places[i][0]-16,r.y+r.h*places[i][1]-10,32,20};
         draw_art(hit->penalties[i].icon,cell,true);
-        if(inside(cell,mouse_x,mouse_y))hovered=i;
+        if(pointing && inside(cell,mouse_x,mouse_y))hovered=i;
     }
     return hovered;
 }
@@ -213,7 +215,7 @@ static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)
     size=fmaxf(COMBAT_TEXT_LEAST,fminf(size,room/all));
     for(int i=0;i<4;i++) {
         SDL_FRect b={x,r.y+1,8+room*ink[i]/all,r.h-2};x+=b.w+gap;
-        bool on=hit->location==i,over=ready && inside(b,mouse_x,mouse_y);
+        bool on=hit->location==i,over=ready && !modern_gamepad_pointer_parked() && inside(b,mouse_x,mouse_y);
         if(button_count<MAX_BUTTONS)buttons[button_count++]=(Button){b,COMBAT_AIM_ACTION+i,ready};
         fill(b,on?(SDL_Color){96,38,20,255}:over?(SDL_Color){62,46,28,255}:(SDL_Color){38,29,19,255});
         outline(b,on || over?GOLD:(SDL_Color){110,86,50,255});

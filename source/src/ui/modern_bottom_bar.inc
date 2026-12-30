@@ -145,6 +145,7 @@ static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float lin
         (body+0.01f)*line_height},offset,GOLD,false);
 }
 
+static float tactical_log_top(void);
 static bool draw_bottom_hover(SDL_FRect content)
 {
     hit_hint_visible=false;
@@ -169,7 +170,7 @@ static bool draw_bottom_hover(SDL_FRect content)
         content.w=panel_width;
         content.x=(canvas_w-content.w)/2;
         content.h=fmaxf(60,needed);
-        content.y=bottom_bar_rect(0,0,0,0).y-content.h-26;
+        content.y=tactical_log_top()-content.h-26;
         frame=(SDL_FRect){content.x-12,content.y-10,content.w+24,content.h+20};
         hud_panel(frame);
     }
