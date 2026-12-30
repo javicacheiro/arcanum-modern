@@ -1023,6 +1023,7 @@ static void pad_draw_silhouette(int64_t obj, TigRect rect, float sx, float sy, S
 {
     const int pad = 2;
     SDL_FRect fallback = {rect.x * sx - 3, rect.y * sy - 3, rect.width * sx + 6, rect.height * sy + 6};
+    if(fight_log_covers(fallback))return;
     if(rect.width <= 0 || rect.height <= 0 || rect.width > 512 || rect.height > 512) {
         outline(fallback, tint);
         return;

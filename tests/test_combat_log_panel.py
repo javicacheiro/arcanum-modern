@@ -95,6 +95,7 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;drawn[drawn_count].c=c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
 static int original_lines;
+static bool combat_panel_active(void){return turn_based || realtime;}
 static void tactical_log_append(const char* text){(void)text;assert(turn_based);original_lines++;}
 ''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
 static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_fight_log();}
@@ -278,6 +279,12 @@ static void size(void){
     log_width=log_height=0;
 }
 
+static void covered(void){
+    fresh();turn_based=true;canvas_w=1600;SDL_FRect r=fight_log_rect(),behind={r.x+50,r.y-10,40,60},beside={r.x-60,r.y,40,60};
+    assert(!fight_log_covers(behind));tactical_log_open=true;assert(fight_log_covers(behind) && !fight_log_covers(beside));
+    turn_based=false;assert(!fight_log_covers(behind));
+}
+
 static double seconds(clock_t from){return (double)(clock()-from)/CLOCKS_PER_SEC;}
 static void capacity(void){
     fresh();canvas_w=1200;scale_text(100);
@@ -314,7 +321,7 @@ static void capacity(void){
 
 int main(void){
     scale_text(100);canvas_w=1600;
-    contents();window_();input();conversation();size();capacity();
+    contents();window_();input();conversation();size();covered();capacity();
     puts("PASS: log window, wrapping, scrolling, input, entries, visible button, resizing, capacity and reset");
 }
 '''

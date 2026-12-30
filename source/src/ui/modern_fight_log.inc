@@ -22,6 +22,13 @@ static bool fight_log_region(float x,float y)
         || ((tactical_active() || log_count) && inside(fight_log_button(),x,y));
 }
 
+/* Whoever stands behind the open window is not outlined over its text. */
+static bool fight_log_covers(SDL_FRect r)
+{
+    SDL_FRect log=fight_log_rect();
+    return combat_panel_active() && tactical_log_open && r.x<log.x+log.w && r.x+r.w>log.x && r.y<log.y+log.h && r.y+r.h>log.y;
+}
+
 static float fight_log_header(void) {return fmaxf(40,text_line_height()+14);}
 
 static SDL_FRect fight_log_page(void)
