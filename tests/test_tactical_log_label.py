@@ -20,7 +20,8 @@ modern = (ui / 'modern_ui.c').read_text()
 bar = (ui / 'modern_bottom_bar.inc').read_text()
 text = (ui / 'modern_button_text.inc').read_text()
 assert "draw_tactical_round((SDL_FRect){tx+29,18,77,22},round);" in combat
-assert 'button(tactical_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);' in combat
+log = (ui / 'modern_fight_log.inc').read_text()
+assert 'button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);' in log
 assert 'if(action==1106){tactical_log_open=!tactical_log_open;return true;}' in combat
 assert 'game_text(modern_intgame_text(1004))' in modern  # full Modern journal caption
 assert 'dword_64C674 = 1004;' in (ui / 'intgame.c').read_text()  # Classic still uses MES
@@ -65,7 +66,7 @@ static size_t SDL_strlcat(char* dst,const char* src,size_t size)
     function(bar, 'static SDL_FRect bottom_bar_rect('),
     text[text.index('typedef struct ButtonTextLayout'):text.index('static bool button_label(')],
     'static bool tactical_active(void) {return true;}',
-    function(combat, 'static SDL_FRect tactical_log_button('),
+    function(log, 'static SDL_FRect fight_log_button('),
     function(combat, 'static void draw_tactical_round('),
 )) + '\nstatic const char* log_name=' + log_name + r''';
 static void text_draw_scaled(int font,const char* label,float x,float y,SDL_Color color,float scale)
@@ -99,7 +100,7 @@ int main(int argc,char** argv)
                 assert(!expected_round);
             }
             /* Whole beside the action points, which begin 170 from its left. */
-            SDL_FRect log=tactical_log_button();assert(log.w<=166);
+            SDL_FRect log=fight_log_button();assert(log.w<=166);
             ButtonTextLayout label=button_text_layout(0,log_name,log.w-16,log.h-6);
             assert(label.count==1 && !label.shortened && label.ink[0].w<=log.w-16 && label.height<=log.h-6);
         }

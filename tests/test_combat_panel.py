@@ -181,7 +181,8 @@ with tempfile.TemporaryDirectory(prefix="arcanum-combat-panel-") as directory:
 preview = function(combat, "static void draw_tactical_preview(void)")
 assert "hud_panel" not in preview and "text_" not in preview and "draw_combat_cost(p);" in preview
 assert "hud_panel" not in panel and panel.count("draw_hit_hint(") == 1
-assert "hud_panel(frame)" in function(read("modern_bottom_bar.inc"), "static bool draw_bottom_hover(")
+# Outside fights the original description box stays.
+assert "hover_hold" not in read("modern_bottom_bar.inc") and "bullseye" not in read("modern_bottom_bar.inc")
 # Every order, the cursor and the chance use the same answer.
 assert "intgame_called_shot()" not in intgame and intgame.count("intgame_called_shot(") == 5
 aim = combat[combat.index("action>=COMBAT_AIM_ACTION"):]
