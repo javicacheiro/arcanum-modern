@@ -90,6 +90,8 @@
 #include <tig/tig.h>
 
 #include "modern_glyphs.h"
+#include "modern_japanese_text.h"
+#include "modern_japanese.h"
 
 #define FONT_COUNT 7
 #define BUTTON_FONT 5
@@ -138,6 +140,7 @@ static const SDL_Color MENU_IVORY = {236, 216, 177, 255};
 static const SDL_Color INK = {47, 35, 25, 255};
 static const SDL_Color MUTED = {163, 145, 111, 255};
 static const SDL_Color UI_RED = {240, 55, 40, 255};
+static const SDL_Color TAB_GOLD = { 255, 214, 120, 255 };
 static const SDL_Color UI_RED_BORDER = {180, 40, 29, 255};
 static const SDL_Color FOCUS_IVORY = { 255, 240, 206, 255 };
 enum { GLOW_SIZE = 48 };
@@ -519,6 +522,7 @@ static bool make_font(NativeFont* font, unsigned char* data, float size)
     int points[TEXT_GLYPHS];
     for (int i = 0; i < LATIN_COUNT; i++) points[i] = GLYPH_FIRST + i;
     for (int i = 0; i < CYRILLIC_COUNT; i++) points[LATIN_COUNT + i] = CYRILLIC_FIRST + i;
+    points[TEXT_GLYPHS - 2] = 0x2026;
     points[TEXT_GLYPHS - 1] = 0x2116;
 
     NativeFont next = {0};
@@ -553,6 +557,15 @@ static bool make_font(NativeFont* font, unsigned char* data, float size)
                     .x1 = 1, .y1 = 1, .xoff = .05f*h, .yoff = -.79f*h,
                     .xoff2 = .05f*h + w, .yoff2 = .21f*h, .xadvance = w + .1f*h };
             }
+            stbtt_fontinfo face;
+            if (stbtt_InitFont(&face, data, 0)) {
+                int advance, bearing;
+                stbtt_GetCodepointHMetrics(&face, 0x65e5, &advance, &bearing);
+                float em = advance * stbtt_ScaleForPixelHeight(&face, size*next.density);
+                next.glyphs[JP_GLYPH] = (stbtt_packedchar){
+                    .x1 = 1, .y1 = 1, .yoff = -.88f*em, .xoff2 = em,
+                    .yoff2 = .12f*em, .xadvance = em };
+            }
             *font = next;
         }
     }
@@ -569,6 +582,26 @@ static float text_measure(int font_id, const char* text)
         width += font->glyphs[glyph_index(c)].xadvance / font->density;
     }
     return width;
+}
+
+static void text_draw_scaled(int, const char*, float, float, SDL_Color, float);
+
+static void japanese_draw(int c, float pen, float baseline, float height, SDL_Color color)
+{
+    const float pixels = 40.0f;
+    const stbtt_bakedchar* g = japanese_glyph(renderer, book_font_data, c, pixels);
+    if (!g) {
+        if (c != 0x3000 && fonts[0].texture)
+            text_draw_scaled(0, "?", pen, baseline-height, color, height/fonts[0].size);
+        return;
+    }
+    float ratio = height/pixels;
+    SDL_FRect src = { g->x0, g->y0, g->x1-g->x0, g->y1-g->y0 };
+    if (src.w == 0 || src.h == 0) return;
+    SDL_FRect dst = { pen+g->xoff*ratio, baseline+g->yoff*ratio, src.w*ratio, src.h*ratio };
+    SDL_SetTextureColorMod(japanese.texture, color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(japanese.texture, color.a);
+    SDL_RenderTexture(renderer, japanese.texture, &src, &dst);
 }
 
 static void text_draw_scaled(int font_id, const char* text, float x, float y, SDL_Color color, float scale)
@@ -588,6 +621,8 @@ static void text_draw_scaled(int font_id, const char* text, float x, float y, SD
             scale * (g->yoff2 - g->yoff) / font->density};
         if (c >= PAD_MARK_FIRST && c < PAD_MARK_FIRST + PAD_MARK_COUNT)
             pad_mark_draw(c - PAD_MARK_FIRST, dst, color);
+        else if (japanese_character(c))
+            japanese_draw(c, pen, y+scale*font->size, scale*font->size, color);
         else SDL_RenderTexture(renderer, font->texture, &src, &dst);
         pen += scale * g->xadvance / font->density;
     }
@@ -870,6 +905,21 @@ static void redden_wood(SDL_FRect rect, float edge)
     SDL_SetRenderDrawBlendMode(renderer, blend);
 }
 
+/* Adds the whole plaque once more. */
+static void brighten_plaque(SDL_FRect rect, Brass brass)
+{
+    SDL_Texture* plaque = brass == BRASS_HUD ? hud_atlas : main_menu_texture;
+    if (brass == BRASS_NONE || !plaque) return;
+    SDL_BlendMode blend;
+    SDL_GetTextureBlendMode(plaque, &blend);
+    SDL_SetTextureBlendMode(plaque, SDL_BLENDMODE_ADD);
+    if (brass == BRASS_HUD)
+        hud_button_texture(rect);
+    else
+        menu_plaque_texture(rect, brass == BRASS_MAIN_MENU);
+    SDL_SetTextureBlendMode(plaque, blend);
+}
+
 /* The controller's focus is light around the control, in the control's own
  * shape. A plaque brightens as well: all of it is added once more, because a
  * brighter border alone left the wood in the middle as a darker rectangle. */
@@ -882,16 +932,7 @@ static void focus_glow(SDL_FRect rect, Brass brass)
     }
     texture_frame(glow_texture, (SDL_FRect) { 0, 0, GLOW_SIZE, GLOW_SIZE },
         (SDL_FRect) { rect.x - spread, rect.y - spread, rect.w + 2 * spread, rect.h + 2 * spread }, GLOW_SIZE / 2 - 1, GLOW_SIZE / 2 - 1, 2 * spread);
-    SDL_Texture* plaque = brass == BRASS_HUD ? hud_atlas : main_menu_texture;
-    if (brass == BRASS_NONE || !plaque) return;
-    SDL_BlendMode blend;
-    SDL_GetTextureBlendMode(plaque, &blend);
-    SDL_SetTextureBlendMode(plaque, SDL_BLENDMODE_ADD);
-    if (brass == BRASS_HUD)
-        hud_button_texture(rect);
-    else
-        menu_plaque_texture(rect, brass == BRASS_MAIN_MENU);
-    SDL_SetTextureBlendMode(plaque, blend);
+    brighten_plaque(rect, brass);
 }
 
 static void hud_button_surface(SDL_FRect rect,bool selected,bool available,bool pressed)
@@ -1238,10 +1279,13 @@ static void wrap_text(const char* input,int style,bool is_entry)
         if(!*p) break;
         const char *start=p,*scan=p,*last_space=NULL,*end=p;
         float width=0;
+        int previous=0;
         int f=(first && chapter<4)?0:1;
         while(*scan && *scan!='\n' && *scan!='\r') {
             const char* prev=scan;
             int c=codepoint(&scan);
+            if(japanese_break(previous,c)) last_space=prev;
+            previous=c;
             float advance=fonts[f].glyphs[glyph_index(c)].xadvance/fonts[f].density;
             if(width+advance>text_width || scan-start>=500) {
                 end=last_space?last_space:prev;
@@ -2037,7 +2081,10 @@ static void main_menu_label(SDL_FRect rect,const char* label,SDL_Color color,boo
             SDL_FRect dst={pen+g->xoff/font->density*scale,
                 y+(font->size+g->yoff/font->density)*scale+(pass?0:1.5f),
                 (g->xoff2-g->xoff)/font->density*scale,(g->yoff2-g->yoff)/font->density*scale};
-            SDL_RenderTexture(renderer,font->texture,&src,&dst);
+            if (japanese_character(c))
+                japanese_draw(c, pen, y+font->size*scale+(pass?0:1.5f), font->size*scale,
+                    pass ? color : (SDL_Color){12,7,3,220});
+            else SDL_RenderTexture(renderer,font->texture,&src,&dst);
             pen+=g->xadvance/font->density*scale;
         }
     }
@@ -2240,10 +2287,13 @@ static int text_paragraph(int font,float line_height,const char* text,SDL_FRect 
         while(*text==' ' || *text=='\t' || *text=='\r') text++;
         if(!*text) break;
         const char *start=text,*scan=text,*space=NULL;
+        int previous=0;
         float width=0;char line[1024];
         // A CRLF is one line ending, not a glyph to measure or draw.
         while(*scan && *scan!='\n' && !(*scan=='\r' && scan[1]=='\n')) {
             const char* before=scan;int c=codepoint(&scan);
+            if(japanese_break(previous,c)) space=before;
+            previous=c;
             float next=fonts[font].glyphs[glyph_index(c)].xadvance/fonts[font].density;
             if((width+next>rect.w || scan-start>1000) && before>start) {scan=space && space>start ? space : before;break;}
             if(*before==' ') space=before;
@@ -2294,6 +2344,18 @@ static void option_button(SDL_FRect r,int action,const char* label,bool selected
         menu_control_color(r,selected,available));
 }
 
+/* The open page's tab is a brighter plaque; only the controller's focus has light around it. */
+static void option_tab(SDL_FRect r, int action, const char* label, bool open, bool available)
+{
+    if (!open || !main_menu_texture) {
+        option_button(r, action, label, open, available);
+        return;
+    }
+    button(r, action, "", -1, false, available);
+    brighten_plaque(r, BRASS_MENU);
+    button_label(MENU_BUTTON_FONT, label, (SDL_FRect) { r.x + 8, r.y + 3, r.w - 16, r.h - 6 }, true, TAB_GOLD);
+}
+
 static float option_label_width(float w)
 {
     if(options_tab==3 && !key_gamepad)return fminf(w*.55f,fmaxf(300,15*text_size()));
@@ -2318,6 +2380,21 @@ static void option_choice(float x,float y,float w,const char* label,const char* 
     button((SDL_FRect){cx,y+(height-size)/2,36,size},left,"<",-1,false,less);
     button_label(1,value,(SDL_FRect){cx+40,y,cw-80,height},true,enabled?(SDL_Color){240,224,191,255}:MUTED);
     button((SDL_FRect){cx+cw-36,y+(height-size)/2,36,size},right,">",-1,false,more);
+}
+
+/* A numeric choice: the value above its bar, centred together between the arrows. */
+static void option_level(float x, float y, float w, const char* label, const char* value, const ModernOption* option,
+    int left, int right)
+{
+    bool enabled = option->enabled;
+    float height = options_tab == 0 ? 32 : 42, start = x + option_label_width(w), width = fminf(355, w - option_label_width(w));
+    SDL_FRect bar = { start + 50, y + height - 10, width - 100, 3 };
+    option_choice(x, y, w, label, "", left, right, enabled && option->value > 0, enabled && option->value < option->maximum, enabled);
+    button_label(1, value, (SDL_FRect) { start + 40, y + 1, width - 80, height - 12 }, true,
+        enabled ? (SDL_Color) { 240, 224, 191, 255 } : MUTED);
+    fill(bar, (SDL_Color) { 76, 57, 37, 255 });
+    bar.w *= (float)option->value / option->maximum;
+    fill(bar, GOLD);
 }
 
 static void option_section(float x,float y,float w,const char* title)
@@ -2637,9 +2714,7 @@ static void draw_menu(void)
     float tab_width=(ow-24)/5;
     for(int i=0;i<5;i++){
         SDL_FRect tab={ox+i*(tab_width+6),y+83,tab_width,44};
-        bool active=options_tab==i-1;
-        option_button(tab,options_actions[i],tabs[i],active,!pending);
-        if(active)rule(tab.x+6,tab.y+tab.h-2,tab.w-12,GOLD);
+        option_tab(tab, options_actions[i], tabs[i], options_tab == i - 1, !pending);
     }
     if(options_tab==3)draw_key_options(ox,y,ow);
     else if(options_tab>=0){
@@ -2653,15 +2728,11 @@ static void draw_menu(void)
             SDL_strlcpy(label,game_text(option.label),sizeof(label));
             if(option.text)SDL_strlcpy(value,game_text(option.text),sizeof(value));
             else snprintf(value,sizeof(value),"%d / %d",option.value,option.maximum);
-            option_choice(ox,row,ow,label,value,430+i*2,431+i*2,
-                option.enabled && (!option.numeric || option.value>0),
-                option.enabled && (!option.numeric || option.value<option.maximum),option.enabled);
-            if(option.numeric && option.maximum>0){
-                float label_width=option_label_width(ow);
-                float bx=ox+label_width+50,bw=fminf(355,ow-label_width)-100;
-                fill((SDL_FRect){bx,row+39,bw,3},(SDL_Color){76,57,37,255});
-                fill((SDL_FRect){bx,row+39,bw*option.value/option.maximum,3},GOLD);
-            }
+            if (option.numeric && option.maximum > 0)
+                option_level(ox, row, ow, label, value, &option, 430 + i * 2, 431 + i * 2);
+            else
+                option_choice(ox, row, ow, label, value, 430 + i * 2, 431 + i * 2, option.enabled && !option.numeric,
+                    option.enabled && !option.numeric, option.enabled);
             row+=options_tab==0?33:62;
             if(options_tab==0 && i==6) {
                 bool enabled=!tig_net_is_active();
@@ -3492,9 +3563,11 @@ static void draw_maintained_spells(void)
     maintained_rect=integrated?top_bar_rect(535,10,340,72):(SDL_FRect){x,y,width,64};
     if(!integrated) {
         hud_panel(maintained_rect);
-        text_compact(tactical_text(TC_MAINTAINED),x+14,y+12,150,false,GOLD);
+        // Keep both baselines inside the frame as the text size grows.
+        float label_y=y+32-fonts[0].size;
+        text_compact(tactical_text(TC_MAINTAINED),x+14,label_y,150,false,GOLD);
         char count[40];snprintf(count,sizeof(count),"%d / %d",maintained_count,capacity);
-        text_draw(0,count,x+14,y+36,MUTED);
+        text_draw(0,count,x+14,label_y+24,MUTED);
     }
     bool ready=combat_input_ready(actor) && intgame_mode_get()!=INTGAME_MODE_DIALOG;
     int hovered=-1;SDL_FRect hover={0};
@@ -4804,6 +4877,7 @@ void modern_ui_exit(void)
     ui_translation_count = 0;
     ui_translation_loaded = false;
     tig_video_set_overlay(NULL);tig_video_set_cursor_overlay(NULL);tig_message_set_native_filter(NULL);
+    japanese_clear();
     for(int i=0;i<FONT_COUNT;i++) {SDL_DestroyTexture(fonts[i].texture);fonts[i].texture=NULL;}
     for(int i=0;i<art_count;i++) if(arts[i].texture)SDL_DestroyTexture(arts[i].texture);
     art_count=0;
