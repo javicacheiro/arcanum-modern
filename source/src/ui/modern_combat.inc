@@ -457,6 +457,8 @@ static const char* combat_allies_text(bool automatic)
     return automatic ? tr("Alliés : IA", "Allies: AI") : tr("Alliés : vous", "Allies: you");
 }
 
+enum { TACTICAL_BOTTOM_CONTROL_HEIGHT=30 };
+
 /* The four buttons share the row by the width of their words, which differ a
  * lot between languages. Both states of a button count, so that a click does
  * not move the row, and Turn-Based stays where Real Time was. */
