@@ -394,6 +394,12 @@ cinematics and ending slides. The game uses subtitles from the selected
 [language pack](docs/language-packs.md#3-translate-the-text), then the
 campaign, and falls back to English.
 
+In **Options → Graphics** (page 2), choose **Dialogue background**:
+**Wood** keeps the standard dialogue panels (default), while **Transparent**
+shows outlined dialogue text and answers directly over the scene. The
+speaker's name, answer controls and scrolling remain. The preference is
+saved between sessions.
+
 **Text size** adjusts the HUD, dialogues, descriptions and journal.
 **Button label size** scales labels separately. Both range from 75% to 150%
 (default 100%). The journal’s **A− / A+** controls adjust reading size only.
@@ -407,7 +413,8 @@ are stored with your next save. Older saves start uncapped at 100% XP gain.
 - **Level cap** defaults to **50**. Choose **100** or **Uncapped** to keep
   leveling. Characters at or above the cap keep their levels and points but
   earn no further XP until the cap is raised above their level.
-- **XP gain** can be **25%, 50%, 75% or 100%** (default). The game applies
+- **XP gain** ranges from **25% to 200%** in steps of 25 percentage points.
+  The default is **100%**. The game applies
   the rate to combat and quest rewards after difficulty and background
   modifiers. Fractional points carry over to the next reward.
 
