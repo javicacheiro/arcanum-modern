@@ -16,9 +16,11 @@ settings = re.sub(r'^#include .*\n', '', (root / "game/settings.h").read_text(en
 key = re.search(r'^#define MODERN_COMBAT_END_KEY .*\n', (root / "game/gamelib.h").read_text(encoding="utf-8"), re.M).group()
 register = re.search(r'^ *settings_register\(&settings, MODERN_COMBAT_END_KEY.*\n', gamelib, re.M).group()
 assert gamelib.index("settings_load(&settings);") < gamelib.index(register)
-actions = re.search(r"^enum \{\n    OPTIONS_GAME_HELP_FOOTER[^}]*\};\n", ui, re.M).group()
-row = ui[ui.index("            if(options_tab==0 && i==5) {"):]
-row = row[:row.index("\n            }\n") + 15]
+actions = re.search(r"^enum \{\n    OPTIONS_PREVIOUS_PAGE_ACTION[^}]*\};\n", ui, re.M).group()
+row = ui[ui.index("        if (options_tab == 0 && i == 5) {"):]
+row = row[:row.index("\n        }\n") + 11]
+yes_no = ui[ui.index("static const char* option_yes_no(bool on)\n{"):]
+yes_no = yes_no[:yes_no.index("\n}\n") + 3]
 action = ui[ui.index("    case COMBAT_END_LESS_ACTION:\n    case COMBAT_END_MORE_ACTION:"):]
 action = action[:action.index("        break;\n") + 15]
 main = (root / "main.c").read_text(encoding="utf-8")
@@ -120,11 +122,13 @@ static void option_choice(float x, float y, float w, const char* label, const ch
     int left, int right, bool less, bool more, bool enabled)
 { (void)x; (void)w; shown.rows++; shown.y = y; shown.label = label; shown.value = value; shown.left = left; shown.right = right;
   shown.less = less; shown.more = more; shown.enabled = enabled; }
+""" + yes_no + r"""
+#define MENU_ROW 40
 static float draw(int options_tab, int i)
 {
-    float ox = 0, row = 100, ow = 880; (void)ox; (void)ow;
+    float x = 0, y = 100, w = 880; (void)x; (void)w;
 """ + row + r"""
-    return row;
+    return y;
 }
 static void act(int type, int options_tab, int action)
 {
@@ -135,7 +139,7 @@ static void act(int type, int options_tab, int action)
 static void menu(void)
 {
     /* One row below the other combat settings, and only there. On by default. */
-    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 133) == (tab == 0 && i == 5));
+    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 140) == (tab == 0 && i == 5));
     assert(shown.rows == 1 && shown.y == 100 && !strcmp(shown.label, "Combat ends automatically") && !strcmp(shown.value, "On"));
     assert(shown.left == COMBAT_END_LESS_ACTION && shown.right == COMBAT_END_MORE_ACTION && shown.less && shown.more && shown.enabled);
     /* Either arrow changes it, and it is kept for the next start. */
