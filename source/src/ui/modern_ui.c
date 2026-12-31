@@ -2896,15 +2896,36 @@ static void draw_graphics_options(float x, float y, float w, bool pending)
 
 #include "modern_saves_options.inc"
 
+/* Equal tabs, except that a long label gets its room from the others. */
+static void options_tab_widths(const char* const* labels, float total, float* widths)
+{
+    float need[OPTIONS_TAB_COUNT], share = total / OPTIONS_TAB_COUNT;
+    for (int i = 0; i < OPTIONS_TAB_COUNT; i++)
+        need[i] = text_measure(MENU_BUTTON_FONT, labels[i]) * 100 / SDL_max(100, button_scale) + 30;
+    for (int pass = 0; pass < OPTIONS_TAB_COUNT; pass++) {
+        float rest = total;
+        int equal = 0;
+        for (int i = 0; i < OPTIONS_TAB_COUNT; i++)
+            if (need[i] > share) rest -= need[i];
+            else equal++;
+        if (equal) share = rest / equal;
+    }
+    for (int i = 0; i < OPTIONS_TAB_COUNT; i++) widths[i] = fmaxf(need[i], share);
+}
+
 static void draw_options_menu(void)
 {
     ModernGraphics* g = &modern_graphics;
     bool pending = g->deadline != 0;
     MenuWindow m = menu_window(true, menu_text(12));
     const char* tabs[] = { tr("Graphismes", "Graphics"), menu_text(4000), menu_text(4001), menu_text(4002), tr("Raccourcis", "Key bindings"), tr("Sauvegardes", "Saves") };
-    const float gap = 8, tab = (m.w - (OPTIONS_TAB_COUNT - 1) * gap) / OPTIONS_TAB_COUNT, body = m.y + 36;
-    for (int i = 0; i < OPTIONS_TAB_COUNT; i++)
-        option_tab((SDL_FRect) { m.x + i * (tab + gap), m.y - 8, tab, 36 }, options_actions[i], tabs[i], options_tab == i - 1, !pending);
+    const float gap = 8, body = m.y + 36;
+    float widths[OPTIONS_TAB_COUNT], left = m.x;
+    options_tab_widths(tabs, m.w - (OPTIONS_TAB_COUNT - 1) * gap, widths);
+    for (int i = 0; i < OPTIONS_TAB_COUNT; i++) {
+        option_tab((SDL_FRect) { left, m.y - 8, widths[i], 36 }, options_actions[i], tabs[i], options_tab == i - 1, !pending);
+        left += widths[i] + gap;
+    }
     if (options_tab == 3) draw_key_options(m.x, body, m.w, m.foot);
     else if (options_tab == OPTIONS_SAVES_TAB) draw_saves_options(m.x, body, m.w);
     else if (options_tab == 0 && options_page) draw_game_files_page(m.x, body, m.w, m.foot);

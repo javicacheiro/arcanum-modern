@@ -51,8 +51,9 @@ assert 'options_page = 0;' in opened and 'options_page_focus_pending = false;' i
 # A tab opens on its first page.
 assert 'options_page=0;' in tick[tick.index('case 406:'):tick.index('case 407:')]
 assert 'options_page = 0;' in tick[tick.index('case 407:'):tick.index('case 408:')]
-for action in ('417', '419', '425', '446', '447', '448', '449', 'DIALOGUE_BACKGROUND_ACTION'):
+for action in ('417', '419', '425', '446', '448', '449', 'DIALOGUE_BACKGROUND_ACTION'):
     assert re.search(rf'case {action}:|action=={action}\)', tick), action
+assert 'case 447:' in saves and tick.index('saves_options_action(action))return;') < tick.index('options_page_action(action)) return;')
 pad = (root / 'source/src/ui/modern_gamepad_ui.inc').read_text(encoding='utf-8')
 assert 'action==DIALOGUE_BACKGROUND_ACTION' in pad
 assert 'int page = step > 0 ? OPTIONS_NEXT_PAGE_ACTION : OPTIONS_PREVIOUS_PAGE_ACTION;' in pad
