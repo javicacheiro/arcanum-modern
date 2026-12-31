@@ -29,7 +29,8 @@ assert ',446,' not in menu and ' 425,' not in menu
 files_page = function('draw_graphics_files_page')
 assert '"Manage files\u2026"' in files_page and '"Improved graphics"' in files_page
 assert 'manage_hd_files();' in source.split('case 446:', 1)[1].split('break;', 1)[0]
-assert 'h = options ? 830 : 660;' in menu
+# Only the Game page, with one more row, is taller.
+assert 'h = options ? (options_tab == 0 ? 884 : 830) : 660;' in menu
 assert sum(int(sign + value) for sign, value in re.findall(r'^        y ([+-])= (\d+);$', menu, re.M)) == 0
 assert re.search(r'if \(graphics_page == 0\) \{\s*option_button\([^;]*, 414,', menu)
 # The page arrows come before the Key bindings tab, which uses the same numbers.
