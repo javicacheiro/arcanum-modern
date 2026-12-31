@@ -11,6 +11,7 @@
 #include "ui/modern_subtitles.h"
 #include "ui/modern_graphics.h"
 #include "ui/modern_media.h"
+#include "ui/modern_hd_files.h"
 #include "ui/modern_gamepad.h"
 #include "game/modern_save_directory.h"
 #include "ui/modern_version.h"
@@ -92,8 +93,9 @@
 #include "modern_glyphs.h"
 #include "modern_japanese_text.h"
 #include "modern_japanese.h"
+#include "modern_credit_text_layout.h"
 
-#define FONT_COUNT 7
+#define FONT_COUNT 9
 #define BUTTON_FONT 5
 #define MENU_BUTTON_FONT 6
 #define MAX_BUTTONS 256
@@ -101,6 +103,8 @@
 typedef struct NativeFont {
     SDL_Texture* texture;
     stbtt_packedchar glyphs[GLYPH_COUNT];
+    /* Credits may not substitute .notdef or omit a printable name glyph. */
+    bool credit_glyph_coverage[TEXT_GLYPHS];
     float density;
     float size;
 } NativeFont;
@@ -183,6 +187,8 @@ static bool click_captured;
 static bool menu_suspended;
 static const int options_actions[]={407,406,408,409,418,690};
 static int options_tab=-1;
+static int graphics_page;
+static bool graphics_page_focus_pending;
 static bool key_gamepad;
 static mes_file_handle_t option_boolean_file=MES_FILE_HANDLE_INVALID;
 static mes_file_handle_t combat_mode_file=MES_FILE_HANDLE_INVALID;
@@ -248,8 +254,11 @@ static void hotbar_event(const SDL_Event* event)
     }
 }
 
-static bool skip_map_generation;
+static bool skip_map_generation, skip_hd_offer;
+static int hd_presets_offered;
+static bool prepare_maps(const char* executable, bool manual);
 static void prepare_maps_manual(const ModernMap* target);
+static void manage_hd_files(void);
 static void save_settings(void);
 static void load_settings(void);
 static bool settings_loaded;
@@ -528,6 +537,28 @@ SDL_Texture* modern_ui_loading_label(SDL_Renderer* target,const char* source,flo
 
 #include "modern_pad_icons.inc"
 
+/* A packed atlas slot can contain a substitute glyph or no ink at all.
+ * Build actual source-font coverage once, without changing ordinary text rendering. */
+static bool credit_spacing_codepoint(int c)
+{
+    return c==0x20 || c==0xa0;
+}
+
+static void native_font_credit_coverage(NativeFont* font,const unsigned char* data,const int* points)
+{
+    memset(font->credit_glyph_coverage,0,sizeof(font->credit_glyph_coverage));
+    stbtt_fontinfo info={0};
+    int offset=stbtt_GetFontOffsetForIndex(data,0);
+    if(offset<0 || !stbtt_InitFont(&info,data,offset)) return;
+    for(int i=0;i<TEXT_GLYPHS;i++) {
+        int c=points[i];
+        if(c<32 || (c>=127 && c<=159)) continue;
+        int glyph=stbtt_FindGlyphIndex(&info,c);
+        font->credit_glyph_coverage[i]=glyph>0
+            && (credit_spacing_codepoint(c) || !stbtt_IsGlyphEmpty(&info,glyph));
+    }
+}
+
 static bool make_font(NativeFont* font, unsigned char* data, float size)
 {
     const int side = 2048;
@@ -573,7 +604,8 @@ static bool make_font(NativeFont* font, unsigned char* data, float size)
                     .xoff2 = .05f*h + w, .yoff2 = .21f*h, .xadvance = w + .1f*h };
             }
             stbtt_fontinfo face;
-            if (stbtt_InitFont(&face, data, 0)) {
+            /* Japanese glyphs always come from Book.ttf, even in semibold headings. */
+            if (stbtt_InitFont(&face, book_font_data, 0)) {
                 int advance, bearing;
                 stbtt_GetCodepointHMetrics(&face, 0x65e5, &advance, &bearing);
                 float em = advance * stbtt_ScaleForPixelHeight(&face, size*next.density);
@@ -581,6 +613,7 @@ static bool make_font(NativeFont* font, unsigned char* data, float size)
                     .x1 = 1, .y1 = 1, .yoff = -.88f*em, .xoff2 = em,
                     .yoff2 = .12f*em, .xadvance = em };
             }
+            native_font_credit_coverage(&next,data,points);
             *font = next;
         }
     }
@@ -1502,8 +1535,8 @@ static void update_geometry(void)
         canvas_w=w/density;canvas_h=h/density;
         Uint64 started = SDL_GetTicks();
         int failed = 0, reduced = 0;
-        const float sizes[FONT_COUNT] = {20, 20, 24, 30, 42, 20, 20};
-        for (int i = 0; i < FONT_COUNT; i++) {
+        const float sizes[] = {20, 20, 24, 30, 42, 20, 20};
+        for (size_t i = 0; i < sizeof(sizes)/sizeof(sizes[0]); i++) {
             int scale = i == 4 || i == BUTTON_FONT || i == MENU_BUTTON_FONT ? button_scale : text_scale;
             if (!make_font(&fonts[i], book_font_data, sizes[i] * scale / 100.0f)) failed++;
             else if (fonts[i].density < density) reduced++;
@@ -1972,8 +2005,11 @@ static void menu_button(SDL_FRect rect, int action, const char* label, bool avai
         menu_control_color(rect,false,available));
 }
 
+#include "modern_menu_scene.inc"
+
 static void draw_menu_background(void)
 {
+    if (draw_menu_scene(NULL)) return;
     fill((SDL_FRect){0,0,canvas_w,canvas_h}, (SDL_Color){0,0,0,255});
     if (menu_background) {
         float scale=fminf(canvas_w/menu_background_width,canvas_h/menu_background_height);
@@ -2060,6 +2096,7 @@ static const char* menu_text(int number)
 
 static SDL_FRect main_menu_bounds(void)
 {
+    if (menu_scene) return menu_layout(canvas_w, canvas_h).menu;
     float scale=fminf(canvas_w/1672.0f,canvas_h/941.0f);
     return (SDL_FRect){(canvas_w-1672*scale)/2,(canvas_h-941*scale)/2,1672*scale,941*scale};
 }
@@ -2112,8 +2149,10 @@ static bool draw_main_menu(void)
     MainMenuWindowInfo* info=sub_5496C0(MM_WINDOW_MAINMENU);
     if(!main_menu_texture || !fonts[4].texture || info->num_buttons!=4)return false;
     SDL_FRect bounds=main_menu_bounds();
-    fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){0,0,0,255});
-    SDL_RenderTexture(renderer,main_menu_texture,NULL,&bounds);
+    if (!draw_menu_scene(menu_board)) {
+        fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){0,0,0,255});
+        SDL_RenderTexture(renderer,main_menu_texture,NULL,&bounds);
+    }
     for(int i=0;i<4;i++) {
         bool hidden=true;
         tig_button_is_hidden(info->buttons[i].button_handle,&hidden);
@@ -2141,8 +2180,10 @@ static bool draw_navigation_menu(MainMenuWindowType type)
     bool pause=type==MM_WINDOW_MAINMENU_IN_PLAY || type==MM_WINDOW_MAINMENU_IN_PLAY_LOCKED;
     MainMenuWindowInfo* info=sub_5496C0(type);
     SDL_FRect bounds=main_menu_bounds();float scale=bounds.w/1672;
-    fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){0,0,0,255});
-    SDL_RenderTexture(renderer,single_player_texture,NULL,&bounds);
+    if (!draw_menu_scene(menu_board_plain)) {
+        fill((SDL_FRect){0,0,canvas_w,canvas_h},(SDL_Color){0,0,0,255});
+        SDL_RenderTexture(renderer,single_player_texture,NULL,&bounds);
+    }
     SDL_FRect title={bounds.x+640*scale,bounds.y+162*scale,392*scale,83*scale};
     main_menu_label(title,menu_text(pause?4000:type==MM_WINDOW_SINGLE_PLAYER?10:50),GOLD,false,true);
     bool replay=tutorial_available && type==MM_WINDOW_SINGLE_PLAYER;
@@ -2217,6 +2258,22 @@ typedef struct HdPortrait {
 static HdPortrait hd_portraits[8];
 static Uint64 hd_portrait_clock;
 
+/* A finished download may bring portraits that were missing when they were first drawn. */
+static void hd_portraits_refresh(void)
+{
+    static ModernHdDownload seen;
+    static Uint64 next;
+    if (SDL_GetTicks() < next) return;
+    next = SDL_GetTicks() + 500;
+    const ModernHdDownload* now = modern_hd_download_poll();
+    if (now->state == seen.state && now->pictures == seen.pictures && now->preset == seen.preset) return;
+    seen = *now;
+    for (size_t i = 0; i < SDL_arraysize(hd_portraits); i++) {
+        SDL_DestroyTexture(hd_portraits[i].texture);
+        hd_portraits[i] = (HdPortrait){0};
+    }
+}
+
 static HdPortrait* hd_portrait(int number)
 {
     HdPortrait* oldest = &hd_portraits[0];
@@ -2271,6 +2328,7 @@ static HdPortrait* hd_portrait(int number)
 
 static bool draw_portrait(int number,SDL_FRect rect)
 {
+    hd_portraits_refresh();
     HdPortrait* hd = modern_media_enabled() ? hd_portrait(number) : NULL;
     if ((!hd || !hd->texture) && number!=portrait_number) {
         SDL_DestroyTexture(portrait_texture);portrait_texture=NULL;portrait_number=number;
@@ -2643,6 +2701,8 @@ bool modern_ui_confirm(const char* message)
 enum {
     OPTIONS_GAME_HELP_FOOTER = 27,
     OPTIONS_BACK_WIDTH = 144,
+    GRAPHICS_PREVIOUS_PAGE_ACTION = 419,
+    GRAPHICS_NEXT_PAGE_ACTION = 420,
     EDGE_SCROLL_LESS_ACTION = 458,
     EDGE_SCROLL_MORE_ACTION = 459,
     OPTIONS_TAB_COUNT = 6,
@@ -2672,6 +2732,58 @@ static void draw_autopick_help(const char* help, float x, float row, float width
     }
 }
 
+/* One setting of the second Graphics page, explained under its control. */
+static float draw_graphics_file_row(float x, float y, float w, const char* label, int action, const char* value, const char* help)
+{
+    const float column = option_label_width(w);
+    SDL_FRect text = { x + column, y + 46, w - column, 0 };
+    text.h = menu_paragraph(help, text, 0, MUTED) * text_line_height();
+    button_label(1, label, (SDL_FRect) { x, y, column - 12, 42 }, false, GOLD);
+    option_button((SDL_FRect) { x + column, y + 3, w - column, 36 }, action, value, false, true);
+    menu_paragraph(help, text, 0, MUTED);
+    rule(x, text.y + text.h + 6, w, (SDL_Color) { 104, 78, 48, 110 });
+    return text.y + text.h + 14;
+}
+
+static void draw_graphics_files_page(float x, float y, float w)
+{
+    option_section(x, y + 145, w, tr("Améliorations visuelles", "Visual enhancements"));
+    float row = draw_graphics_file_row(x, y + 186, w, tr("Médias de remplacement", "Replacement media"), 425,
+        modern_media_enabled() ? tr("Si disponibles", "When available") : tr("Originaux uniquement", "Originals only"),
+        tr("Des portraits, icônes d’objets et vidéos plus nets remplacent les originaux s’ils sont installés.",
+            "Clearer portraits, item icons and movies replace the originals when they are installed."));
+    char contents[512];
+    snprintf(contents, sizeof(contents), "%s  ·  %s  ·  %s",
+        tr("Cartes locales", "Local maps"), tr("Images", "Pictures"), tr("Vidéos", "Movies"));
+    draw_graphics_file_row(x, row, w, tr("Graphismes améliorés", "Improved graphics"), 446,
+        tr("Gérer les fichiers…", "Manage files…"), contents);
+}
+
+/* Page arrows between Back and Apply. */
+static void draw_graphics_pages(float x, float y, float w)
+{
+    const float left = x + (OPTIONS_BACK_WIDTH + w - 310 - 162) / 2;
+    button((SDL_FRect) { left, y + 4, 36, 36 }, GRAPHICS_PREVIOUS_PAGE_ACTION, "<", -1, false, graphics_page > 0);
+    button_label(1, graphics_page ? "2 / 2" : "1 / 2", (SDL_FRect) { left + 40, y + 1, 82, 42 }, true, GOLD);
+    button((SDL_FRect) { left + 126, y + 4, 36, 36 }, GRAPHICS_NEXT_PAGE_ACTION, ">", -1, false, graphics_page < 1);
+}
+
+static bool graphics_page_action(int action)
+{
+    if (options_tab >= 0 || (action != GRAPHICS_PREVIOUS_PAGE_ACTION && action != GRAPHICS_NEXT_PAGE_ACTION)) return false;
+    int next = action == GRAPHICS_NEXT_PAGE_ACTION;
+    if (!modern_graphics.deadline && next != graphics_page) {
+        graphics_page = next;
+        graphics_page_focus_pending = true;
+        /* A message such as "resume here" belongs to the page it was shown on. */
+        modern_graphics.status[0] = '\0';
+        button_count = 0;
+        pressed_action = -1;
+        click_captured = false;
+    }
+    return true;
+}
+
 static void draw_menu(void)
 {
     MainMenuWindowType type=mainmenu_ui_window_type_get();
@@ -2693,7 +2805,7 @@ static void draw_menu(void)
     if(type==MM_WINDOW_NEW_CHAR || type==MM_WINDOW_PREGEN_CHAR) {draw_character_menu();return;}
     if(type==MM_WINDOW_LOAD_GAME || type==MM_WINDOW_SAVE_GAME) {draw_load_menu();return;}
     if(type==MM_WINDOW_CHAREDIT) {draw_character_sheet();return;}
-    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? (options_tab < 0 ? 874 : 830) : 660;
+    float w = options ? fminf(1010,canvas_w-32) : 610, h = options ? 830 : 660;
     float x = (canvas_w-w)/2, y = (canvas_h-h)/2;
     float frame_h = h;
     if (options && options_tab == 0) {
@@ -2808,6 +2920,8 @@ static void draw_menu(void)
                 row+=33;
             }
         }
+    } else if (graphics_page && !pending) {
+        draw_graphics_files_page(ox, y, ow);
     } else {
         option_section(ox,y+145,ow,tr("Affichage","Display"));
         const char* modes[]={tr("Fenêtre","Windowed"),tr("Plein écran sans bordure","Borderless fullscreen"),tr("Plein écran exclusif","Exclusive fullscreen")};
@@ -2817,14 +2931,7 @@ static void draw_menu(void)
         option_choice(ox,y+234,ow,tr("Résolution","Resolution"),resolution,412,413,resize,resize,resize);
         if(g->selected.mode==1)text_draw(0,tr("Le plein écran sans bordure utilise la résolution du bureau.","Borderless fullscreen uses the desktop resolution."),ox,y+281,MUTED);
 
-        option_row(ox,y+310,ow,tr("Cartes locales plus nettes","Clearer local maps"),true);
-        option_button((SDL_FRect){ox+option_label_width(ow),y+313,ow-option_label_width(ow),36},446,
-            tr("Préparer (environ 8 Go)","Prepare (about 8 GB)"),false,!pending);
-        option_row(ox, y + 357, ow, tr("Médias de remplacement", "Replacement media"), true);
-        option_button((SDL_FRect) { ox + option_label_width(ow), y + 360, ow - option_label_width(ow), 36 }, 425,
-            modern_media_enabled() ? tr("Si disponibles", "When available") : tr("Originaux uniquement", "Originals only"),
-            false, !pending);
-        y += 44;
+        y -= 43;
         option_section(ox,y+365,ow,tr("Déplacements","Movement"));
         option_row(ox,y+405,ow,tr("Mode de caméra","Camera mode"),true);
         option_button((SDL_FRect){ox+option_label_width(ow),y+408,206,36},429,follow_camera?tr("Vue suivie","Follow Camera"):tr("Libre","Free"),false,!pending);
@@ -2838,6 +2945,7 @@ static void draw_menu(void)
             EDGE_SCROLL_LESS_ACTION, EDGE_SCROLL_MORE_ACTION,
             !pending && edge_speed > SCROLL_EDGE_SPEED_MIN,
             !pending && edge_speed < SCROLL_EDGE_SPEED_MAX, true);
+        y += 24;
         option_section(ox,y+532,ow,tr("Lisibilité","Readability"));
         char scale[32];snprintf(scale,sizeof(scale),"%d %%",text_scale);
         option_choice(ox,y+572,ow,tr("Taille du texte","Text size"),scale,426,427,!pending && text_scale>75,!pending && text_scale<150,true);
@@ -2845,7 +2953,7 @@ static void draw_menu(void)
         option_choice(ox,y+620,ow,tr("Taille du texte des boutons","Button label size"),scale,474,475,!pending && button_scale>75,!pending && button_scale<150,true);
         button_label(1,tr("Aperçu du texte","Text preview"),(SDL_FRect){ox,y+670,option_label_width(ow)-12,42},false,GOLD);
         option_button((SDL_FRect){ox+option_label_width(ow),y+673,206,36},428,tr("Par défaut","Defaults"),false,!pending && (text_scale!=100 || button_scale!=100));
-        y -= 44;
+        y += 19;
     }
     if(options_tab!=0)rule(ox,y+h-116,ow,(SDL_Color){151,114,65,210});
     if(pending){
@@ -2859,7 +2967,11 @@ static void draw_menu(void)
         option_button((SDL_FRect){ox,y+h-72,OPTIONS_BACK_WIDTH,44},405,menu_text(4003),false,true);
         if(options_tab<0){
             if(*g->status)button_label(0,g->status,(SDL_FRect){ox+156,y+h-108,ow-312,36},true,GOLD);
-            option_button((SDL_FRect){ox+ow-310,y+h-72,310,44},414,tr("Appliquer l’affichage","Apply display settings"),false,g->count>0);
+            draw_graphics_pages(ox, y + h - 72, ow);
+            if (graphics_page == 0) {
+                option_button((SDL_FRect) { ox + ow - 310, y + h - 72, 310, 44 }, 414,
+                    tr("Appliquer l’affichage", "Apply display settings"), false, g->count > 0);
+            }
         }
     }
 }
@@ -3377,6 +3489,8 @@ void modern_ui_menu_tick(void)
             save_page=selected>=0?selected/8:0;
         }
         options_tab=-1;key_edit=-1;
+        graphics_page = 0;
+        graphics_page_focus_pending = false;
         if (type==MM_WINDOW_OPTIONS) modern_graphics_begin();
         menu_previous_type=type;
         menu_hovered_action=-1;
@@ -3405,6 +3519,7 @@ void modern_ui_menu_tick(void)
         return;
     }
     if(type==MM_WINDOW_OPTIONS && saves_options_action(action))return;
+    if (type == MM_WINDOW_OPTIONS && graphics_page_action(action)) return;
     if(type==MM_WINDOW_OPTIONS && key_options_action(action))return;
     if(creation_menu_action(action))return;
     bool locked=type==MM_WINDOW_MAINMENU_IN_PLAY_LOCKED;
@@ -3417,12 +3532,17 @@ void modern_ui_menu_tick(void)
     case 404: modern_mainmenu_activate(locked?1:3); break;
     case 405: if(type==MM_WINDOW_OPTIONS)modern_options_return();else mainmenu_ui_close(true); break;
     case 406: if(!modern_graphics.deadline && modern_options_select(0))options_tab=0;break;
-    case 407: if(!modern_graphics.deadline)options_tab=-1;break;
+    case 407:
+        if (!modern_graphics.deadline) {
+            options_tab = -1;
+            graphics_page = 0;
+        }
+        break;
     case 408: if(!modern_graphics.deadline && modern_options_select(1))options_tab=1;break;
     case 409: if(!modern_graphics.deadline && modern_options_select(2))options_tab=2;break;
     case 446:
         if(type==MM_WINDOW_OPTIONS && !modern_graphics.deadline) {
-            prepare_maps_manual(NULL);
+            manage_hd_files();
         }
         break;
     case 410: modern_graphics_mode(-1); break;
@@ -3436,6 +3556,11 @@ void modern_ui_menu_tick(void)
         if (type == MM_WINDOW_OPTIONS && options_tab < 0 && !modern_graphics.deadline) {
             if (modern_media_set(!modern_media_enabled())) {
                 refresh_inventory_media();
+                /* Nothing is downloaded for "Originals only"; what was agreed to waits. */
+                if (!modern_media_enabled())
+                    modern_hd_download_stop();
+                else if (modern_hd_helper_present() && modern_hd_agreed())
+                    modern_hd_download_start(NULL, false, -1, false);
             } else {
                 SDL_Log("Could not save the replacement media preference");
             }
@@ -3837,6 +3962,7 @@ static void save_settings(void)
         fprintf(f,"TextScale=%d\nButtonTextScale=%d\nLevelCap=%d\nXPGain=%d\n",
             text_scale,button_scale,defaults.cap,defaults.rate);
         fprintf(f,"FollowCamera=%d\nSkipMapGeneration=%d\n",(int)follow_camera,(int)skip_map_generation);
+        fprintf(f, "SkipHdOffer=%d\nHdMoviesOffered=%d\n", (int)skip_hd_offer, hd_presets_offered);
         fprintf(f,"CompareEquipment=%d\nShowMapNotes=%d\nJournalFavoritesOnly=%d\n",
             (int)inventory_compare,(int)memos_visible,(int)journal_favorites_default);
         fprintf(f,"ShowMapExits=%d\n",(int)map_exits_visible);
@@ -3873,6 +3999,8 @@ static void load_settings(void)
 {
     ProgressionRules defaults={50,100};
     text_scale=100;button_scale=0;follow_camera=false;skip_map_generation=false;
+    skip_hd_offer = false;
+    hd_presets_offered = 0;
     inventory_compare=true;memos_visible=true;map_exits_visible=true;journal_favorites_default=false;
     FILE* file=fopen(GAME_TEXT_SETTINGS_PATH,"r");
     configured_encoding[0] = 0;
@@ -3888,6 +4016,9 @@ static void load_settings(void)
         else if(sscanf(line,"LevelCap=%d",&value)==1 && (value==0 || value==50 || value==100))defaults.cap=value;
         else if(sscanf(line,"XPGain=%d",&value)==1 && value>=25 && value<=100 && value%25==0)defaults.rate=value;
         else if(sscanf(line,"SkipMapGeneration=%d",&value)==1)skip_map_generation=value==1;
+        else if (sscanf(line, "SkipHdOffer=%d", &value) == 1) skip_hd_offer = value == 1;
+        else if (sscanf(line, "HdMoviesOffered=%d", &value) == 1 && value >= 0 && value < 1 << (MODERN_HD_PRESETS + 1))
+            hd_presets_offered = value;
         else if(sscanf(line,"FollowCamera=%d",&value)==1)follow_camera=value==1;
         else if(sscanf(line,"CompareEquipment=%1d %c",&value,&trailing)==1 && (value==0 || value==1))inventory_compare=value==1;
         else if(sscanf(line,"ShowMapExits=%1d %c",&value,&trailing)==1 && (value==0 || value==1))map_exits_visible=value==1;
@@ -4314,7 +4445,8 @@ static bool modern_ui_start(void)
         || !fonts[BUTTON_FONT].texture || !fonts[MENU_BUTTON_FONT].texture) {modern_ui_exit();return false;}
     wood_texture=make_material(false);paper_texture=make_material(true);
     glow_texture = make_glow();
-    SDL_Surface* background=SDL_LoadPNG("modern-ui/menu-background.png");
+    menu_scene_load();
+    SDL_Surface* background=menu_scene?NULL:SDL_LoadPNG("modern-ui/menu-background.png");
     if(background) {
         menu_background_width=(float)background->w;menu_background_height=(float)background->h;
         menu_background=SDL_CreateTextureFromSurface(renderer,background);
@@ -4834,6 +4966,7 @@ void modern_ui_message(const char* text)
 
 void modern_ui_exit(void)
 {
+    modern_hd_download_stop();
     classic_text_exit();
     save_directory_shutdown();
     modern_pad_exit(&gamepad);
@@ -4861,6 +4994,7 @@ void modern_ui_exit(void)
     SDL_DestroyTexture(wood_texture);SDL_DestroyTexture(paper_texture);
     SDL_DestroyTexture(glow_texture);
     glow_texture = NULL;
+    menu_scene_release();
     SDL_DestroyTexture(menu_background);menu_background=NULL;
     SDL_DestroyTexture(main_menu_texture);main_menu_texture=NULL;
     SDL_DestroyTexture(single_player_texture);single_player_texture=NULL;

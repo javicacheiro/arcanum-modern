@@ -115,6 +115,7 @@ code += '\n' + section(ui, 'typedef struct NativeFont', 'typedef struct ArtTextu
 code += r'''
 #define MENU_BUTTON_FONT 0
 static NativeFont fonts[1];
+static unsigned char* book_font_data;
 static int renderer;
 static float mouse_x=-1, mouse_y=-1, density=800.f/900;
 static SDL_Texture* rgba_texture(int w,int h,Uint32* data)
@@ -129,7 +130,8 @@ static void SDL_GetRectIntersection(const SDL_Rect* a,const SDL_Rect* b,SDL_Rect
 {(void)a;(void)b;(void)c;assert(false);}
 static bool inside(SDL_FRect r,float x,float y){(void)r;(void)x;(void)y;return false;}
 '''
-for declaration in ('static bool make_font(', 'static float text_measure('):
+for declaration in ('static bool credit_spacing_codepoint(', 'static void native_font_credit_coverage(',
+                    'static bool make_font(', 'static float text_measure('):
     code += '\n' + function(ui, declaration)
 code += r'''
 static char drawn[8192];
@@ -223,6 +225,7 @@ int main(int argc,char** argv)
     assert(!fseek(f,0,SEEK_END));
     long size=ftell(f);assert(size>0 && !fseek(f,0,SEEK_SET));
     unsigned char* font=malloc((size_t)size);assert(font);
+    book_font_data=font;
     assert(fread(font,1,(size_t)size,f)==(size_t)size && !fclose(f));
 
     game_encoding=parse_game_encoding("utf-8");
