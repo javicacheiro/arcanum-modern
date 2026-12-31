@@ -4,10 +4,12 @@ enum { LOG_BORDER_SIDE = 1, LOG_BORDER_TOP = 2, LOG_WIDTH_MIN = 420, LOG_HEIGHT_
 static int fight_log_drag;
 static bool fight_log_drag_pad;
 
-/* A smaller screen limits the window without forgetting the chosen size. */
+static float pad_hints_bottom(void);
+
+/* A smaller screen, or the hints of a controller, limits the window without forgetting the chosen size. */
 static SDL_FRect fight_log_sized(SDL_FRect bar,float bottom)
 {
-    float widest=fmaxf(bar.w,canvas_w-2*LOG_PORTRAITS),tallest=fmaxf(LOG_HEIGHT_MIN,bottom-LOG_SCREEN_TOP);
+    float widest=fmaxf(bar.w,canvas_w-2*LOG_PORTRAITS),tallest=fmaxf(LOG_HEIGHT_MIN,bottom-fmaxf(LOG_SCREEN_TOP,pad_hints_bottom()+8));
     float w=log_width?SDL_clamp((float)log_width,LOG_WIDTH_MIN,widest):bar.w;
     float h=fminf(log_height?fmaxf((float)log_height,LOG_HEIGHT_MIN):LOG_HEIGHT,tallest);
     return (SDL_FRect){bar.x+(bar.w-w)/2,bottom-h,w,h};
