@@ -114,7 +114,9 @@ impl Controls {
         if self.auto_start() {
             status.push_str(&format!(" ({} s)", self.seconds_left()));
         }
-        let (tab, heading, notes) = if v.pack.open {
+        let (tab, heading, notes) = if let (true, Some(offer)) = (self.movie_sizes, &v.hd) {
+            (3, String::new(), offer.rows(lang))
+        } else if v.pack.open {
             (2, v.pack.action.clone(), v.pack.text.clone())
         } else if v.pack.picker_open {
             let options = v.pack.picker_choices.iter().map(|e| {
@@ -139,14 +141,9 @@ impl Controls {
         let labels = if self.app.source.get().is_some_and(|s| s.repository.starts_with("https://github.com/")) {
             renderer_labels(lang)
         } else {
-            let (releases, project) = match lang.as_str() {
-                "fr" => ("Versions précédentes", "Voir le projet"),
-                "es" => ("Versiones anteriores", "Ver el proyecto"),
-                _ => ("Older releases", "Visit project"),
-            };
             let mut labels = pack_labels(lang, CHROME_LABELS);
-            labels[4] = Some(releases.into());
-            labels[7] = Some(project.into());
+            labels[4] = Some(self.tr("Versions précédentes", "Older releases"));
+            labels[7] = Some(self.tr("Voir le projet", "Visit project"));
             encode_labels(labels)
         };
         let styles = if tab == 0 && notes == v.notes.text {
@@ -175,6 +172,13 @@ impl Controls {
     pub(super) fn renderer_language(&self) -> String {
         let v = &self.view;
         let p = &v.pack;
+        if let (Phase::OfferHd, Some(offer)) = (v.phase, &v.hd) {
+            return format!(
+                "{} 0\n{}\n\n",
+                u8::from(offer.has_sizes()),
+                self.tr("Options avancées", "Advanced")
+            );
+        }
         let title = if p.picker_title.is_empty() {
             self.tr("Langue du jeu", "Game language")
         } else {
@@ -192,6 +196,10 @@ impl Controls {
             if let Some((body, email)) = decode_feedback(fields) {
                 self.send(body, email);
             }
+            return;
+        }
+        if let Some((width, height)) = action.strip_prefix("display:").and_then(|s| s.split_once(':')) {
+            self.app.set_screen(width.parse().unwrap_or(0), height.parse().unwrap_or(0));
             return;
         }
         let Some(url) = self.link_url(action) else {
