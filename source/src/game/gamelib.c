@@ -349,6 +349,7 @@ bool gamelib_init(GameInitInfo* init_info)
     settings_register(&settings, MODERN_PERIODIC_MINUTES_KEY, "10", NULL);
     settings_register(&settings, MODERN_PERIODIC_SAVES_KEY, "12", NULL);
     settings_register(&settings, MODERN_SUBTITLES_KEY, "1", NULL);
+    settings_register(&settings, MODERN_TRANSPARENT_DIALOGUE_KEY, "0", NULL);
     difficulty_changed();
 
     gamelib_mod_loaded = false;
@@ -522,20 +523,26 @@ void gamelib_exit(void)
 }
 
 // 0x402580
-void gamelib_ping(void)
+bool gamelib_ping(void)
 {
     int index;
+    bool had_map = map_is_valid();
 
     tig_timer_now(&gamelib_ping_time);
 
     for (index = 0; index < MODULE_COUNT; index++) {
         if (gamelib_modules[index].ping_func != NULL) {
             gamelib_modules[index].ping_func(gamelib_ping_time);
+            if (gamelib_modules[index].ping_func == teleport_ping && had_map && !map_is_valid()) {
+                // Later callbacks need a live map and player.
+                return false;
+            }
         }
     }
     modern_world_updates_tick();
     modern_house_tick();
     modern_progression_tick();
+    return true;
 }
 
 // 0x4025C0

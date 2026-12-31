@@ -31,7 +31,7 @@ static void check_save_directory_ui(void)
     check_save_directory_choose(first);check_pad_frame("save-directory-confirm-1280x800");
     check_pad_tap(SDL_GAMEPAD_BUTTON_EAST);assert(save_directory_open && save_directory_phase==0 && !*modern_save_directory_get());
     check_save_directory_choose(first);
-    check_pad_focus_action(455);check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);assert(pad_focus_nodes[pad_focus_index].action==456);
+    check_pad_focus_action(455);check_pad_tap(SDL_GAMEPAD_BUTTON_DPAD_DOWN);assert(pad_focus_nodes[pad_focus_index].action==456);
     check_pad_tap(SDL_GAMEPAD_BUTTON_SOUTH);check_save_directory_wait();
     assert(*modern_save_directory_get());
     check_pad_frame("save-directory-success-1280x800");
