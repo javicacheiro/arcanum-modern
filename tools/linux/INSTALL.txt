@@ -6,7 +6,7 @@ Run ./"Play Arcanum Renaissance.sh" from a terminal, or launch the script throug
 your file manager. If the archive tool discarded executable permissions, run:
 
   chmod +x arcanum-modern renaissance-launcher "Play Arcanum Renaissance.sh"
-  chmod +x ArcanumModern/launcher/renaissance-launcher-ui
+  chmod +x ArcanumModern/launcher/renaissance-launcher-ui ArcanumModern/hd/hd-media-helper
 
 The release workflow builds on Ubuntu 22.04 for x86-64 Linux with glibc 2.35
 or newer. Locally generated packages record their minimum glibc version in
@@ -43,7 +43,8 @@ See licenses/ for upstream and third-party license notices.
 At startup, choose whether to generate HD local maps from your game files.
 Allow about 8 GB plus temporary working space for Arcanum and Vormantown.
 Choose "Play now" to use the original maps or "Skip and don’t ask again" to
-hide the prompt. Start or resume from Options > Graphics > Clearer local maps.
+hide the prompt. Start or resume from Options > Graphics > Improved
+graphics > Manage files.
 
 The included Renaissance launcher checks for stable updates, shows release notes,
 asks before installing an update and starts the game. Choose Play without updating to skip a download, or turn

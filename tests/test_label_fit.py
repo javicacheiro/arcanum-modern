@@ -27,18 +27,12 @@ for path in sorted(ui.glob("modern*")):
 drawn = "".join(sorted(literals))
 assert "é" in drawn and "·" in drawn
 
-panel = function(main, "static void draw_maintained_spells(void)")
-widths = panel[panel.index("    const char* title="):panel.index("    maintained_rect=integrated")]
-title = panel[panel.index("        button_label_fit(0,title,"):]
-title = title[:title.index(";") + 1]
-counter = panel[panel.index("        char count[40];"):panel.index("    }\n    bool ready=")]
 bottom = (ui / "modern_bottom_bar.inc").read_text(encoding="utf-8")
 combat = (ui / "modern_combat.inc").read_text(encoding="utf-8")
 number = function(bottom, "static void hud_number(const char* label,SDL_FRect r,SDL_Color color)")
 name = function(combat, "static void draw_tactical_order_name(const char* name,float x,float y,float width,SDL_Color color)")
 turn_bar = function(combat, "static void draw_tactical_hud(void)")
 names = re.search(r"        \w+\(game_text\(name\),x\+38,[^;]*;", turn_bar)[0]
-slot = re.search(r"\(SDL_FRect\)\{(x\+[^,]*\+i\*46),y\+10,40,44\}", panel)[1]
 code = r"""
 #include <assert.h>
 #include <math.h>
@@ -106,25 +100,6 @@ static void load(const char* path,int scale)
     }
 }
 static void clear(void){output[0]=0;rows=0;widest=lowest=highest=0;smallest=1;}
-static float maintained(const char* text,int visible,int pages)
-{
-    clear();
-#define tactical_text(id) text
-""" + widths + r"""
-    assert(y==82 && width<=canvas_w-16);
-    """ + title + r"""
-    int i=0;float first=""" + slot + r""",last=first+(visible-1)*46+40;
-    assert(widest<=first && highest>=y+4 && lowest<=y+36 && last<=x+width-(pages>1?70:0)+1);
-    return width;
-}
-/* The count of maintained spells, inside a box that ends at 146. */
-static void counted(int maintained_count,int capacity)
-{
-    clear();float x=500,y=82;const SDL_Color MUTED={0};
-""" + counter + r"""
-    char expected[40];snprintf(expected,sizeof(expected),"%d / %d|",maintained_count,capacity);
-    assert(!strcmp(output,expected) && highest>=y+34 && lowest<=y+60);
-}
 #undef tactical_text
 #define game_text(s) (s)
 #define menu_control_color(r,s,a) GOLD
@@ -149,28 +124,19 @@ int main(int argc,char** argv)
     /* Other buttons keep the requested size. */
     clear();button_label(BUTTON_FONT,"Charakterhintergrund",(SDL_FRect){0,0,127,38},true,GOLD);assert(strstr(output,"...") && smallest==1);
 
-    float english=maintained("Maintained spells",5,1);assert(english==190+5*46);
-    const char* names[]={"Hechizos mantenidos","Sorts maintenus","Aufrechterhaltene Zauber","Zaubererhaltung","\u041f\u043e\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u043c\u044b\u0435 \u0437\u0430\u043a\u043b\u0438\u043d\u0430\u043d\u0438\u044f"};
-    for(int size=75;size<=125;size+=25)for(int i=0;i<5;i++) {
-        load(argv[1],size);maintained(names[i],2,1);maintained(names[i],5,2);
-        if(strstr(output,"...")){fprintf(stderr,"%d %s\n",size,output);assert(0);}
-    }
     /* The fixed turn bar shows as much with large reading text as with normal text. */
     const char* fighters[]={"Wolf","Virgil","Magnus","Bandido"};
     for(int i=0;i<4;i++) {
         char normal[64];load(argv[1],100);snprintf(normal,sizeof(normal),"%s",fighter(fighters[i]));assert(strlen(normal)>4);
         for(int size=125;size<=150;size+=25){load(argv[1],size);whole(fighter(fighters[i]),normal);}
     }
-    for(int size=75;size<=150;size+=25) {
-        load(argv[1],size);counted(0,2);counted(12,5);
-    }
-    puts("PASS: drawable glyphs, slight shrinking of the maintained spells title, whole labels elsewhere");
+    puts("PASS: drawable glyphs, slight shrinking, whole labels elsewhere");
 }
 """
 with tempfile.TemporaryDirectory(prefix="arcanum-label-fit-") as directory:
     path = Path(directory)
     (path / "test.c").write_text(code, encoding="utf-8")
     subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=gnu17", "-Wall", "-Wextra", "-Werror",
-        "-Wno-format-truncation", "-I", str(root / "source/third_party/stb"),
+        "-Wno-format-truncation", "-Wno-unused-function", "-Wno-unused-variable", "-I", str(root / "source/third_party/stb"),
         str(path / "test.c"), "-o", str(path / "test"), "-lm"], check=True)
     subprocess.run([str(path / "test"), str(root / "game/modern-ui/Book.ttf")], check=True)

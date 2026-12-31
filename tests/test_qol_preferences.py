@@ -77,6 +77,7 @@ static const char* modern_intgame_text(int i){(void)i;return "Inventory";}
 static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
  (void)r;(void)t;(void)on;(void)e;if(action>=3100)rows[row_count++]=action-3100;
 }
+static void option_tab(SDL_FRect r,int action,const char* t,bool open,bool e){option_button(r,action,t,open,e);}
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
 static void draw_pad_options(float x,float y,float w){(void)x;(void)y;(void)w;}
@@ -99,7 +100,7 @@ code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
 code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_clear_shadowed','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_test_build_id','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 # The shoulder buttons of a controller turn the pages before they leave the tab.
 pad=(root/'modern_gamepad_ui.inc').read_text()
-start=pad.index('        /* Within the binding list, visit remaining pages')
+start=pad.index('        if(options_tab==3 && (pad_focus_index<0')
 code+='static int pad_focus_index=-1;static struct {int action;} pad_focus_nodes[1];\n'
 code+='static bool pad_action_available(int action){return action==419?key_page>0:action==420 && next_page;}\n'
 code+='static bool pad_shoulder(int step){\n'+pad[start:pad.index('        pad_select_tab(options_actions[',start)]+'    return false;\n}\n'

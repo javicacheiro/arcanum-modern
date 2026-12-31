@@ -284,10 +284,17 @@ static void pad_collect_focus(void)
         PadFocus* n=&pad_focus_nodes[i];
         if(screen!=pad_draw_context && tutorial_gamepad && tutorial_step==TUTORIAL_SERVICES
             && n->action==429 && pad_graphics()){pad_focus_index=i;break;}
+        /* The arrow just used is now disabled: focus the other one. */
+        if (graphics_page_focus_pending && pad_graphics()
+            && n->action == (graphics_page ? GRAPHICS_PREVIOUS_PAGE_ACTION : GRAPHICS_NEXT_PAGE_ACTION)) {
+            pad_focus_index = i;
+            break;
+        }
         if(screen==pad_draw_context && n->action==previous.action && n->x==previous.x && n->y==previous.y){pad_focus_index=i;break;}
     }
     if(tutorial_choosing && screen!=pad_draw_context && gamepad.active && pad_focus_count==2)
         pad_focus_index=1;
+    graphics_page_focus_pending = false;
     pad_draw_context=screen;
     if(pad_focus_index<0 && pad_focus_count)pad_focus_index=0;
 }
@@ -708,7 +715,14 @@ static bool pad_cycle_menu(int step)
     int type=mainmenu_ui_window_type_get();
     if(type==MM_WINDOW_OPTIONS) {
         if(modern_graphics.deadline || key_edit>=0)return true;
-        /* Within the binding list, visit remaining pages before leaving the tab. */
+        /* Visit the other Graphics or binding pages before leaving the tab. */
+        if (options_tab < 0 && (pad_focus_index < 0 || pad_focus_nodes[pad_focus_index].action != 407)) {
+            int page = step > 0 ? GRAPHICS_NEXT_PAGE_ACTION : GRAPHICS_PREVIOUS_PAGE_ACTION;
+            if (pad_action_available(page)) {
+                pending_action = page;
+                return true;
+            }
+        }
         if(options_tab==3 && (pad_focus_index<0 || pad_focus_nodes[pad_focus_index].action!=418)) {
             int page=key_gamepad?(step>0?470:469):(step>0?420:419);
             if(pad_action_available(page)) {
@@ -1340,6 +1354,18 @@ static float pad_inventory_tips(float right,float y,bool draw)
     return total;
 }
 
+/* The tactical maintained-spells panel occupies y=82..146. */
+static float pad_hints_top(void)
+{
+    return tactical_active()?154:top_bar_rect(0,0,0,TOP_BAR_SOURCE_HEIGHT).h+8;
+}
+
+/* Where the two rows of hints over the world end, or 0 without a controller. */
+static float pad_hints_bottom(void)
+{
+    return gamepad.active && gamepad.enabled && gamepad.device?pad_hints_top()+76:0;
+}
+
 static void pad_draw(void)
 {
     if(pad_screen()!=4)pad_collect_focus(); /* Dialogues collect before drawing the answers. */
@@ -1376,9 +1402,9 @@ static void pad_draw(void)
         return;
     }
     float x=(canvas_w-width)/2;
-    /* The tactical maintained-spells panel occupies y=82..146. */
-    float y=modal?8:tactical_active()?154:top_bar_rect(0,0,0,TOP_BAR_SOURCE_HEIGHT).h+8;
-    if(combat && SDL_HasRectIntersectionFloat(&selection,&(SDL_FRect){x,y,width,76}))
+    float y=modal?8:pad_hints_top();
+    if(combat && SDL_HasRectIntersectionFloat(&selection,&(SDL_FRect){x,y,width,76})
+        && !fight_log_covers((SDL_FRect){x,selection.y+selection.h+6,width,76}))
         y=selection.y+selection.h+6;
     if(modal)fill((SDL_FRect){x,y,width,40},(SDL_Color){12,9,7,220});
     float first=modal?x:x+(width-(combat?980:360))/2;

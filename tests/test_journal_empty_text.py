@@ -28,6 +28,7 @@ code = r'''
 #include <stdlib.h>
 #include <string.h>
 #include "modern_glyphs.h"
+#include "modern_japanese_text.h"
 #include "stb_truetype.h"
 ''' + SDL_UTF8_STUBS + r'''
 
@@ -39,11 +40,7 @@ typedef struct {SDL_FRect rect; int action; bool enabled;} Button;
 typedef struct {int chapter,id;} JournalMark;
 typedef struct {char text[512]; int style; bool heading,entry_start; int entry;} BookLine;
 typedef struct {int texture;} SDL_Texture;
-typedef struct {
-    stbtt_packedchar glyphs[GLYPH_COUNT];
-    float size, density;
-    SDL_Texture* texture;
-} NativeFont;
+''' + source[source.index('typedef struct NativeFont'):source.index('typedef struct ArtTexture')] + r'''
 enum { BUTTON_FONT=5, MENU_BUTTON_FONT=6, FONT_COUNT=7 };
 static NativeFont fonts[FONT_COUNT];
 static void* renderer;
@@ -82,10 +79,23 @@ static void SDL_DestroyTexture(SDL_Texture* tex){(void)tex;}
 static void SDL_SetTextureColorMod(SDL_Texture* t,Uint8 r,Uint8 g,Uint8 b)
 {(void)t;(void)r;(void)g;(void)b;}
 static void SDL_SetTextureAlphaMod(SDL_Texture* t,Uint8 a){(void)t;(void)a;}
+static float ink_right,ink_bottom;
+/* Check the actual Japanese outline against the page bounds. */
+static void japanese_draw(int c,float x,float baseline,float height,SDL_Color color)
+{
+    (void)color;
+    stbtt_fontinfo face;
+    assert(stbtt_InitFont(&face,book_font_data,0) && stbtt_FindGlyphIndex(&face,c));
+    int l,t,r,b;
+    float scale=stbtt_ScaleForPixelHeight(&face,height);
+    stbtt_GetCodepointBitmapBox(&face,c,scale,scale,&l,&t,&r,&b);
+    ink_right=fmaxf(ink_right,x+r);
+    ink_bottom=fmaxf(ink_bottom,baseline+b);
+}
 /* Plain journal text must not be interpreted as a controller prompt. */
 static void pad_mark_draw(int mark,SDL_FRect r,SDL_Color color)
 {(void)mark;(void)r;(void)color;assert(0);}
-static float ink_right,ink_bottom;
+
 static void SDL_RenderTexture(void* r,SDL_Texture* t,const SDL_FRect* src,const SDL_FRect* dst)
 {
     (void)r;(void)t;
@@ -143,7 +153,8 @@ enum {QUEST_STATE_COMPLETED, QUEST_STATE_BOTCHED, QUEST_STATE_MENTIONED};
 static const char* modern_logbook_state_label(int s){(void)s;return "";}
 '''
 code += append_utf8_source(ui)
-for name in ('make_font', 'text_measure', 'text_draw_scaled', 'text_draw', 'add_line', 'wrap_text',
+for name in ('credit_spacing_codepoint', 'native_font_credit_coverage', 'make_font',
+             'text_measure', 'text_draw_scaled', 'text_draw', 'add_line', 'wrap_text',
              'fold_search', 'rebuild_book', 'update_geometry', 'draw_journal'):
     code += '\n' + function(name)
 
@@ -201,6 +212,10 @@ int main(int argc,char** argv)
     assert(line_count>1);
     for(int scale=75;scale<=150;scale+=25) {
         // A nonempty section with zero matched entries follows the same draw path as an empty section.
+        const char* jp="検索に一致する記録はありません。海岸の村やヴァージルの名前など、短い言葉で検索してください。";
+        journal_frame(960,800,scale,"Absent",jp);
+        empty_message(jp,false,false);
+        assert(line_count>1);
         journal_frame(1280,800,scale,"Absent",polish);
         empty_message(polish,false,scale==100 || scale==150);
         assert(line_count>1);

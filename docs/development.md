@@ -230,7 +230,7 @@ Extract the generated ZIP into your writable Arcanum game folder, then run:
 ```
 
 If your archive tool discards executable permissions, restore them with
-`chmod +x arcanum-modern "Play Arcanum Renaissance.sh"`. The launcher accepts the same
+`chmod +x arcanum-modern ArcanumModern/hd/hd-media-helper "Play Arcanum Renaissance.sh"`. The launcher accepts the same
 arguments as `play.sh` and writes `modern-launch.log` in the game folder.
 
 ### macOS Apple Silicon
@@ -438,7 +438,7 @@ game/modern-ui/local-maps/
 ```
 
 The game offers to prepare missing maps at startup. Generation starts when
-the player accepts or selects **Options → Graphics → Clearer local maps**. The worker
+the player accepts or starts it from **Options → Graphics → Improved graphics → Manage files…**. The worker
 runs in an isolated folder under `modern-ui/.map-work/`, leaving saves
 out of the rendering process. It repairs missing or damaged tiles and rebuilds
 maps when source assets change. Finished maps become usable individually.
@@ -512,9 +512,12 @@ and does not replace Windows or macOS code signing.
 To rename a public runtime ZIP, edit [release-packages.json](../tools/launcher/release-packages.json).
 The workflow verifies each built ZIP, stages its public name and writes
 `renaissance-update.json` using the manifest target. Keep the target identifiers
-stable. The website resolves links from the published index. Pre-index Windows,
-Linux and Apple Silicon launchers also receive copies under their original names.
-Intel 2.5.1 needs a manual update. See [moving the update service](launcher.md#moving-the-update-service)
+stable. The website resolves links from the published index. Direct updates to
+2.8.0 require launcher 2.5.2 or later. Earlier launchers reject new subtitle
+paths and need a one-time manual installation. The release workflow tests the
+2.5.2, 2.6.0 and 2.7.3 launchers against the Linux ZIP in temporary game folders.
+It also runs the latest public launcher's update flow using the candidate ZIP,
+checksums and index. See [moving the update service](launcher.md#moving-the-update-service)
 for repository or hosting changes.
 
 When a release has been published, Windows users can choose the setup to select

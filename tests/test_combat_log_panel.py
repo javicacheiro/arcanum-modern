@@ -57,7 +57,7 @@ static void* window;
 static void save_settings(void){saves++;}
 static void SDL_CaptureMouse(bool on){captured=on;}
 static const SDL_Color GOLD={1,0,0,0},MUTED={3,0,0,0};
-''' + (ui / 'modern_glyphs.h').read_text() + r'''
+''' + (ui / 'modern_glyphs.h').read_text() + (ui / 'modern_japanese_text.h').read_text() + r'''
 static struct {struct {float xadvance;} glyphs[GLYPH_COUNT];float density;} fonts[2];
 static int text_scale=100;
 static float canvas_w,canvas_h=900,mouse_x,mouse_y;
@@ -94,6 +94,7 @@ static float text_measure(int f,const char* s){(void)f;return strlen(s)*10*text_
 static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
     (void)f;drawn[drawn_count].c=c;snprintf(drawn[drawn_count].text,256,"%s",s);drawn[drawn_count].x=x;drawn[drawn_count++].y=y;
 }
+static float hints_end;static float pad_hints_bottom(void){return hints_end;}
 static int original_lines;
 static bool combat_panel_active(void){return turn_based || realtime;}
 static void tactical_log_append(const char* text){(void)text;assert(turn_based);original_lines++;}
@@ -232,6 +233,14 @@ static bool move(float x,float y,unsigned state){
 static bool release(float x,float y){
     SDL_Event e={.type=SDL_EVENT_MOUSE_BUTTON_UP,.button={x/2,y/2,SDL_BUTTON_LEFT}};return fight_log_event(&e);
 }
+static void hints(void){
+    fresh();canvas_w=1600;turn_based=true;tactical_log_open=true;log_append(LOG_ENTRY_COMBAT,"","x");
+    log_height=2000;float mouse=fight_log_rect().y;
+    /* The hints of a controller stay readable above it, and the chosen size comes back. */
+    hints_end=230;SDL_FRect pad=fight_log_rect();assert(fabsf(pad.y-238)<=1 && log_height==2000);
+    hints_end=0;assert(fight_log_rect().y==mouse);log_height=0;turn_based=false;
+}
+
 static void size(void){
     fresh();canvas_w=1600;scale_text(100);
     turn_based=true;for(int i=0;i<60;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
@@ -321,7 +330,7 @@ static void capacity(void){
 
 int main(void){
     scale_text(100);canvas_w=1600;
-    contents();window_();input();conversation();size();covered();capacity();
+    contents();window_();input();conversation();hints();size();covered();capacity();
     puts("PASS: log window, wrapping, scrolling, input, entries, visible button, resizing, capacity and reset");
 }
 '''

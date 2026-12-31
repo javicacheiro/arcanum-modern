@@ -54,6 +54,32 @@ and logs remain under `modern-ui/uap-en`, `modern-ui/uap-fr`, `modern-ui/uap-es`
 `modern-ui/uap-hotfix/en` and `fr`. Preparation is completed before the engine
 starts and loads these overlays. HD map preparation remains in the game.
 
+## HD download offer
+
+After the update, UAP and language checks, the launcher asks once whether to improve the
+graphics. It shows what is included, the download size and the free space. **Advanced**, in
+place of the language button, chooses the movie size or no movies. The pictures are never
+separate choices.
+
+- **Install** starts `ArcanumModern/hd/hd-media-helper`, the same helper as in the game. The
+  bar shows its progress. **Play** stops it, and the game continues the download.
+- **Continue without installing** is remembered as `SkipHdOffer=1` in `modern-ui/settings.ini`.
+  The download stays available in the game under **Options > Graphics**. The button does
+  not react in the first second, because **Play** was in its place.
+- Closing the launcher is no answer.
+- A failure shows its reason and leaves the game playable. What was received is kept, and
+  the game continues with it. A drive that HD files cannot be installed on safely is
+  remembered like a refusal.
+- Movies that do not fit are left out, and the pictures are installed.
+
+The launcher asks only if no HD file is installed or agreed to, the source answers
+within ten seconds, **Replacement media** is not **Originals only**, and the display
+size is known. Everything else, for example a
+larger screen or an interrupted download, is left to [the window in the game](hd-media.md#in-the-game).
+Both share the agreement and settings, so the game does not ask again. A package
+without the helper offers nothing. The answer and the helper's exit code are in
+`ArcanumModern/launcher.log`.
+
 ## Update boundaries
 
 At startup, the launcher reads [the project configuration](https://cdn.arcanum-renaissance.org/launcher.json)
@@ -197,6 +223,38 @@ This mode uses plain file downloads and works independently of the forge API.
 - Verify the new downloads before replacing the R2 object. Check the public
   response after publication and purge any stale cached copy. Keep the old
   release available until existing users have received a CDN-aware launcher.
+
+### Keeping older launchers updatable
+
+Use the default source for normal releases. If a future package needs a newer
+updater, publish a bridge release that the old launcher can install first.
+Keep the top-level format-1 source pointing to that bridge. The optional
+`routes` array can then point newer launchers to a different feed.
+
+```json
+{
+  "format": 1,
+  "repository": "https://github.com/example/project",
+  "updates": "https://files.example.org/bridge",
+  "routes": [
+    {
+      "minimum": "3.0.0",
+      "source": {
+        "format": 1,
+        "repository": "https://github.com/example/project"
+      }
+    }
+  ]
+}
+```
+
+In this example, the bridge directory serves the verified 3.0.0 packages,
+index and checksums. Launchers without routing support use the top level.
+A routing-aware launcher selects the highest minimum it meets using its own
+build version. Each route supplies a complete source with its own defaults.
+Keep minimum versions unique. All sources use the same HTTPS and integrity
+checks. A successful update restarts the launcher, and the next regular
+launch checks the new feed. Test both steps before changing the public file.
 
 Run `cargo test --locked -p renaissance-launcher live_update_source -- --ignored --nocapture`
 to check the public configuration, download the latest runtime for the current

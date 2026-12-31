@@ -1,6 +1,6 @@
 # Arcanum Renaissance
 
-**English** · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Italiano](docs/README.it.md) · [Polski](docs/README.pl.md) · [Русский](docs/README.ru.md) · [Українська](docs/README.uk.md)
+**English** · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Italiano](docs/README.it.md) · [Polski](docs/README.pl.md) · [Русский](docs/README.ru.md) · [Українська](docs/README.uk.md) · [日本語](docs/README.ja.md)
 
 This English README is the full reference. The other guides cover installation,
 controls and settings specific to each language.
@@ -121,12 +121,13 @@ Back up your saves before changing engines or installing game patches.
 With the English edition, install **UAP 2.0.2** and **Hotfixes 1.2.0** from the launcher.
 In **Game language**, choose [Français](docs/README.fr.md), [Deutsch](docs/README.de.md),
 [Español](docs/README.es.md), [Italiano](docs/README.it.md), [Polski](docs/README.pl.md),
-[Русский](docs/README.ru.md) or [Українська](docs/README.uk.md).
+[Русский](docs/README.ru.md), [Українська](docs/README.uk.md) or [日本語](docs/README.ja.md).
 An **Installed** entry switches immediately; **Download** installs and selects
 the pack. If a language is missing, choose **Manage languages… → Refresh**.
 The launcher sets the encoding automatically. The French and
 [German](https://github.com/adraenor/arcanum-renaissance-german-pack) packs include campaign voices.
-German requires Renaissance 2.7.4 or later and includes subtitles for films and ending slides.
+German is available from Renaissance 2.8.0 and includes subtitles for films and ending slides.
+Japanese requires Renaissance 2.8.1 or later and includes Japanese subtitles with English audio.
 
 To import a ZIP offline, place it in `modern-ui/language-packs/`, open
 **Manage languages…**, find the ZIP with the arrows and choose **Import**, then
@@ -175,9 +176,11 @@ its own UTF-8 language packs.
 
 ### Updates
 
-If a launcher from version 2.3.2 or earlier stays offline, close the game and
-follow the [one-time launcher repair instructions](https://github.com/adraenor/arcanum-modern/releases/tag/v2.3.3).
-You can keep your existing game installation, saves and settings.
+**Updating from 2.5.1 or earlier** requires one manual installation. Close the game
+and launcher, then run the latest Windows installer or extract the [ZIP for your
+platform](https://github.com/adraenor/arcanum-modern/releases/latest) into your
+existing Arcanum folder. Keep your saves and settings. From 2.5.2 onward, use
+the launcher to update.
 
 The Windows setup and all platform ZIPs include the Renaissance launcher.
 Desktop shortcuts, the macOS application and the Play scripts open it. When a newer
@@ -217,8 +220,8 @@ game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
 ask again** to hide the prompt.
 
-Start or resume generation from **Options → Graphics → Clearer local maps**. Completed
-tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
+Start or resume generation from **Options → Graphics → Improved graphics → Manage
+files…**, under **Local maps**. Completed tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
 in the game folder.
 
 ### Unofficial Arcanum Patch (UAP)
@@ -451,19 +454,13 @@ your character centered or **Free** to pan manually. In turn-based combat,
 the camera follows the active character.
 
 Set **Replacement media** to **Originals only** to use the game's original
-portraits, inventory icons and cinematics. **When available** uses installed
-replacements by default.
+portraits, inventory icons, story slides and cinematics. **When available** uses
+installed replacements by default. The Renaissance death screen stays in both cases.
 
-Replacement cinematics keep their original `.bik` filename in
-`modern-ui/hd-movies/`. The optional subfolders `800`, `1080` and `1440` hold the
-same names in different sizes. Before each movie the game takes the smallest size
-that fills the screen without enlargement, otherwise the largest one, then the
-loose file. Unusable files are skipped. If none can start within two seconds, the
-original plays instead. This limit covers the replacement file lookup, open, header and
-first decoded picture. Playback uses that same open file and the buffered
-first-picture packets. Closing a previous prepared movie is outside this
-startup limit, as are subsequent playback reads and final close. A blocked
-replacement is abandoned without waiting for it at game shutdown.
+Replacement story slides are PNG files in `modern-ui/hd-slides/`, named
+`<module>-<slide>.png` in lower case, for example `arcanum-tale.png` for `slide\Tale.bmp`
+of the main campaign. They need the proportions of the original, at most 4,096 pixels
+on a side. A file that cannot be used leaves the original slide.
 
 Turn on **Subtitles** in **Options → Visual effects and messages** for
 cinematics and ending slides. The game uses subtitles from the selected
@@ -592,7 +589,7 @@ to run it.
 
 ## Credits and licenses
 
-Arcanum was created by **Troika Games**. Renaissance is unofficial and includes
+Arcanum was created by **Troika Games** and published by **Sierra**. Renaissance is unofficial and includes
 no original game data in its standard packages.
 
 - **Arcanum Community Edition**, by **Alex Batalov and contributors**.
@@ -600,13 +597,14 @@ no original game data in its standard packages.
   [revision `a7ff41b300ef712f0e7d088183a3d08957110cdd`](https://github.com/alexbatalov/arcanum-ce/commit/a7ff41b300ef712f0e7d088183a3d08957110cdd).
   See the included [Sustainable Use License](source/LICENSE.md) and
   [engine provenance](source/README.md).
+- **Unofficial Arcanum Patch** by Drog Black Tooth, with hotfixes by Dergash.
 - **Arcanum Improved Descriptions (AID)**, by **SCARaw and contributors**, with
   French and Spanish translations for Renaissance.
   [original mod](https://www.nexusmods.com/arcanumofsteamworksandmagickobscura/mods/13),
   [source](https://github.com/SCARaw/Arcanum-Item-Description-Project),
   [MIT license](resources/aid/LICENSE.txt).
 - **Spanish translation** by Clan DLAN, with the V3 adaptation by L@Zar0.
-  Renaissance contributors adapted the translation for UAP and Dergash Hotfixes
+  Adraenor and contributors adapted the translation for UAP and Dergash Hotfixes
   and translated the new interface and campaign content. The [Spanish pack
   repository](https://github.com/adraenor/arcanum-renaissance-spanish-pack)
   includes the original notices and source checksums.
@@ -619,7 +617,18 @@ no original game data in its standard packages.
   [Michele (MicheleLopsDev)](https://github.com/MicheleLopsDev/arcanum-renaissance-italian-pack).
 - [Polish pack](https://github.com/ginkokun/arcanum-renaissance-polish-pack) by ginkokun, based on the Polish
   edition by Play-It and [Spolszczenie Arcanum 1.7](https://www.moddb.com/mods/spolszczenie-arcanum) by Eselter.
-- **Noto fonts**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
+- [Japanese pack](https://github.com/adraenor/arcanum-renaissance-japanese-pack) based on
+  [higesho's Japanese translation](https://higesho.github.io/arcanum-ja/)
+  ([original repository](https://github.com/higesho/arcanum-ja)). Adraenor and contributors adapted some wording
+  with permission and distribute the pack free of charge. Report issues to
+  [Arcanum Renaissance](https://github.com/adraenor/arcanum-modern/issues).
+- **French localization** by the official team, with Philippe Tessier.
+  Adraenor adapted it for Renaissance.
+- **German localization** by the official translation and voice teams.
+  Adraenor adapted the pack from Drog Black Tooth for Renaissance.
+- **Czech localization** by Birdman and team, adapted for UAP by DDTerr
+  and for Renaissance by Ilya Nechay (ginkokun).
+- **Noto fonts and Japanese glyphs**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate
   release assets. See [dependency source packages](docs/development.md).
@@ -629,10 +638,13 @@ other bundled dependencies.
 
 ## Special thanks
 
-Thanks to [OliverCooperMirror](https://github.com/OliverCooperMirror),
+- **Project maintainer** — Adraenor
+- **Core contributor** — Ilya Nechay ([ginkokun](https://github.com/ginkokun))
+
+Thanks to javicacheiro, xojltoh, hwang207, 7guest, Arrjik, petrepatrasc,
+[OliverCooperMirror](https://github.com/OliverCooperMirror),
 [Seldon24](https://www.reddit.com/user/Seldon24),
-[LazarusHimself](https://www.reddit.com/user/LazarusHimself) and [SCARaw](https://www.reddit.com/user/SCARaw/) for helping find bugs
-and suggesting new features.
+[LazarusHimself](https://www.reddit.com/user/LazarusHimself) and [SCARaw](https://www.reddit.com/user/SCARaw/) for contributing code, testing the game and suggesting improvements.
 
 ## Contribute a translation
 
