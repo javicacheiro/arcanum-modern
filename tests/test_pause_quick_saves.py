@@ -41,6 +41,7 @@ static MainMenuWindowInfo info={.num=300,.num_buttons=5};
 static float canvas_w=1600,canvas_h=900;static void *renderer;static SDL_Texture* single_player_texture;
 static bool tutorial_available,tutorial,active,ornate=true;static int continued,sent,scancode,key;static bool pressed_state;
 static struct {SDL_FRect r;int action;bool enabled;} drawn[16];static int count;
+static SDL_Texture* menu_board_plain;static bool draw_menu_scene(SDL_Texture* board){(void)board;return false;}
 static bool ornate_menu_style(void){return ornate;}
 static MainMenuWindowInfo* sub_5496C0(int t){(void)t;return &info;}
 static SDL_FRect main_menu_bounds(void){return (SDL_FRect){0,0,1600,900};}
