@@ -118,7 +118,7 @@ def pad_test(tmp):
     source = (SRC / "ui/modern_gamepad_ui.inc").read_text()
     menu = (SRC / "ui/modern_ui.c").read_text()
     options_actions = re.search(
-        r'^enum\s*\{\s*OPTIONS_GAME_HELP_FOOTER\b[^{}]*\};', menu, re.M
+        r'^enum\s*\{\s*OPTIONS_PREVIOUS_PAGE_ACTION\b[^{}]*\};', menu, re.M
     ).group()
 
     functions = '\n'.join(re.search(
@@ -173,6 +173,10 @@ int main(void)
     check(425,1,0,0,true,true,-1,1);
     check(425,1,0,-1,false,true,-1,1);
     check(429,1,0,-1,true,true,429,0);
+    check(DIALOGUE_BACKGROUND_ACTION,-1,0,-1,true,true,DIALOGUE_BACKGROUND_ACTION,0);
+    check(DIALOGUE_BACKGROUND_ACTION,1,0,-1,true,false,-1,0);
+    check(DIALOGUE_BACKGROUND_ACTION,0,1,-1,true,true,-1,1);
+    check(DIALOGUE_BACKGROUND_ACTION,1,0,0,true,true,-1,1);
     check(426,1,0,-1,true,true,427,0);
     check(EDGE_SCROLL_MORE_ACTION,-1,0,-1,true,true,EDGE_SCROLL_LESS_ACTION,0);
     check(EDGE_SCROLL_LESS_ACTION,1,0,-1,true,true,EDGE_SCROLL_MORE_ACTION,0);
@@ -258,7 +262,8 @@ with tempfile.TemporaryDirectory(prefix="arcanum-media-") as directory:
         cwd=ROOT, check=True,
     )
     keys = [line.split("\t")[0] for line in catalogue.read_text(encoding="utf-8").splitlines()]
-    for key in ("Replacement media", "When available", "Originals only", "Edge scroll speed"):
+    for key in ("Replacement media", "When available", "Originals only", "Edge scroll speed",
+                "Dialogue background", "Wood", "Transparent", "Show dialogue text without panels obscuring characters."):
         assert keys.count(key) == 1, key
 
 print("PASS: default, restart, stale-file recovery, atomic failure, gamepad, movie fallback, and translation keys")

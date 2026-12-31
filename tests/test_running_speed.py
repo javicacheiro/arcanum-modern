@@ -18,12 +18,12 @@ def function(text, signature):
 
 
 distance = re.search(r"enum \{ ANIM_FOLLOW_SPRINT_DISTANCE[^\n]*\n", anim).group()
-menu = function(ui, "static void draw_menu(void)")
-row = menu[menu.index("            if(options_tab==0 && i==6) {"):]
-row = row[:row.index("\n            }\n") + 15]
+menu = function(ui, "static void draw_option_list(float x, float y, float w)")
+row = menu[menu.index("        if (options_tab == 0 && i == 6) {"):]
+row = row[:row.index("\n        }\n") + 11]
 action = ui[ui.index("    case RUNNING_SPEED_LESS_ACTION:\n    case RUNNING_SPEED_MORE_ACTION:"):]
 action = action[:action.index("        break;\n") + 15]
-actions = re.search(r"^enum \{\n    OPTIONS_GAME_HELP_FOOTER[^}]*\};\n", ui, re.M).group()
+actions = re.search(r"^enum \{\n    OPTIONS_PREVIOUS_PAGE_ACTION[^}]*\};\n", ui, re.M).group()
 save = re.search(r'^ +fprintf\(f,"RunningSpeed=[^\n]*\n', ui, re.M).group()
 load = re.search(r'sscanf\(line,"RunningSpeed=[^\n]*running_speed=value;', ui).group()
 getter = re.search(r"^int modern_ui_running_speed\(void\)[^\n]*\n", ui, re.M).group()
@@ -68,11 +68,12 @@ static void option_choice(float x,float y,float w,const char* label,const char* 
     (void)x;(void)w;shown.y=y;shown.left=left;shown.right=right;shown.less=less;shown.more=more;shown.enabled=on;
     snprintf(shown.label,sizeof(shown.label),"%s",label);snprintf(shown.value,sizeof(shown.value),"%s",value);
 }
+#define MENU_ROW 40
 static float draw(int options_tab,int i) {
-    char value[256];float ox=0,row=100,ow=880;
-    (void)ox;(void)ow;(void)value;
+    char value[256];float x=0,y=100,w=880;
+    (void)x;(void)w;(void)value;
 """ + row + r"""
-    return row;
+    return y;
 }
 static int saves;
 static void save_settings(void) { saves++; }
@@ -140,7 +141,7 @@ int main(void) {
 
     /* One row directly below Always Run, and only there. */
     reset();running_speed=1;
-    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==133)==(tab==0 && i==6));
+    for(int tab=0;tab<3;tab++)for(int i=0;i<8;i++)assert((draw(tab,i)==140)==(tab==0 && i==6));
     const char* const names[]={"Normal","2×","4×","8×"};
     for(int i=0;i<4;i++) {
         assert(running_speed==speeds[i]);draw(0,6);
