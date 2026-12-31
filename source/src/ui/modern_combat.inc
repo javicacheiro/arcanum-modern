@@ -462,7 +462,7 @@ static const char* combat_allies_text(bool automatic)
  * not move the row, and Turn-Based stays where Real Time was. */
 static CombatRow combat_row(SDL_FRect content)
 {
-    const float gap = 3, inset = 7, height = 30;
+    const float gap = 3, inset = 7, height = TACTICAL_BOTTOM_CONTROL_HEIGHT;
     float text[4], total = 0, room = content.w - 3 * gap - 4 * inset - 0.5f;
     char end[160];
     text[0] = fmaxf(button_text_bounds(BUTTON_FONT, combat_allies_text(true)).w, button_text_bounds(BUTTON_FONT, combat_allies_text(false)).w);
