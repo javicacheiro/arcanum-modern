@@ -1255,6 +1255,18 @@ static float pad_inventory_tips(float right,float y,bool draw)
     return total;
 }
 
+/* The tactical maintained-spells panel occupies y=82..146. */
+static float pad_hints_top(void)
+{
+    return tactical_active()?154:top_bar_rect(0,0,0,TOP_BAR_SOURCE_HEIGHT).h+8;
+}
+
+/* Where the two rows of hints over the world end, or 0 without a controller. */
+static float pad_hints_bottom(void)
+{
+    return gamepad.active && gamepad.enabled && gamepad.device?pad_hints_top()+76:0;
+}
+
 static void pad_draw(void)
 {
     if(pad_screen()!=4)pad_collect_focus(); /* Dialogues collect before drawing the answers. */
@@ -1291,8 +1303,7 @@ static void pad_draw(void)
         return;
     }
     float x=(canvas_w-width)/2;
-    /* The tactical maintained-spells panel occupies y=82..146. */
-    float y=modal?8:tactical_active()?154:top_bar_rect(0,0,0,TOP_BAR_SOURCE_HEIGHT).h+8;
+    float y=modal?8:pad_hints_top();
     if(combat && SDL_HasRectIntersectionFloat(&selection,&(SDL_FRect){x,y,width,76}))
         y=selection.y+selection.h+6;
     if(modal)fill((SDL_FRect){x,y,width,40},(SDL_Color){12,9,7,220});
