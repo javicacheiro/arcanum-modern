@@ -230,7 +230,7 @@ Extract the generated ZIP into your writable Arcanum game folder, then run:
 ```
 
 If your archive tool discards executable permissions, restore them with
-`chmod +x arcanum-modern "Play Arcanum Renaissance.sh"`. The launcher accepts the same
+`chmod +x arcanum-modern ArcanumModern/hd/hd-media-helper "Play Arcanum Renaissance.sh"`. The launcher accepts the same
 arguments as `play.sh` and writes `modern-launch.log` in the game folder.
 
 ### macOS Apple Silicon
@@ -438,7 +438,7 @@ game/modern-ui/local-maps/
 ```
 
 The game offers to prepare missing maps at startup. Generation starts when
-the player accepts or selects **Options → Graphics → Clearer local maps**. The worker
+the player accepts or starts it from **Options → Graphics → Improved graphics → Manage files…**. The worker
 runs in an isolated folder under `modern-ui/.map-work/`, leaving saves
 out of the rendering process. It repairs missing or damaged tiles and rebuilds
 maps when source assets change. Finished maps become usable individually.

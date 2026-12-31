@@ -220,8 +220,8 @@ game files. Allow about **8 GB** for Arcanum and Vormantown, plus temporary
 working space. Choose **Play now** to use the original maps or **Skip and don’t
 ask again** to hide the prompt.
 
-Start or resume generation from **Options → Graphics → Clearer local maps**. Completed
-tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
+Start or resume generation from **Options → Graphics → Improved graphics → Manage
+files…**, under **Local maps**. Completed tiles are reused. If preparation fails, check `modern-ui/.map-work/generation.log`
 in the game folder.
 
 ### Unofficial Arcanum Patch (UAP)
@@ -454,8 +454,13 @@ your character centered or **Free** to pan manually. In turn-based combat,
 the camera follows the active character.
 
 Set **Replacement media** to **Originals only** to use the game's original
-portraits, inventory icons and cinematics. **When available** uses installed
-replacements by default.
+portraits, inventory icons, story slides and cinematics. **When available** uses
+installed replacements by default. The Renaissance death screen stays in both cases.
+
+Replacement story slides are PNG files in `modern-ui/hd-slides/`, named
+`<module>-<slide>.png` in lower case, for example `arcanum-tale.png` for `slide\Tale.bmp`
+of the main campaign. They need the proportions of the original, at most 4,096 pixels
+on a side. A file that cannot be used leaves the original slide.
 
 Turn on **Subtitles** in **Options → Visual effects and messages** for
 cinematics and ending slides. The game uses subtitles from the selected
@@ -584,7 +589,7 @@ to run it.
 
 ## Credits and licenses
 
-Arcanum was created by **Troika Games**. Renaissance is unofficial and includes
+Arcanum was created by **Troika Games** and published by **Sierra**. Renaissance is unofficial and includes
 no original game data in its standard packages.
 
 - **Arcanum Community Edition**, by **Alex Batalov and contributors**.
@@ -592,13 +597,14 @@ no original game data in its standard packages.
   [revision `a7ff41b300ef712f0e7d088183a3d08957110cdd`](https://github.com/alexbatalov/arcanum-ce/commit/a7ff41b300ef712f0e7d088183a3d08957110cdd).
   See the included [Sustainable Use License](source/LICENSE.md) and
   [engine provenance](source/README.md).
+- **Unofficial Arcanum Patch** by Drog Black Tooth, with hotfixes by Dergash.
 - **Arcanum Improved Descriptions (AID)**, by **SCARaw and contributors**, with
   French and Spanish translations for Renaissance.
   [original mod](https://www.nexusmods.com/arcanumofsteamworksandmagickobscura/mods/13),
   [source](https://github.com/SCARaw/Arcanum-Item-Description-Project),
   [MIT license](resources/aid/LICENSE.txt).
 - **Spanish translation** by Clan DLAN, with the V3 adaptation by L@Zar0.
-  Renaissance contributors adapted the translation for UAP and Dergash Hotfixes
+  Adraenor and contributors adapted the translation for UAP and Dergash Hotfixes
   and translated the new interface and campaign content. The [Spanish pack
   repository](https://github.com/adraenor/arcanum-renaissance-spanish-pack)
   includes the original notices and source checksums.
@@ -613,9 +619,15 @@ no original game data in its standard packages.
   edition by Play-It and [Spolszczenie Arcanum 1.7](https://www.moddb.com/mods/spolszczenie-arcanum) by Eselter.
 - [Japanese pack](https://github.com/adraenor/arcanum-renaissance-japanese-pack) based on
   [higesho's Japanese translation](https://higesho.github.io/arcanum-ja/)
-  ([original repository](https://github.com/higesho/arcanum-ja)). We adapted some wording
+  ([original repository](https://github.com/higesho/arcanum-ja)). Adraenor and contributors adapted some wording
   with permission and distribute the pack free of charge. Report issues to
   [Arcanum Renaissance](https://github.com/adraenor/arcanum-modern/issues).
+- **French localization** by the official team, with Philippe Tessier.
+  Adraenor adapted it for Renaissance.
+- **German localization** by the official translation and voice teams.
+  Adraenor adapted the pack from Drog Black Tooth for Renaissance.
+- **Czech localization** by Birdman and team, adapted for UAP by DDTerr
+  and for Renaissance by Ilya Nechay (ginkokun).
 - **Noto fonts and Japanese glyphs**: [SIL Open Font License](game/modern-ui/FONT-LICENSE.txt).
 - **FFmpeg**: LGPL 2.1 or later. Runtime packages include license notices;
   matching dependency sources and build scripts are distributed as separate
@@ -626,10 +638,13 @@ other bundled dependencies.
 
 ## Special thanks
 
-Thanks to [OliverCooperMirror](https://github.com/OliverCooperMirror),
+- **Project maintainer** — Adraenor
+- **Core contributor** — Ilya Nechay ([ginkokun](https://github.com/ginkokun))
+
+Thanks to javicacheiro, xojltoh, hwang207, 7guest, Arrjik, petrepatrasc,
+[OliverCooperMirror](https://github.com/OliverCooperMirror),
 [Seldon24](https://www.reddit.com/user/Seldon24),
-[LazarusHimself](https://www.reddit.com/user/LazarusHimself) and [SCARaw](https://www.reddit.com/user/SCARaw/) for helping find bugs
-and suggesting new features.
+[LazarusHimself](https://www.reddit.com/user/LazarusHimself) and [SCARaw](https://www.reddit.com/user/SCARaw/) for contributing code, testing the game and suggesting improvements.
 
 ## Contribute a translation
 

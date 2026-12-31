@@ -1100,6 +1100,12 @@ int main(int argc,char** argv)
     if (!font) return 1;
     // A missing second texture must not prevent use of the original Latin atlas.
     if (!cyrillic_font) SDL_Log("Launcher Cyrillic atlas unavailable; using fallback glyphs");
+    /* The launcher suggests a movie size for this screen. */
+    const SDL_DisplayMode* mode = check ? NULL : SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window));
+    if (mode) {
+        printf("display:%d:%d\n", (int)(mode->w * mode->pixel_density), (int)(mode->h * mode->pixel_density));
+        fflush(stdout);
+    }
     SDL_StartTextInput(window);
     if (pad_script) {
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
