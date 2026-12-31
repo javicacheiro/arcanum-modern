@@ -43,8 +43,9 @@ code = r'''
 typedef uint32_t Uint32;
 typedef struct {float x,y,w,h;} SDL_FRect;
 typedef struct {int unused;} SDL_Texture;
-typedef struct {stbtt_packedchar glyphs[GLYPH_COUNT];SDL_Texture* texture;float size,density;} NativeFont;
+''' + modern[modern.index('typedef struct NativeFont'):modern.index('typedef struct ArtTexture')] + r'''
 static NativeFont fonts[1];
+static unsigned char* book_font_data;
 typedef struct {int r,g,b,a;} SDL_Color;
 #define MUTED ((SDL_Color){0})
 static SDL_FRect frame;
@@ -62,6 +63,8 @@ static size_t SDL_strlcpy(char* dst,const char* src,size_t size)
 static size_t SDL_strlcat(char* dst,const char* src,size_t size)
 {size_t n=strlen(dst);return n+SDL_strlcpy(dst+n,src,size-n);}
 ''' + '\n'.join(line for line in bar.splitlines() if line.startswith('#define BOTTOM_BAR_')) + '\n' + '\n'.join((
+    function(modern, 'static bool credit_spacing_codepoint('),
+    function(modern, 'static void native_font_credit_coverage('),
     function(modern, 'static bool make_font('),
     function(bar, 'static SDL_FRect bottom_bar_rect('),
     text[text.index('typedef struct ButtonTextLayout'):text.index('static bool button_label(')],
@@ -87,6 +90,7 @@ int main(int argc,char** argv)
     FILE* file=fopen(argv[1],"rb");assert(file);
     assert(!fseek(file,0,SEEK_END));long bytes=ftell(file);assert(bytes>0);rewind(file);
     unsigned char* font=malloc((size_t)bytes);assert(font);
+    book_font_data=font;
     assert(fread(font,1,(size_t)bytes,file)==(size_t)bytes);fclose(file);
     const int screens[][2]={{1280,800},{960,720},{3440,1440}};
     for(size_t i=0;i<sizeof(screens)/sizeof(screens[0]);i++) {
