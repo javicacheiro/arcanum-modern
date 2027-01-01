@@ -321,13 +321,16 @@ off. Your save remembers both settings.
 During turns, the bar above the quick slots shows the action points of whoever acts:
 green stays after the action, orange is its cost, red is missing. A cost in brackets
 belongs to an action that is not possible; the panel says why in red.
+Moves, attacks, spells, and using or picking up something in the world show their cost
+first; skills and inventory items do not. With a controller, the cost is that of what
+**A / Cross** would do.
 
 During turns, pointing at an enemy shows your chance to hit on a **bullseye**, with a
 symbol for each condition that lowers it: low strength for the weapon, range,
 distance, cover, light, injuries, a blocked shot, or conflicting magick and
 technology. Move the pointer onto that panel to read what a symbol or the bullseye
-means; **Escape** returns to your character. Choose **Body, Head, Arm or Leg** there to aim every attack
-on that enemy until you choose again or the turn ends. With a controller, point at the
+means; **Escape** returns to your character. Choose **Body, Head, Arm or Leg** there to
+aim every attack on that enemy until you choose again or the turn ends. With a controller, point at the
 enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
 
 During turns, the **log** shows conversations and fights in the order they happened.
@@ -343,12 +346,6 @@ changing game difficulty. Automatic companions can switch weapons and spend
 their own supplies, including rare consumables. Recognized quest items and
 scripted items are excluded from automatic consumption. Use manual control
 to save a particular item for later.
-
-**Action points.** During turns, the panel keeps the action points of whoever acts while you point at
-something: orange is the cost of the action, green what remains and red what is missing.
-If the action is not possible, the panel says why. Moves, attacks, spells, and using or
-picking up something in the world show their cost first; skills and inventory items do
-not. With a controller, the cost is that of what **A / Cross** would do.
 
 **Maps and journal.** Drag with the left or middle mouse button to pan. Use **Note** to mark a spot by clicking or
 entering coordinates. In the journal, star a quest to mark it as a favorite
