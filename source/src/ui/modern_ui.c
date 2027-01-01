@@ -3924,7 +3924,7 @@ static void draw_quest_tracker(void)
 static bool hud_fixed_region(float x,float y)
 {
     if(hud_hidden)return false;
-    if(tactical_log_region(x,y))return true;
+    if(fight_log_region(x,y))return true;
     if(maintained_region(x,y) || party_region(x,y))return true;
     if(!tactical_active() && tracked_quest>=0 && *tracked_text && inside(quest_tracker_rect(),x,y))return true;
     if(tactical_active())return tactical_region(x,y);
@@ -4026,7 +4026,7 @@ static void draw_gameplay_hud(void)
         if(tactical_active())draw_tactical_hud();else draw_hud();
     }
     draw_maintained_spells();
-    if(hud && !journal && !panel)draw_tactical_log();
+    if(hud && !journal && !panel)draw_fight_log();
     draw_party();
     draw_quest_tracker();
     if(show_bars && tactical_active())draw_tactical_order_hint();
@@ -4423,7 +4423,7 @@ static bool handle_ui_event(SDL_Event* event)
     }
     if(!menu && panels_event(event))return true;
     if(!menu && party_event(event))return true;
-    if(!menu && !hud_hidden && hud && !journal && !native_panel() && tactical_log_event(event))return true;
+    if(!menu && !hud_hidden && hud && !journal && !native_panel() && fight_log_event(event))return true;
     if(combat_panel_escape(event))return true;
     if(world_zoom_event(event))return true;
     if(!menu && (!visible() || (!hud && !journal))) return false;
