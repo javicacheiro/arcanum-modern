@@ -35,20 +35,24 @@ static void hover_hold_set(int64_t object)
 }
 static SDL_FRect combat_points_rect(void);
 
+static float hover_panel_distance(void)
+{
+    SDL_FRect p=hover_hold.panel;
+    float dx=fmaxf(0,fmaxf(p.x-mouse_x,mouse_x-p.x-p.w)),dy=fmaxf(0,fmaxf(p.y-mouse_y,mouse_y-p.y-p.h));
+    return sqrtf(dx*dx+dy*dy);
+}
+
 int64_t modern_hover_hold(int64_t picked)
 {
     if(!combat_panel_active()){hover_hold.object=OBJ_HANDLE_NULL;return picked;}
     Uint64 now=SDL_GetTicks();
     TigRect rect;
-    /* A portrait in the initiative bar describes its opponent only while pointed at. */
-    int64_t portrait=modern_portrait_target();
-    if(portrait) {
-        hover_hold.object=OBJ_HANDLE_NULL;return portrait;
-    }
-    /* The right stick drops a locked target: hold it then, for the way to the panel. */
-    int64_t locked=pad_locked_portrait();
-    if(locked) {
-        hover_hold_set(locked);hover_hold.seen=now;return locked;
+    /* Leaving a portrait in the initiative bar, or dropping a locked target with the
+     * right stick, holds that opponent too, for the way to the panel. */
+    int64_t chosen=modern_portrait_target();
+    if(!chosen)chosen=pad_locked_portrait();
+    if(chosen) {
+        hover_hold_set(chosen);hover_hold.seen=now;hover_hold.distance=hover_panel_distance();return chosen;
     }
     int64_t aimed=modern_combat_subject();
     if(aimed) {
@@ -65,14 +69,12 @@ int64_t modern_hover_hold(int64_t picked)
         hover_hold.object=OBJ_HANDLE_NULL;
     }
     bool open=hover_hold.object && now-hover_hold.drawn<HOVER_SHOWN;
-    SDL_FRect p=hover_hold.panel;
-    float dx=fmaxf(0,fmaxf(p.x-mouse_x,mouse_x-p.x-p.w)),dy=fmaxf(0,fmaxf(p.y-mouse_y,mouse_y-p.y-p.h));
-    float distance=sqrtf(dx*dx+dy*dy);
+    float distance=hover_panel_distance();
     if(distance>0)hover_hold.behind=false;
     if(open && distance<hover_hold.distance-.5f)hover_hold.approached=now;
     hover_hold.distance=distance;
     if(open && hover_hold.explained && picked!=hover_hold.object) {
-        bool over=inside(p,mouse_x,mouse_y);
+        bool over=inside(hover_hold.panel,mouse_x,mouse_y);
         if(over && (!hover_hold.behind || !picked)) {
             hover_hold.seen=now;return hover_hold.object;
         }

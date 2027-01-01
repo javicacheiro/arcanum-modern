@@ -99,7 +99,7 @@ static bool tactical_active(void){return turn_based;}
 static bool hud_hidden;
 static bool elsewhere;static bool combat_panel_active(void){return !elsewhere;} /* Another log is on screen. */
 static void tactical_log_append(const char* text){(void)text;assert(turn_based);original_lines++;}
-''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
+''' + lines + '\n' + paragraph + bar_rect + 'static SDL_FRect combat_points_rect(void){return turn_based?(SDL_FRect){(canvas_w-640)/2,bottom_bar_rect(0,0,0,0).y-37,640,38}:(SDL_FRect){0};}\n' + storage + entries + panel + r'''
 static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_fight_log();}
 static SDL_FRect find(int action){
     for(int i=0;i<button_count;i++)if(buttons[i].action==action)return buttons[i].rect;
@@ -138,6 +138,14 @@ static void contents(void){
 }
 
 static void window_(void){
+    /* Nothing between the button, the points and the bar lets a click through. */
+    for(int turns=0;turns<2;turns++)for(canvas_w=1280;canvas_w<=1920;canvas_w+=320) {
+        turn_based=turns;realtime=!turns;tactical_log_open=false;
+        SDL_FRect b=fight_log_button(),points=combat_points_rect();float bar=bottom_bar_rect(0,0,0,0).y;
+        for(float y=b.y;y<bar;y+=.5f)for(float x=b.x;x<(turns?points.x:b.x+b.w);x+=.5f)assert(fight_log_region(x,y));
+        assert(!fight_log_region(b.x-1,b.y+5) && !fight_log_region(b.x+5,b.y-1) && !fight_log_region(b.x+5,bar+1));
+        if(!turns)assert(!fight_log_region(b.x+b.w+1,b.y+5));
+    }
     fresh();canvas_w=1600;scale_text(100);
     /* A fight always has the button, beside the action points; otherwise it appears with the first line. */
     turn_based=true;draw();assert(button_count==1 && find(1106).x+find(1106).w<(canvas_w-640)/2);modern_combat_log(1,"Dodge!");

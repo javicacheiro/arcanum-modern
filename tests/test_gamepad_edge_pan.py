@@ -81,6 +81,7 @@ static float mouse_x=800, mouse_y=450;
 static int direction;
 #define tactical_active() tactical
 #define pad_aiming() aiming
+#define pad_pointer_from_target() ((void)0)
 #define combat_input_actor() 1
 #define combat_critter_is_combat_mode_active(obj) false
 #define hud_region(x,y) false
