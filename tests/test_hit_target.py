@@ -355,9 +355,13 @@ int main(void)
     /* The interface hides whoever stands behind it, except the opponent of the portrait pointed at. */
     aim();on_hud=true;assert(at(800,320,4,16)==3);assert(!at(100,20,4,700));
     chosen=6;assert(at(100,20,6,16)==6);
-    /* That one replaces a held panel at once, and leaves nothing behind, even on the way to the panel. */
+    /* That one replaces a held panel at once, and is held for the way to the panel, past others too. */
     on_hud=false;chosen=0;aim();chosen=6;assert(at(100,20,6,16)==6 && !covers(0));
-    chosen=0;assert(!at(100,40,0,16));for(int i=0;i<20;i++)assert(!at(100+20*i,60+20*i,0,16));
+    chosen=0;for(int i=0;i<=26;i++)assert(at(100+27*i,40+21*i,i%3?0:4,16)==6);
+    assert(at(800,600,0,5000)==6 && covers(0) && combat_panel_held()==6);
+    /* Going elsewhere leaves it, and a portrait off screen is described only while pointed at. */
+    aim();chosen=6;at(100,20,6,16);chosen=0;at(100,10,0,16);assert(!at(100,5,0,700) && !covers(0));
+    aim();chosen=6;gone[6]=true;assert(at(100,20,6,16)==6);chosen=0;assert(!at(120,40,0,16));gone[6]=false;
     /* A target locked with the controller is held for the right stick's way to its panel. */
     aim();gamepad.active=parked=true;locked=6;assert(at(20,20,0,5000)==6 && !covers(0));
     locked=0;parked=false;for(int i=0;i<=26;i++)assert(at(20+30*i,20+22*i,0,16)==6);

@@ -43,7 +43,8 @@ enum {SDL_EVENT_KEY_DOWN=1,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_A};
 enum {HIT_LOC_TORSO,HIT_LOC_HEAD,HIT_LOC_ARM,HIT_LOC_LEG,ITEM_INV_LOC_WEAPON=0,TC_RANGE=0};
 typedef struct {int64_t actor,target,location;int kind,cost,range,count,chance;bool reachable,resources,skill_blocked,in_range,blocked,affordable;} ModernCombatPreview;
 static ModernCombatPreview tactical_preview;
-static struct {char text[64];uint64_t time;} combat_refusal;
+static struct {int64_t actor;char text[64];unsigned long long time;} combat_refusal;
+static uint64_t clock_now=100000;static uint64_t SDL_GetTicks(void){return clock_now;}
 static struct {bool active;} gamepad;
 static struct {int64_t object;SDL_FRect panel;} hover_hold;
 static float canvas_w=1600,canvas_h=900,mouse_x,mouse_y;
@@ -94,7 +95,7 @@ for name in ["int modern_aim_choice(int64_t target)", "static void combat_aim_se
              "static SDL_FRect combat_points_rect(void)", "static SDL_FRect combat_end_turn_rect(void)",
              "static bool combat_points_region(float x,float y)", "static int64_t combat_panel_held(void)",
              "static bool combat_panel_escape(const SDL_Event* event)", "static bool combat_refused(void)",
-             "static bool combat_cost_known(void)", "static const char* combat_reason(void)",
+             "static bool combat_cost_known(void)", "static const char* combat_refusal_shown(int64_t actor)", "static const char* combat_reason(void)",
              "static void draw_combat_cells(SDL_FRect r,int points,int maximum,int cost,bool refused,bool mine)",
              "static void draw_combat_cost(const ModernCombatPreview* p)"]:
     code += function(held if "\n" + name + "\n{" in held else panel, name)
@@ -104,7 +105,6 @@ code += function(intgame, "static int intgame_called_shot(int64_t target)")
 code += r"""
 typedef struct {struct {bool shown;} hit;} ModernDetails;
 enum {STAT_LEVEL,GOLD=0};
-static uint64_t clock_now=100000;static uint64_t SDL_GetTicks(void){return clock_now;}
 static ModernDetails wolf={{true}};static const ModernDetails* described;static bool message_on,hit_hint_visible;
 static char message_text[2000];static SDL_FRect combat_aim_rect;
 static char shown[5][2000];enum {SUBJECT,ACTOR,CENTER,NOTICE,WINDOW};
@@ -124,7 +124,7 @@ static int stat_level_get(int64_t o,int s){(void)o;(void)s;return 7;}
 static int datetime_current_hour(void){return 9;}
 static int datetime_current_minute(void){return 5;}
 """
-for name in ["static const char* combat_refusal_shown(void)", "static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)"]:
+for name in ["static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)"]:
     code += function(panel, name)
 code += r"""
 static void live(int place,const char* expected)
@@ -194,6 +194,12 @@ int main(void)
     tactical_preview.affordable=false;reason("2 AP short");
     tactical_preview.skill_blocked=true;reason("Firearms");assert(combat_refused() && !combat_cost_known());
 
+    /* A refused order is said for a moment, and only to the character it was given to. */
+    assert(!combat_refusal_shown(0));
+    combat_refusal.actor=1;combat_refusal.time=clock_now-1000;snprintf(combat_refusal.text,sizeof(combat_refusal.text),"2 AP > 0 AP");
+    assert(combat_refusal_shown(1) && !combat_refusal_shown(2));
+    combat_refusal.time=clock_now-4000;assert(!combat_refusal_shown(1));
+
     /* At the pointer the cost alone. With the interface hidden nothing else shows the chance or a refusal. */
     mouse_x=700;mouse_y=880;tactical_preview=fine();tactical_preview.chance=65;
     quoted("4 AP");assert(tactical_quote_rect.y+tactical_quote_rect.h<combat_points_rect().y);
@@ -207,6 +213,7 @@ int main(void)
     /* Real time: whoever is pointed at, or who leads. A refusal and a message are always readable. */
     live(ACTOR,"Level 7   ·   09:05");
     snprintf(combat_refusal.text,sizeof(combat_refusal.text),"No path");combat_refusal.time=clock_now;live(ACTOR,"!No path");
+    combat_refusal.actor=2;live(ACTOR,"Level 7   ·   09:05");combat_refusal.actor=1; /* Somebody else was refused. */
     described=&wolf;live(SUBJECT,"No path");clock_now+=4000;live(SUBJECT,"-");live(NOTICE,"");
     message_on=true;snprintf(message_text,sizeof(message_text),"You have received a curse!");live(NOTICE,message_text);live(SUBJECT,"-");
     memset(message_text,'x',400);message_text[400]=0;live(WINDOW,message_text);live(NOTICE,"");
@@ -264,4 +271,7 @@ over = tick[tick.index("if(!active){"):tick.index("tactical_was_active=false;ret
 assert "if(was_realtime && !combat_panel_active())tactical_log_open=false;" in tick
 assert "if(!realtime)combat_refusal.text[0]=0;" in over
 assert "tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;" in over and "combat_aim_clear();" in over
+# The next turn starts without the refusals of the last one.
+assert "if(combat_refusal.actor!=actor)combat_refusal.text[0]=0;" in tick[tick.index("if(actor!=tactical_actor){"):]
+assert "combat_refusal.actor=actor;" in function(combat, "void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required)")
 print("PASS: points, panel, refusals, called shots and Escape during turns")
