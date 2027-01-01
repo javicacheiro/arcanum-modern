@@ -125,8 +125,8 @@ void modern_combat_damage(int64_t target,int health,int fatigue,int poison)
     tactical_log_write(target,OBJ_HANDLE_NULL,text);
 }
 
-/* The last order the engine refused, for the panel. */
-static struct { char text[1024]; Uint64 time; } combat_refusal;
+/* The last order the engine refused, for the panel, and whose order it was. */
+static struct { int64_t actor; char text[1024]; Uint64 time; } combat_refusal;
 
 void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required)
 {
@@ -147,7 +147,7 @@ void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required
     Uint64 now=SDL_GetTicks();
     if(last_actor==actor && !strcmp(last_text,text) && now-last_time<750)return;
     last_actor=actor;last_time=now;SDL_strlcpy(last_text,text,sizeof(last_text));
-    if(combat_panel_active()){SDL_strlcpy(combat_refusal.text,text,sizeof(combat_refusal.text));combat_refusal.time=now;}
+    if(combat_panel_active()){SDL_strlcpy(combat_refusal.text,text,sizeof(combat_refusal.text));combat_refusal.actor=actor;combat_refusal.time=now;}
     else {SDL_strlcpy(message_text,text,sizeof(message_text));message_time=now;}
     char name[1024],from[1024],to[1024]="",line[4096];
     object_examine_display(actor,player_get_local_pc_obj(),name,sizeof(name));from_game(name,from,sizeof(from));
@@ -372,6 +372,7 @@ static void tactical_tick(void)
     if(actor!=tactical_actor){
         tactical_camera.moving=false;tactical_camera.unlock=0;
         tactical_actor=actor;tactical_preview_time=0;tactical_has_preview=false;
+        if(combat_refusal.actor!=actor)combat_refusal.text[0]=0; /* It is over with the turn. */
         selector=0;tactical_spell_page=0;
         if(!mainmenu_ui_is_active() && inven_ui_is_created())inven_ui_destroy();
         pending_action=-1;pressed_action=-1;button_count=0;

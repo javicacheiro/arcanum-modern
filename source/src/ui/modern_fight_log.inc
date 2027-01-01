@@ -8,6 +8,16 @@ static SDL_FRect fight_log_button(void)
     return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,164,30};
 }
 
+/* The gaps between the button, the points and the bar belong to the interface:
+ * a click that just misses the button must not send anybody there. */
+static SDL_FRect fight_log_button_area(void)
+{
+    SDL_FRect r=fight_log_button(),points=combat_points_rect();
+    if(points.w>0)r.w=fmaxf(r.w,points.x-r.x);
+    r.h=fmaxf(r.h,bottom_bar_rect(0,0,0,0).y-r.y);
+    return r;
+}
+
 static SDL_FRect fight_log_sized(SDL_FRect bar,float bottom);
 static SDL_FRect fight_log_rect(void)
 {
@@ -21,7 +31,7 @@ static SDL_FRect fight_log_rect(void)
 static bool fight_log_region(float x,float y)
 {
     return fight_log_active() && ((tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
-        || inside(fight_log_button(),x,y));
+        || inside(fight_log_button_area(),x,y));
 }
 
 /* Whoever stands behind the open window is not outlined over its text. */

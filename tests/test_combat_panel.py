@@ -43,7 +43,8 @@ enum {SDL_EVENT_KEY_DOWN=1,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_A};
 enum {HIT_LOC_TORSO,HIT_LOC_HEAD,HIT_LOC_ARM,HIT_LOC_LEG,ITEM_INV_LOC_WEAPON=0,TC_RANGE=0};
 typedef struct {int64_t actor,target,location;int kind,cost,range,count,chance;bool reachable,resources,skill_blocked,in_range,blocked,affordable;} ModernCombatPreview;
 static ModernCombatPreview tactical_preview;
-static struct {char text[64];} combat_refusal;
+static struct {int64_t actor;char text[64];unsigned long long time;} combat_refusal;
+static unsigned long long SDL_GetTicks(void){return 10000;}
 static struct {bool active;} gamepad;
 static struct {int64_t object;SDL_FRect panel;} hover_hold;
 static float canvas_w=1600,canvas_h=900,mouse_x,mouse_y;
@@ -93,7 +94,7 @@ for name in ["int modern_aim_choice(int64_t target)", "static void combat_aim_se
              "static SDL_FRect combat_points_rect(void)", "static SDL_FRect combat_end_turn_rect(void)",
              "static bool combat_points_region(float x,float y)", "static int64_t combat_panel_held(void)",
              "static bool combat_panel_escape(const SDL_Event* event)", "static bool combat_refused(void)",
-             "static bool combat_cost_known(void)", "static const char* combat_reason(void)",
+             "static bool combat_cost_known(void)", "static const char* combat_refusal_shown(int64_t actor)", "static const char* combat_reason(void)",
              "static void draw_combat_cells(SDL_FRect r,int points,int maximum,int cost,bool refused,bool mine)",
              "static void draw_combat_cost(const ModernCombatPreview* p)"]:
     code += function(held if "\n" + name + "\n{" in held else panel, name)
@@ -164,6 +165,12 @@ int main(void)
     tactical_preview.affordable=false;reason("2 AP short");
     tactical_preview.skill_blocked=true;reason("Firearms");assert(combat_refused() && !combat_cost_known());
 
+    /* A refused order is said for a moment, and only to the character it was given to. */
+    assert(!combat_refusal_shown(0));
+    combat_refusal.actor=1;combat_refusal.time=9000;snprintf(combat_refusal.text,sizeof(combat_refusal.text),"2 AP > 0 AP");
+    assert(combat_refusal_shown(1) && !combat_refusal_shown(2));
+    combat_refusal.time=6000;assert(!combat_refusal_shown(1));
+
     /* At the pointer the cost alone. With the interface hidden nothing else shows the chance or a refusal. */
     mouse_x=700;mouse_y=880;tactical_preview=fine();tactical_preview.chance=65;
     quoted("4 AP");assert(tactical_quote_rect.y+tactical_quote_rect.h<combat_points_rect().y);
@@ -221,4 +228,7 @@ assert aim.startswith("action>=COMBAT_AIM_ACTION && action<COMBAT_AIM_ACTION+4){
 tick = function(combat, "static void tactical_tick(void)")
 over = tick[tick.index("if(!active){"):tick.index("tactical_was_active=false;return;")]
 assert "tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;" in over and "combat_aim_clear();" in over
+# The next turn starts without the refusals of the last one.
+assert "if(combat_refusal.actor!=actor)combat_refusal.text[0]=0;" in tick[tick.index("if(actor!=tactical_actor){"):]
+assert "combat_refusal.actor=actor;" in function(combat, "void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required)")
 print("PASS: points, panel, refusals, called shots and Escape during turns")
