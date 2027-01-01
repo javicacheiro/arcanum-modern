@@ -67,10 +67,13 @@ static bool native_menu(void){return true;}
 static int mainmenu_ui_window_type_get(void){return MM_WINDOW_OPTIONS;}
 static const char* SDL_GetKeyName(int key){static char n[2];n[0]=(char)(key-32);return n;}
 static int rows[64],row_count,next_page,headings,fixed_rows;static float lowest;static const char* title="";static const char* fixed[64];
+enum {MENU_ROW=40,MENU_CONTROL=34,MENU_VALUE=448};static const float canvas_w=1440;
 static float option_label_width(float w){return w/2;}
+static SDL_FRect option_control(float x,float y,float w,float width){return (SDL_FRect){x+option_label_width(w),y+3,width,MENU_CONTROL};}
+static void menu_pager(float center,float y,int less,int more,int page,int pages){(void)center;(void)y;assert(less==419 && more==420);next_page=page+1<pages;}
 static void option_row(float x,float y,float w,const char* t,bool e){(void)x;(void)w;(void)e;title=t;lowest=y;}
 static void option_section(float x,float y,float w,const char* t){(void)x;(void)w;assert(*t);headings++;lowest=y;}
-static void option_fixed(SDL_FRect r,const char* t){assert(r.w>=228 && r.w<=450 && r.w>=10*strlen(t));assert(*t && *title);fixed[fixed_rows++]=title;}
+static void option_fixed(SDL_FRect r,const char* t){assert(r.w==MENU_VALUE && r.w>=10*strlen(t));assert(*t && *title);fixed[fixed_rows++]=title;}
 static const char* game_text(const char* t){return t;}
 static const char* menu_text(int i){(void)i;return "Game";}
 static const char* modern_intgame_text(int i){(void)i;return "Inventory";}
@@ -80,7 +83,7 @@ static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
 static void option_tab(SDL_FRect r,int action,const char* t,bool open,bool e){option_button(r,action,t,open,e);}
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
-static void draw_pad_options(float x,float y,float w){(void)x;(void)y;(void)w;}
+static void draw_pad_options(float x,float y,float w,float foot){(void)x;(void)y;(void)w;(void)foot;}
 static bool pad_options_action(int a){(void)a;return false;}
 static float fminf_(float a,float b){return a<b?a:b;}
 #define fminf fminf_
@@ -95,7 +98,7 @@ label=keys[keys.index('static const char* key_label(int i)'):]
 for binding,english in (('PREVIOUS','Previous party member'),('NEXT','Next party member')):
     line=next(x for x in label.splitlines() if 'KB_PARTY_'+binding in x)
     assert line.endswith('"'+english+'");'),line
-assert 'option_button(r,key_action(i),' in function(keys,'draw_key_options')
+assert 'option_button(option_control(x,yy,w,MENU_VALUE),key_action(i),' in function(keys,'draw_key_options')
 code=prelude+keys[keys.index('enum {KB_'):keys.index('static const char* tr(')]
 code+='\n'.join(function(keys,n) for n in ['key_default','key_drop_repeated','key_clear_shadowed','key_reset_defaults','key_is_shift','key_is_modifier','key_is_digit','key_chord','key_symbol_name','key_name','key_slot_name','key_group_label','key_fixed_label','key_fixed_name','key_save','key_allowed','key_allowed_for','key_test_build_id','key_load','key_assign','key_options_event','draw_key_options','key_options_action'])
 # The shoulder buttons of a controller turn the pages before they leave the tab.
@@ -195,8 +198,8 @@ static void options_pages(void){
     int seen[KB_COUNT]={0};
     assert(key_options_action(418));
     for(key_page=0,next_page=1;next_page;) {
-        row_count=0;draw_key_options(0,0,900);
-        assert(headings>=1 && row_count+headings<=KEY_ROWS_PER_PAGE && lowest<=190+9*40+5);
+        row_count=0;draw_key_options(0,0,900,576);
+        assert(headings>=1 && row_count+headings<=KEY_ROWS_PER_PAGE && lowest<=44+9*40);
         headings=0;
         for(int i=0;i<row_count;i++)seen[rows[i]]++;
         if(next_page)assert(key_options_action(420));
@@ -207,9 +210,9 @@ static void options_pages(void){
     for(int i=0;i<fixed_rows;i++)for(int j=0;j<i;j++)assert(strcmp(fixed[i],fixed[j]));
     for(int i=KF_FIRST;i<KF_END;i++){assert(*key_fixed_label(i) && *key_fixed_name(i));}
     int last=key_page,turned=0;key_edit=-1;
-    while(pad_shoulder(-1)){turned++;row_count=fixed_rows=0;draw_key_options(0,0,900);}
+    while(pad_shoulder(-1)){turned++;row_count=fixed_rows=0;draw_key_options(0,0,900,576);}
     assert(!key_page && turned==last);
-    while(pad_shoulder(1)){turned--;row_count=fixed_rows=0;draw_key_options(0,0,900);}
+    while(pad_shoulder(1)){turned--;row_count=fixed_rows=0;draw_key_options(0,0,900,576);}
     assert(key_page==last && !turned);
     assert(key_options_action(541) && key_page==last && key_options_action(540) && key_page==last-1);
     key_edit=KB_MAP;assert(key_options_action(541) && key_page==last-1 && key_edit==KB_MAP);key_edit=-1;

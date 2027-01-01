@@ -16,9 +16,10 @@ settings = re.sub(r'^#include .*\n', '', (root / "game/settings.h").read_text(en
 key = re.search(r'^#define MODERN_COMBAT_END_KEY .*\n', (root / "game/gamelib.h").read_text(encoding="utf-8"), re.M).group()
 register = re.search(r'^ *settings_register\(&settings, MODERN_COMBAT_END_KEY.*\n', gamelib, re.M).group()
 assert gamelib.index("settings_load(&settings);") < gamelib.index(register)
-actions = re.search(r"^enum \{\n    OPTIONS_GAME_HELP_FOOTER[^}]*\};\n", ui, re.M).group()
-row = ui[ui.index("            if(options_tab==0 && i==5) {"):]
-row = row[:row.index("\n            }\n") + 15]
+actions = re.search(r"^enum \{\n    OPTIONS_PREVIOUS_PAGE_ACTION[^}]*\};\n", ui, re.M).group()
+row = re.search(r"^    y = option_explained\([^;]*COMBAT_END_LESS_ACTION,[^;]*;\n", ui, re.M).group()
+yes_no = ui[ui.index("static const char* option_yes_no(bool on)\n{"):]
+yes_no = yes_no[:yes_no.index("\n}\n") + 3]
 action = ui[ui.index("    case COMBAT_END_LESS_ACTION:\n    case COMBAT_END_MORE_ACTION:"):]
 action = action[:action.index("        break;\n") + 15]
 main = (root / "main.c").read_text(encoding="utf-8")
@@ -115,16 +116,17 @@ typedef struct { int num; const char* str; } MesFileEntry;
 static int option_boolean_file = 3;
 static bool mes_search(int file, MesFileEntry* entry) { assert(file == 3); entry->str = entry->num ? "On" : "Off"; return true; }
 static const char* game_text(const char* text) { return text; }
-static struct { int rows; const char* label; const char* value; int left, right; bool less, more, enabled; float y; } shown;
-static void option_choice(float x, float y, float w, const char* label, const char* value,
-    int left, int right, bool less, bool more, bool enabled)
-{ (void)x; (void)w; shown.rows++; shown.y = y; shown.label = label; shown.value = value; shown.left = left; shown.right = right;
-  shown.less = less; shown.more = more; shown.enabled = enabled; }
-static float draw(int options_tab, int i)
+static struct { int rows; const char* label; const char* value; int action; bool enabled; } shown;
+static float option_explained(float x, float y, float w, const char* label, int action, const char* value, bool available, const char* help, float size)
+{ (void)x; (void)w; assert(size == 1 && *help); shown.rows++; shown.label = label; shown.value = value; shown.action = action; shown.enabled = available; return y; }
+""" + yes_no + r"""
+static void draw(void)
 {
-    float ox = 0, row = 100, ow = 880; (void)ox; (void)ow;
+    const char* helps[] = { "", "Help" };
+    float x = 0, y = 100, w = 880, size = 1;
+    bool alone = !tig_net_is_active();
 """ + row + r"""
-    return row;
+    (void)y;
 }
 static void act(int type, int options_tab, int action)
 {
@@ -134,21 +136,21 @@ static void act(int type, int options_tab, int action)
 }
 static void menu(void)
 {
-    /* One row below the other combat settings, and only there. On by default. */
-    for (int tab = 0; tab < 3; tab++) for (int i = 0; i < 8; i++) assert((draw(tab, i) == 131) == (tab == 0 && i == 5));
-    assert(shown.rows == 1 && shown.y == 100 && !strcmp(shown.label, "Combat ends automatically") && !strcmp(shown.value, "On"));
-    assert(shown.left == COMBAT_END_LESS_ACTION && shown.right == COMBAT_END_MORE_ACTION && shown.less && shown.more && shown.enabled);
-    /* Either arrow changes it, and it is kept for the next start. */
+    /* A button with an explanation on the second Game page. On by default. */
+    draw();
+    assert(shown.rows == 1 && !strcmp(shown.label, "Combat ends automatically") && !strcmp(shown.value, "On"));
+    assert(shown.action == COMBAT_END_LESS_ACTION && shown.enabled);
+    /* It changes with each press, and it is kept for the next start. */
     for (int i = 0; i < 4; i++) {
-        act(MM_WINDOW_OPTIONS, 0, i < 2 ? COMBAT_END_MORE_ACTION : COMBAT_END_LESS_ACTION);
+        act(MM_WINDOW_OPTIONS, 0, COMBAT_END_LESS_ACTION);
         settings_exit(&settings); option_start();
         assert(settings_get_value(&settings, MODERN_COMBAT_END_KEY) == i % 2);
-        draw(0, 5); assert(!strcmp(shown.value, i % 2 ? "On" : "Off"));
+        draw(); assert(!strcmp(shown.value, i % 2 ? "On" : "Off"));
     }
     act(MM_WINDOW_OPTIONS, 1, COMBAT_END_LESS_ACTION); act(MM_WINDOW_OPTIONS + 1, 0, COMBAT_END_LESS_ACTION);
-    network = true; act(MM_WINDOW_OPTIONS, 0, COMBAT_END_LESS_ACTION); draw(0, 5); network = false;
-    assert(!shown.less && !shown.more && !shown.enabled && settings_get_value(&settings, MODERN_COMBAT_END_KEY) == 1);
-    option_boolean_file = MES_FILE_HANDLE_INVALID; draw(0, 5); assert(!strcmp(shown.value, "Yes"));
+    network = true; act(MM_WINDOW_OPTIONS, 0, COMBAT_END_LESS_ACTION); draw(); network = false;
+    assert(!shown.enabled && settings_get_value(&settings, MODERN_COMBAT_END_KEY) == 1);
+    option_boolean_file = MES_FILE_HANDLE_INVALID; draw(); assert(!strcmp(shown.value, "Yes"));
 }
 static void run(int ms) { for (int t = 0; t < ms; t += 50) { now += 50; modern_combat_end_tick(); } }
 static void start(bool tb)

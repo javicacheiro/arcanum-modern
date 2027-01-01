@@ -22,10 +22,12 @@ assert 0 < handler.index("case SDL_SCANCODE_F7:") < handler.index("case SDL_SCAN
 start = ui.index("    case PAUSE_QUICK_SAVE_ACTION:case PAUSE_QUICK_LOAD_ACTION:")
 action = ui[start:ui.index("        break;\n", start) + 15]
 assert "pause_quick_tick();" in function("void modern_ui_tick(void)")
-state = ui[ui.index("enum { PAUSE_QUICK_SAVE_ACTION"):ui.index("static void pause_quick_buttons(")]
+windows = (root / "ui/modern_menu_windows.inc").read_text(encoding="utf-8")
+state = ui[ui.index("enum { PAUSE_QUICK_SAVE_ACTION"):ui.index("static const char* pause_quick_label(")]
 
 code = r"""
 #include <assert.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -38,25 +40,25 @@ typedef struct {int button_handle,field_10;} MainMenuButtonInfo;
 typedef struct {int num,num_buttons;MainMenuButtonInfo buttons[8];} MainMenuWindowInfo;
 typedef struct {int type;struct {struct {int scancode,key;bool pressed;} keyboard;} data;} TigMessage;
 static MainMenuWindowInfo info={.num=300,.num_buttons=5};
-static float canvas_w=1600,canvas_h=900;static void *renderer;static SDL_Texture* single_player_texture;
 static bool tutorial_available,tutorial,active,ornate=true;static int continued,sent,scancode,key;static bool pressed_state;
 static struct {SDL_FRect r;int action;bool enabled;} drawn[16];static int count;
-static SDL_Texture* menu_board_plain;static bool draw_menu_scene(SDL_Texture* board){(void)board;return false;}
+static void menu_short_board(const char* title){(void)title;}
+#define MENU_BOARD_LABEL 34
+static float menu_board_label_width(void){return 300;}
+static float menu_label_scale(const char* label,float size,float width){(void)size;(void)width;assert(*label);return label[0]=='Q'?.8f:1;}
+static float smallest;
 static bool ornate_menu_style(void){return ornate;}
 static MainMenuWindowInfo* sub_5496C0(int t){(void)t;return &info;}
 static SDL_FRect main_menu_bounds(void){return (SDL_FRect){0,0,1600,900};}
-static void fill(SDL_FRect r,SDL_Color c){(void)r;(void)c;}
-static void SDL_RenderTexture(void* a,void* b,void* c,void* d){(void)a;(void)b;(void)c;(void)d;}
 static const char* menu_text(int n){(void)n;return "x";}
 static const char* tr(const char* f,const char* e){(void)f;return e;}
-static void main_menu_label(SDL_FRect r,const char* t,int c,bool p,bool title){(void)r;(void)t;(void)c;(void)p;(void)title;}
-static void menu_button(SDL_FRect r,int a,const char* t,bool e){assert(*t);drawn[count].r=r;drawn[count].action=a;drawn[count++].enabled=e;}
+static void menu_board_button(SDL_FRect r,int a,const char* t,float size,bool e){assert(*t);smallest=size;drawn[count].r=r;drawn[count].action=a;drawn[count++].enabled=e;}
 static void tig_button_is_hidden(int h,bool* hidden){(void)h;*hidden=false;}
 static bool modern_tutorial_active(void){return tutorial;}
 static bool mainmenu_ui_is_active(void){return active;}
 static void modern_mainmenu_activate(int i){continued=i;active=false;}
 static void tig_message_enqueue(TigMessage* m){assert(m->type==TIG_MESSAGE_KEYBOARD);sent++;scancode=m->data.keyboard.scancode;key=m->data.keyboard.key;pressed_state=m->data.keyboard.pressed;}
-""" + state + function("static void pause_quick_buttons(SDL_FRect rect,float pitch)") + function("static bool draw_navigation_menu(MainMenuWindowType type)") \
+""" + state + windows[windows.index("static SDL_FRect menu_board_row("):windows.index("static void menu_board_button(")] + function("static const char* pause_quick_label(bool load)") + function("static SDL_FRect pause_board_row(int row)") + function("static bool draw_navigation_menu(MainMenuWindowType type)") \
     + function("static void pause_quick_tick(void)") + r"""
 static void act(int type,int action)
 {
@@ -73,7 +75,9 @@ int main(void)
         assert(drawn[i].action==order[i] && drawn[i].enabled && drawn[i].r.x==drawn[0].r.x && drawn[i].r.h==drawn[0].r.h);
         if(i)assert(drawn[i].r.y>=drawn[i-1].r.y+drawn[i-1].r.h);
     }
-    float unit=1600/1672.f;assert(drawn[0].r.y>=245*unit && drawn[6].r.y+drawn[6].r.h<=772*unit);
+    float unit=1600/1672.f;assert(smallest==.8f);
+    /* Below the title's divider and above the lower frame of the board. */
+    assert(drawn[0].r.y>=240*unit && drawn[6].r.y+drawn[6].r.h<=740*unit);
     count=0;tutorial=true;draw_navigation_menu(MM_WINDOW_MAINMENU_IN_PLAY);assert(!drawn[1].enabled && drawn[2].enabled);tutorial=false;
     /* Other menus, also the one of someone else's turn, are unchanged. */
     count=0;info.num_buttons=3;draw_navigation_menu(MM_WINDOW_MAINMENU_IN_PLAY_LOCKED);assert(count==3 && drawn[0].action==502);
@@ -93,5 +97,5 @@ with tempfile.TemporaryDirectory(prefix="arcanum-pause-quick-") as folder:
     path = Path(folder)
     (path / "test.c").write_text(code, encoding="utf-8")
     subprocess.run([*shlex.split(os.environ.get("CC", "cc")), "-std=c17", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
-                    str(path / "test.c"), "-o", str(path / "test")], check=True)
+                    str(path / "test.c"), "-lm", "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], check=True)

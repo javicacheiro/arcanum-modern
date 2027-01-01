@@ -35,7 +35,9 @@ owner = function(bottom, "static int64_t bottom_bar_ammo_owner(int64_t actor)")
 ammo = function(bottom, "static void bottom_bar_ammo(int64_t owner,bool combat)")
 panel = (ui / "modern_combat_panel.inc").read_text(encoding="utf-8")
 hover = function(panel, "static void hover_description(const ModernDetails* detail,const char* separator,char* description,size_t capacity)")
-hover += function(panel, "static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)")
+hover = function(bottom, """static void draw_hover_text(const ModernDetails* detail, int font, float step,
+    const char* text, SDL_FRect rect, int offset, bool has_title)""") + hover
+hover += function(panel, "static void draw_panel_text(const ModernDetails* detail,SDL_FRect text,float line_height)")
 paragraph = function(main, "static int text_paragraph(int font,float line_height,const char* text,SDL_FRect rect,int offset,SDL_Color color,bool align_center)")
 order_rect = function(combat, "static SDL_FRect tactical_order_rect(int column)")
 order_hint = function(combat, "static void draw_tactical_order_hint(void)")
@@ -56,6 +58,7 @@ code = r"""
 #define SDL_min(a,b) ((a)<(b)?(a):(b))
 #define SDL_strlcpy(d,s,n) snprintf(d,n,"%s",s)
 #define OBJ_HANDLE_NULL 0
+#define GAME_TEXT_PRESENTATION_CAPACITY 8192
 #define ITEM_INV_LOC_WEAPON 1004
 #define TIG_ART_AMMO_TYPE_COUNT 4
 typedef uint64_t Uint64;
@@ -121,7 +124,7 @@ static bool seen(ModernDetails* d,int rows,const char* text)
 {
     bool found=false;
     for(int i=0;i<12;i++) {
-        drawn[0]=0;now+=1750;draw_hover_text(d,(SDL_FRect){0,0,300,rows*27.0f+3},27);
+        drawn[0]=0;now+=1750;draw_panel_text(d,(SDL_FRect){0,0,300,rows*27.0f+3},27);
         assert(!strncmp(drawn,"Wood Chest\n",11)); /* the name never goes away */
         int count=0;for(const char* p=drawn;*p;p++)count+=*p=='\n';
         assert(count<=rows);

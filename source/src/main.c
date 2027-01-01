@@ -482,7 +482,11 @@ void main_loop(void)
             continue;
         }
         tig_ping();
-        gamelib_ping();
+        if (!gamelib_ping()) {
+            mainmenu_ui_recover_map_failure();
+            if (!mainmenu_ui_handle()) return;
+            continue;
+        }
         modern_combat_end_tick();
         modern_autosave_tick();
         modern_follow_camera_tick();
@@ -567,7 +571,11 @@ void main_loop(void)
                             if (wmap_ui_is_created()) {
                                 wmap_ui_close();
                                 tig_ping();
-                                gamelib_ping();
+                                if (!gamelib_ping()) {
+                                    mainmenu_ui_recover_map_failure();
+                                    if (!mainmenu_ui_handle()) return;
+                                    break;
+                                }
                                 iso_redraw();
                                 tig_window_display();
                             }
