@@ -333,11 +333,6 @@ means; **Escape** returns to your character. Choose **Body, Head, Arm or Leg** t
 aim every attack on that enemy until you choose again or the turn ends. With a controller, point at the
 enemy or select them with R3, move the right stick to the panel and press **A / Cross**.
 
-During turns, the **log** shows conversations and fights in the order they happened.
-It is not part of a save: it starts empty when a game is loaded. Drag its
-borders to resize it. With a controller, point at a border with the right stick, hold
-**A / Cross** and move the stick.
-
 The **Combat log** shows conversations and fights in the order they happened, while
 exploring and in both kinds of combat. Its button appears above the bar once there is
 something to read. It is not part of a save: it starts empty when a game is loaded.
