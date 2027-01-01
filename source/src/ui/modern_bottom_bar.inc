@@ -297,7 +297,6 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
     } else top_bar_native_button(bottom_bar_rect(1774,258,134,136),8,471,true,available);
 
     draw_art(474,bottom_bar_rect(163,193,82,62),true);
-
     /* During turns the purse is the hero's, whoever is acting. */
     char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(combat?player_get_local_pc_obj():pc));
     bottom_bar_number(gold,bottom_bar_rect(245,198,175,51));
