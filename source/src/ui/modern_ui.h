@@ -7,6 +7,8 @@
 #include <SDL3/SDL_render.h>
 #include "tig/text_encoding.h"
 
+#define MODERN_TRANSPARENT_DIALOGUE_KEY "modern transparent dialogue"
+
 typedef struct ModernCombatPreview {
     int64_t actor, target, location;
     int kind, cost, step_cost, chance, radius, count, range, fatigue_cost;
@@ -157,6 +159,7 @@ enum {MODERN_HIT_STRENGTH,MODERN_HIT_RANGE,MODERN_HIT_DISTANCE,MODERN_HIT_COVER,
     MODERN_HIT_INJURY,MODERN_HIT_BLOCKED,MODERN_HIT_INTERFERENCE,MODERN_HIT_COUNT};
 typedef struct ModernDetails {
     int count, icon, portrait;
+    bool empty_container;
     int bar_count,bar_values[2],bar_kinds[2],bar_lines[2];
     int extra_count,extra_icons[4];
     /* Set only for an attack target: the native bullseye and its symbols. */
