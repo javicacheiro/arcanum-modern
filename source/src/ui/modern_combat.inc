@@ -426,7 +426,7 @@ static void draw_tactical_preview(void)
     char detail[512]="";
     if(p->skill_blocked) {
         char raw[256];
-        if(intgame_firearms_requirement(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))
+        if(intgame_weapon_refused(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))
             from_game(raw,detail,sizeof(detail));
     } else if(!p->in_range)SDL_strlcat(detail,tactical_text(TC_RANGE),sizeof(detail));
     else if(!p->reachable)SDL_strlcat(detail,tactical_text(TC_BLOCKED),sizeof(detail));
