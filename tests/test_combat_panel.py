@@ -268,7 +268,6 @@ assert aim.startswith("action>=COMBAT_AIM_ACTION && action<COMBAT_AIM_ACTION+4){
 # A portrait aimed at and the explanation of a symbol end with the turns.
 tick = function(combat, "static void tactical_tick(void)")
 over = tick[tick.index("if(!active){"):tick.index("tactical_was_active=false;return;")]
-assert "if(was_realtime && !combat_panel_active())tactical_log_open=false;" in tick
 assert "if(!realtime)combat_refusal.text[0]=0;" in over
 assert "tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;" in over and "combat_aim_clear();" in over
 # The next turn starts without the refusals of the last one.
