@@ -67,7 +67,7 @@ static size_t SDL_strlcat(char* dst,const char* src,size_t size)
     function(modern, 'static void native_font_credit_coverage('),
     function(modern, 'static bool make_font('),
     function(bar, 'static SDL_FRect bottom_bar_rect('),
-    text[text.index('typedef struct ButtonTextLayout'):text.index('static bool button_label(')],
+    text[text.index('typedef struct ButtonTextLayout'):text.index('static float button_label_scale(')],
     'static bool tactical_active(void) {return true;}',
     function(log, 'static SDL_FRect fight_log_button('),
     function(combat, 'static void draw_tactical_round('),

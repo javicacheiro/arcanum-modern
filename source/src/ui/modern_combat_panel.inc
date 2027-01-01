@@ -169,7 +169,7 @@ static void hover_description(const ModernDetails* detail,const char* separator,
 
 /* The name stays while a longer description cycles below it: a value such as
  * "89/100" says nothing alone. Short lines share a row before cycling. */
-static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)
+static void draw_panel_text(const ModernDetails* detail,SDL_FRect text,float line_height)
 {
     char description[40100];
     int visible=SDL_max(1,(int)(text.h/line_height+0.01f));
@@ -191,8 +191,8 @@ static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float lin
     char inspected[45000];snprintf(inspected,sizeof(inspected),"%s\n%s",detail->title,description);
     if(strcmp(previous,inspected)){SDL_strlcpy(previous,inspected,sizeof(previous));since=SDL_GetTicks();}
     int offset=rows>body?((SDL_GetTicks()-since)/3500)%((rows+body-1)/body)*body:0;
-    text_paragraph(0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
-        (body+0.01f)*line_height},offset,GOLD,false);
+    draw_hover_text(detail,0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
+        (body+0.01f)*line_height},offset,false);
 }
 
 static const ModernDetails* combat_panel_details(void)
@@ -294,7 +294,7 @@ static void draw_combat_subject(const ModernDetails* details,const char* reason,
         /* Items and long descriptions fill their rows and cycle, like everywhere else. */
         float k=fminf(1,row/text_line_height()),rows=details->bar_count?2:4;
         SDL_GetRenderScale(renderer,&sx,&sy);SDL_SetRenderScale(renderer,sx*k,sy*k);
-        draw_hover_text(details,(SDL_FRect){r.x/k,r.y/k,r.w/k,rows*row/k},row/k);
+        draw_panel_text(details,(SDL_FRect){r.x/k,r.y/k,r.w/k,rows*row/k},row/k);
         SDL_SetRenderScale(renderer,sx,sy);
     }
     for(int i=0;i<details->bar_count;i++)

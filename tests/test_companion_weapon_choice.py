@@ -203,6 +203,7 @@ static void drop(int64_t i) { take(i); modern_weapon_choice_moved(i,0); o[i].par
 static bool sub_464C50(int64_t c,int slot) {
     int64_t i=item_wield_get(c,slot); if(i){ if(o[i].stuck) return false; take(i); put(i,c,0); } return true;
 }
+static int64_t dog; static bool item_is_party_dog(int64_t c) { return c==dog; }
 static bool item_wield_set(int64_t i,int slot) {
     int64_t c=o[i].parent,old=item_wield_get(c,slot);
     if(old==i) return true;
@@ -275,6 +276,10 @@ int main(int argc,char** argv) {
     assert(think(GUARD,ENEMY)==RIFLE && !modern_weapon_choice_pending(GUARD,ENEMY));
     assert(modern_weapon_choice(GUARD,ENEMY,&w)==MODERN_WEAPON_AUTOMATIC && !path_calls);
     expert_plan(GUARD,ENEMY); assert(planned==4 && !offers(AXE) && offers(SWORD) && offers(PISTOL));
+
+    /* Dog equips nothing by himself, not even a weapon chosen before that rule. */
+    scene(); dog=GUARD; assert(!think(GUARD,ENEMY)); dog=0;
+    scene(); equip(SWORD); take(SWORD); put(SWORD,GUARD,0); dog=GUARD; assert(!think(GUARD,ENEMY)); dog=0;
 
     /* A choice survives bag changes. */
     scene(); equip(SWORD); assert(modern_weapon_choice_marked(SWORD) && !modern_weapon_choice_marked(AXE));

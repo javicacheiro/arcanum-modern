@@ -615,6 +615,15 @@ bool item_transfer(int64_t item_obj, int64_t critter_obj)
     return item_transfer_ex(item_obj, critter_obj, -1);
 }
 
+/* Dog uses the brute fang prototype. Only a recruited companion should
+ * keep loot in the bag instead of silently equipping it during an AI tick. */
+static bool item_is_party_dog(int64_t owner)
+{
+    return obj_field_int32_get(owner, OBJ_F_TYPE) == OBJ_TYPE_NPC
+        && sub_49B290(owner) == BP_BRUTE_FANG
+        && critter_pc_leader_get(owner) != OBJ_HANDLE_NULL;
+}
+
 // 0x461810
 bool item_transfer_ex(int64_t item_obj, int64_t critter_obj, int inventory_location)
 {
@@ -623,6 +632,11 @@ bool item_transfer_ex(int64_t item_obj, int64_t critter_obj, int inventory_locat
     int rc;
     int new_inventory_location;
     int slots[960];
+
+    // Direct transfers can bypass the equipment UI. Reject before pickup or removal.
+    if (IS_WEAR_INV_LOC(inventory_location) && item_is_party_dog(critter_obj)) {
+        return false;
+    }
 
     if (tig_net_is_active()
         && !tig_net_is_host()) {
@@ -2098,13 +2112,56 @@ void sub_463C60(int64_t obj)
     }
 }
 
+static unsigned int container_loot_seed(int64_t loc)
+{
+    unsigned int seed = (unsigned int)loc;
+    int64_t pc = player_get_local_pc_obj();
+    if (pc != OBJ_HANDLE_NULL) {
+        char name[80];
+        seed += stat_level_get(pc, STAT_RACE) * background_get(pc);
+        seed += stat_level_get(pc, STAT_GENDER);
+        object_examine_bounded(pc, pc, name, sizeof(name));
+        size_t len = strlen(name);
+        for (size_t pos = 1; pos < len; pos += 2) {
+            seed += name[pos] * name[pos - 1];
+        }
+    }
+    return seed;
+}
+
+/* A pending one-shot inventory is deterministic. Stop at the first successful
+ * roll, before item creation could consume any further random numbers. */
+bool item_container_is_empty(int64_t obj)
+{
+    if (obj_field_int32_get(obj, OBJ_F_CONTAINER_INVENTORY_NUM) != 0) return false;
+
+    Script use;
+    obj_arrayfield_script_get(obj, OBJ_F_SCRIPTS_IDX, SAP_USE, &use);
+    if (use.num != 0) return false;
+
+    int source = item_inventory_source(obj);
+    if (source == 0) return true;
+    if ((obj_field_int32_get(obj, OBJ_F_CONTAINER_FLAGS) & OCOF_INVEN_SPAWN_ONCE) == 0)
+        return true; // Restocking inventories show their current contents.
+    if (item_editor || tig_net_is_active()) return false;
+
+    InvenSourceSet set = { 0 };
+    invensource_get_id_list(source, &set);
+    unsigned int state = container_loot_seed(obj_field_int64_get(obj, OBJ_F_LOCATION));
+    if (random_between_state(&state, set.min_coins, set.max_coins) > 0) return false;
+    for (int i = 0; i < set.cnt; i++) {
+        if (random_between_state(&state, 1, 100) <= set.rate[i]) return false;
+    }
+    return true;
+}
+
 // 0x463E20
 void sub_463E20(int64_t obj)
 {
     int obj_type;
     int inventory_source_fld;
     int source_id;
-    InvenSourceSet set;
+    InvenSourceSet set = { 0 };
     int64_t loc;
     bool spawn;
     int qty;
@@ -2142,26 +2199,7 @@ void sub_463E20(int64_t obj)
         invensource_get_id_list(source_id, &set);
 
         if (spawn) {
-            int seed = (int)loc;
-            int64_t pc_obj = player_get_local_pc_obj();
-
-            if (pc_obj != OBJ_HANDLE_NULL) {
-                char buffer[80];
-                int pos;
-                int len;
-
-                seed += stat_level_get(pc_obj, STAT_RACE) * background_get(pc_obj);
-                seed += stat_level_get(pc_obj, STAT_GENDER);
-
-                object_examine(pc_obj, pc_obj, buffer);
-                len = (int)strlen(buffer);
-
-                for (pos = 1; pos < len; pos += 2) {
-                    seed += buffer[pos] * buffer[pos - 1];
-                }
-            }
-
-            random_seed(seed);
+            random_seed(container_loot_seed(loc));
         }
 
         qty = random_between(set.min_coins, set.max_coins);
@@ -2757,7 +2795,7 @@ int sub_464D20(int64_t item_obj, int inventory_location, int64_t critter_obj)
     int64_t weapon_obj;
     int reason;
 
-    if (item_critter_transformed(critter_obj)) {
+    if (item_is_party_dog(critter_obj) || item_critter_transformed(critter_obj)) {
         return ITEM_CANNOT_NOT_WIELDABLE;
     }
 
@@ -2856,6 +2894,7 @@ int item_unsuited(int64_t item_obj, int64_t critter_obj)
 
     int inventory_location = item_location_get(item_obj);
     if (!IS_WEAR_INV_LOC(inventory_location)) return ITEM_CANNOT_OK;
+    if (item_is_party_dog(critter_obj)) return ITEM_CANNOT_NOT_WIELDABLE;
     if (item_repels_critter(item_obj, critter_obj)) return ITEM_CANNOT_WIELD_MAGIC_ITEMS;
 
     if (inventory_location == ITEM_INV_LOC_ARMOR) {
@@ -2975,6 +3014,17 @@ tig_art_id_t sub_4650D0(int64_t critter_obj)
     return art_id;
 }
 
+static void item_log_dog_inventory(int64_t owner, int64_t item, const char* event, int slot)
+{
+    if (!item_is_party_dog(owner)) return;
+    char line[180];
+    snprintf(line, sizeof(line), "ticks_ms=%llu event=%s type=%d slot=%d count=%d",
+        (unsigned long long)SDL_GetTicks(), event, obj_field_int32_get(item, OBJ_F_TYPE),
+        slot, obj_field_int32_get(owner, OBJ_F_CRITTER_INVENTORY_NUM));
+    modern_diagnostic_log_append("ArcanumModern/companion-inventory.log",
+        "ArcanumModern/companion-inventory.previous.log", line);
+}
+
 // 0x465170
 void item_wield_best(int64_t critter_obj, int inventory_location, int64_t target_obj)
 {
@@ -2987,6 +3037,8 @@ void item_wield_best(int64_t critter_obj, int inventory_location, int64_t target
     int best_ranged_weapon_worth;
     int64_t best_ranged_weapon_obj;
     int64_t item_obj;
+
+    if (item_is_party_dog(critter_obj)) return;
 
     ModernWeaponOrder order = MODERN_WEAPON_AUTOMATIC;
     if (inventory_location == ITEM_INV_LOC_WEAPON) {
@@ -3924,6 +3976,7 @@ void item_insert(int64_t item_obj, int64_t parent_obj, int inventory_location)
             qty = obj_field_int32_get(item_obj, qty_fld);
             existing_qty = obj_field_int32_get(existing_item_obj, qty_fld);
             obj_field_int32_set(existing_item_obj, qty_fld, existing_qty + qty);
+            item_log_dog_inventory(parent_obj, item_obj, "stack", item_inventory_location_get(existing_item_obj));
 
             object_drop(item_obj, obj_field_int64_get(parent_obj, OBJ_F_LOCATION));
             sub_466D60(parent_obj);
@@ -3945,6 +3998,7 @@ void item_insert(int64_t item_obj, int64_t parent_obj, int inventory_location)
     obj_field_int32_set(item_obj, OBJ_F_ITEM_INV_LOCATION, inventory_location);
     obj_field_handle_set(item_obj, OBJ_F_ITEM_PARENT, parent_obj);
 
+    item_log_dog_inventory(parent_obj, item_obj, "insert", inventory_location);
     mt_item_notify_pickup(item_obj, parent_obj);
     modern_weapon_choice_moved(item_obj, parent_obj);
 
@@ -4614,6 +4668,7 @@ void item_force_remove(int64_t item_obj, int64_t parent_obj)
 
     obj_arrayfield_length_set(parent_obj, inventory_list_fld, cnt);
     obj_field_int32_set(parent_obj, inventory_num_fld, cnt);
+    item_log_dog_inventory(parent_obj, item_obj, "remove", inventory_location);
 
     if (!dword_5E8820) {
         obj_field_int32_set(item_obj, OBJ_F_ITEM_INV_LOCATION, -1);
