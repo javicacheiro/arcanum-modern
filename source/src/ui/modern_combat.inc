@@ -8,9 +8,6 @@ static bool tactical_active(void);
 static ModernCombatPreview tactical_preview;
 static bool tactical_has_preview;
 static Uint64 tactical_preview_time;
-enum { TACTICAL_LOG_CAPACITY = 128, TACTICAL_LOG_ROWS = 4 };
-static char tactical_lines[TACTICAL_LOG_CAPACITY][4096];
-static int tactical_line_count, tactical_line_head, tactical_log_scroll;
 static struct { int number; SDL_Texture* texture; float width,height; } tactical_portraits[32];
 static int tactical_portrait_count;
 
@@ -33,35 +30,9 @@ static const char* tactical_text(int id)
     return tr(fr[id],en[id]);
 }
 
-static void tactical_log_append_line(const char* text)
-{
-    SDL_strlcpy(tactical_lines[tactical_line_head],text,sizeof(tactical_lines[0]));
-    tactical_line_head=(tactical_line_head+1)%TACTICAL_LOG_CAPACITY;
-    if(tactical_line_count<TACTICAL_LOG_CAPACITY)tactical_line_count++;
-    if(tactical_log_scroll>0 && tactical_log_scroll<tactical_line_count-TACTICAL_LOG_ROWS)tactical_log_scroll++;
-}
-
-static void tactical_log_append(const char* text)
-{
-    while(*text){
-        const char* end=text;
-        const char* space=NULL;
-        for(int count=0;*end && count<120;count++){
-            if(*end==' ')space=end;
-            end++;
-            while((*end & 0xc0)==0x80)end++;
-        }
-        if(*end && space && space>text)end=space;
-        char row[512];size_t length=(size_t)(end-text);
-        if(length>=sizeof(row))length=sizeof(row)-1;
-        memcpy(row,text,length);row[length]=0;tactical_log_append_line(row);
-        text=end;while(*text==' ')text++;
-    }
-}
-
 #include "modern_log.inc"
 
-/* Fights use the panel in the middle of the bar and the log above it. */
+/* Fights use the panel in the middle of the bar. */
 static bool combat_panel_active(void)
 {
     return tactical_active() || combat_realtime_active();
@@ -93,7 +64,6 @@ static void tactical_log_write(int64_t attacker,int64_t target,const char* text)
     }
     snprintf(line,sizeof(line),"%s%s%s%s%s",from,*to?" -> ":"",to,*from || *to?" : ":"",text);
     log_append(LOG_ENTRY_COMBAT,"",line);
-    if(combat_turn_based_is_active())tactical_log_append(line);
 }
 
 void modern_combat_event(int64_t attacker,int64_t target,const char* raw)
@@ -154,60 +124,9 @@ void modern_combat_rejected(int64_t actor,int64_t target,int reason,int required
     if(target && obj_handle_is_valid(target)){object_examine_display(target,player_get_local_pc_obj(),name,sizeof(name));from_game(name,to,sizeof(to));}
     snprintf(line,sizeof(line),"%s%s%s : %s",from,*to?" -> ":"",to,text);
     if(combat_logged())log_append(LOG_ENTRY_COMBAT,"",line);
-    tactical_log_append(line);
 }
 
 #include "modern_fight_log.inc"
-
-/* Outside fights the log keeps its original place and look. */
-static SDL_FRect tactical_log_rect(void)
-{
-    SDL_FRect bar=bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT);
-    return (SDL_FRect){bar.x,bar.y-330,bar.w,318};
-}
-
-static bool tactical_log_region(float x,float y)
-{
-    if(combat_panel_active())return fight_log_region(x,y);
-    return (tactical_log_open && inside(tactical_log_rect(),x,y))
-        || (!tactical_active() && tactical_line_count && inside((SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30},x,y));
-}
-
-static void tactical_log_move(int amount)
-{
-    if(combat_panel_active()){fight_log_move(amount);return;}
-    int limit=tactical_line_count>TACTICAL_LOG_ROWS?tactical_line_count-TACTICAL_LOG_ROWS:0;
-    tactical_log_scroll+=amount;
-    if(tactical_log_scroll<0)tactical_log_scroll=0;
-    if(tactical_log_scroll>limit)tactical_log_scroll=limit;
-}
-
-static bool tactical_log_event(SDL_Event* event)
-{
-    if(combat_panel_active())return fight_log_event(event);
-    if(event->type!=SDL_EVENT_MOUSE_WHEEL || !tactical_log_open || !inside(tactical_log_rect(),mouse_x,mouse_y))return false;
-    tactical_log_move(event->wheel.y>0?1:-1);
-    return true;
-}
-
-static void draw_tactical_log(void)
-{
-    if(combat_panel_active()){draw_fight_log();return;}
-    if(!tactical_active() && tactical_line_count)
-        button((SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30},1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
-    if(!tactical_log_open)return;
-    SDL_FRect r=tactical_log_rect();hud_panel(r);
-    text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);
-    button((SDL_FRect){r.x+r.w-120,r.y+5,32,27},1107,"<",-1,false,tactical_log_scroll<tactical_line_count-TACTICAL_LOG_ROWS);
-    button((SDL_FRect){r.x+r.w-80,r.y+5,32,27},1108,">",-1,false,tactical_log_scroll>0);
-    button((SDL_FRect){r.x+r.w-40,r.y+5,32,27},1106,"×",-1,false,true);
-    int end=tactical_line_count-tactical_log_scroll;
-    int first=end>TACTICAL_LOG_ROWS?end-TACTICAL_LOG_ROWS:0;
-    for(int i=first;i<end;i++){
-        int index=(tactical_line_head-tactical_line_count+i+TACTICAL_LOG_CAPACITY)%TACTICAL_LOG_CAPACITY;
-        menu_paragraph(tactical_lines[index],(SDL_FRect){r.x+12,r.y+40+(i-first)*68,r.w-24,66},0,MUTED);
-    }
-}
 
 static void tactical_portraits_clear(void)
 {
@@ -336,7 +255,7 @@ static bool tactical_region(float x,float y)
     if(hud_hidden)return false;
     return maintained_region(x,y) || party_region(x,y) || inside(tactical_order_frame(),x,y) || combat_points_region(x,y)
         || inside(bottom_bar_rect(0,0,BOTTOM_BAR_SOURCE_WIDTH,BOTTOM_BAR_SOURCE_HEIGHT),x,y)
-        || tactical_log_region(x,y);
+        || fight_log_region(x,y);
 }
 /* The buttons are listed again while a frame is drawn: whose portrait is aimed
  * at is settled before that. */
@@ -352,10 +271,6 @@ static bool tactical_preview_over_hud(void)
 static void tactical_tick(void)
 {
     bool active=tactical_active(),realtime=combat_realtime_active();
-    static bool was_realtime;
-    /* The log of exploration has nothing to show of a fight in real time. */
-    if(was_realtime && !combat_panel_active())tactical_log_open=false;
-    was_realtime=realtime;
     fight_log_drag_tick();
     if(!active){
         tactical_camera.moving=false;tactical_camera.unlock=0;
@@ -593,8 +508,8 @@ static bool tactical_action(int action)
 {
     if(selector_spell_action(action))return true;
     if(action==1106){tactical_log_open=!tactical_log_open;return true;}
-    if(action==1107){tactical_log_move(4);return true;}
-    if(action==1108){tactical_log_move(-4);return true;}
+    if(action==1107){fight_log_move(4);return true;}
+    if(action==1108){fight_log_move(-4);return true;}
     if(!tactical_active())return false;
     if(action>=COMBAT_AIM_ACTION && action<COMBAT_AIM_ACTION+4){combat_aim_set(combat_panel_held(),action-COMBAT_AIM_ACTION);return true;}
     if(action==1109){
