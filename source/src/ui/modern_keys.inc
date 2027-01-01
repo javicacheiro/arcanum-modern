@@ -365,37 +365,29 @@ static bool key_options_event(SDL_Event* event)
     }
     return event->type==SDL_EVENT_KEY_DOWN || event->type==SDL_EVENT_KEY_UP || event->type==SDL_EVENT_TEXT_INPUT;
 }
-static void draw_key_options(float x,float y,float w)
+static void draw_key_options(float x,float y,float w,float foot)
 {
     int rows[KEY_ROWS_PER_PAGE],count,pages=key_layout(key_page,rows,&count);
-    option_tab((SDL_FRect) { x, y + 143, w / 2 - 4, 38 }, 460, tr("Clavier / souris", "Keyboard / mouse"), !key_gamepad, true);
-    option_tab((SDL_FRect) { x + w / 2 + 4, y + 143, w / 2 - 4, 38 }, 461, tr("Manette", "Gamepad"), key_gamepad, true);
-    if(key_gamepad){draw_pad_options(x,y,w);return;}
+    option_tab((SDL_FRect) { x, y, w / 2 - 4, 36 }, 460, tr("Clavier / souris", "Keyboard / mouse"), !key_gamepad, true);
+    option_tab((SDL_FRect) { x + w / 2 + 4, y, w / 2 - 4, 36 }, 461, tr("Manette", "Gamepad"), key_gamepad, true);
+    if(key_gamepad){draw_pad_options(x,y,w,foot);return;}
     for(int row=0;row<count;row++){
         int i=rows[row];
-        float yy=y+190+row*40;
-        if(i>=KG_FIRST){option_section(x,yy+5,w,key_group_label(i));continue;}
-        SDL_FRect r={x+option_label_width(w),yy+2,228,36};
+        float yy=y+44+row*MENU_ROW;
+        if(i>=KG_FIRST){option_section(x,yy,w,key_group_label(i));continue;}
         option_row(x,yy,w,i>=KF_FIRST?key_fixed_label(i):key_label(i),true);
-        if(i>=KF_FIRST) {
-            /* These rows have no hover text, so long names widen the plaque. */
-            const char* name=key_fixed_name(i);
-            r.w=fminf(w-option_label_width(w),fmaxf(r.w,button_text_bounds(MENU_BUTTON_FONT,name).w+28));
-            option_fixed(r,name);
-        }
-        else option_button(r,key_action(i),key_edit==i?tr("Appuyez sur une touche","Press a key"):key_name(i),key_edit==i,true);
+        if(i>=KF_FIRST){option_fixed(option_control(x,yy,w,MENU_VALUE),key_fixed_name(i));continue;}
+        option_button(option_control(x,yy,w,MENU_VALUE),key_action(i),
+            key_edit==i?tr("Appuyez sur une touche","Press a key"):key_name(i),key_edit==i,true);
     }
     const char* hint=key_edit>=0?tr("Échap annule. Retour arrière efface le raccourci.","Escape cancels. Backspace clears the binding."):
         tr("Sélectionnez une touche pour la modifier. Celles en bleu sont fixes.","Select a key to change it. Keys in blue are fixed.");
-    button_label(1,*key_status?key_status:hint,(SDL_FRect){x,y+590,w,40},false,*key_status?GOLD:MUTED);
-    char page[24];snprintf(page,sizeof(page),"%d / %d",key_page+1,pages);
-    button((SDL_FRect){x,y+648,36,36},419,"<",-1,false,key_page>0);
-    button_label(1,page,(SDL_FRect){x+40,y+645,66,42},true,GOLD);
-    button((SDL_FRect){x+110,y+648,36,36},420,">",-1,false,key_page+1<pages);
-    float cx=x+option_label_width(w),bw=(fminf(400,w-option_label_width(w))-12)/3;
-    option_button((SDL_FRect){cx,y+648,bw,36},422,"AZERTY",false,true);
-    option_button((SDL_FRect){cx+bw+6,y+648,bw,36},423,"QWERTY",false,true);
-    option_button((SDL_FRect){cx+2*(bw+6),y+648,bw,36},424,tr("Par défaut","Defaults"),false,true);
+    button_label(0,*key_status?key_status:hint,(SDL_FRect){x,y+450,w,34},false,*key_status?GOLD:MUTED);
+    float third=(w-16)/3,line=foot-28-MENU_CONTROL-6;
+    option_button((SDL_FRect){x,line,third,MENU_CONTROL+6},422,"AZERTY",false,true);
+    option_button((SDL_FRect){x+third+8,line,third,MENU_CONTROL+6},423,"QWERTY",false,true);
+    option_button((SDL_FRect){x+2*(third+8),line,third,MENU_CONTROL+6},424,tr("Par défaut","Defaults"),false,true);
+    menu_pager(canvas_w/2,foot,419,420,key_page,pages);
 }
 static bool key_options_action(int action)
 {
