@@ -6899,6 +6899,16 @@ void sub_554640(int a1, int a2, TigRect* rect, int value)
 
 SDL_COMPILE_TIME_ASSERT(modern_hit_kinds, MODERN_HIT_COUNT == (int)INTGAME_PENALTY_COUNT);
 
+/* A grenade lands on the tile: no part of the body is aimed at. */
+static bool intgame_weapon_aims(int64_t weapon)
+{
+    return weapon == OBJ_HANDLE_NULL
+        || obj_field_int32_get(weapon, OBJ_F_TYPE) != OBJ_TYPE_WEAPON
+        || (obj_field_int32_get(weapon, OBJ_F_WEAPON_FLAGS) & OWF_DEFAULT_THROWS) == 0
+        || modern_equipped_throw(weapon)
+        || item_check_remove(weapon);
+}
+
 /* The figure and conditions of the native bullseye. Read-only: no roll, no order.
  * `interference` receives the points lost to opposed magick and technology. */
 static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillInvocation* skill_invocation, int* interference)
@@ -6921,7 +6931,7 @@ static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillI
     sub_4440E0(a2, &(skill_invocation->target));
     sub_4440E0(weapon_obj, &(skill_invocation->item));
     skill_invocation->skill = skill;
-    skill_invocation->hit_loc = intgame_called_shot(a2);
+    skill_invocation->hit_loc = intgame_weapon_aims(weapon_obj) ? intgame_called_shot(a2) : HIT_LOC_TORSO;
     if (skill_invocation->hit_loc != HIT_LOC_TORSO) skill_invocation->flags |= SKILL_INVOCATION_AIM;
 
     effectiveness -= skill_invocation_difficulty(skill_invocation);
@@ -9353,7 +9363,7 @@ bool modern_combat_preview_at(ModernCombatPreview* p,int x,int y,int64_t target)
             SkillInvocation si; skill_invocation_init(&si);
             sub_4440E0(p->actor, &si.source); sub_4440E0(p->target, &si.target); sub_4440E0(weapon, &si.item);
             si.skill = item_weapon_skill(weapon);
-            si.hit_loc = intgame_called_shot(p->target);
+            si.hit_loc = intgame_weapon_aims(weapon) ? intgame_called_shot(p->target) : HIT_LOC_TORSO;
             if (si.hit_loc != HIT_LOC_TORSO) si.flags |= SKILL_INVOCATION_AIM;
             int effectiveness = IS_TECH_SKILL(si.skill) ? tech_skill_effectiveness(p->actor, GET_TECH_SKILL(si.skill), p->target)
                 : basic_skill_effectiveness(p->actor, GET_BASIC_SKILL(si.skill), p->target);

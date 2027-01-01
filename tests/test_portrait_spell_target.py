@@ -33,7 +33,7 @@ draw = function(combat, "static void draw_tactical_preview(void)")
 assert "hud_panel" not in draw
 # The panel describes the target, so its portrait does not open a second box.
 subject = function((root / "source/src/ui/modern_portrait_target.inc").read_text(encoding="utf-8"), "int64_t modern_combat_subject(void)")
-assert "pc!=tactical_aimed" in party and "obj!=tactical_aimed" in party and party.count("party_hint=tip;hud_panel(tip);") == 2
+assert "pc!=tactical_aimed" in party and "obj!=tactical_aimed" in party and party.count("hud_panel(tip);") == 2
 
 # The engine's own dispatch, which must explain a refusal like a click on the figure.
 intgame = (root / "source/src/ui/intgame.c").read_text(encoding="utf-8")
@@ -72,6 +72,7 @@ static void location_origin_set(int64_t l){(void)l;}
 static int64_t combat_input_actor(void){return input;}
 static bool combat_input_ready(int64_t o){return ready && o==input;}
 static bool tactical_active(void){return turns;}
+static bool combat_panel_active(void){return turns;}
 static int intgame_mode_get(void){return mode;}
 static bool modern_party_select(int64_t o){
     selects++;
@@ -168,7 +169,7 @@ static void quotes(void)
     /* The panel describes the same target as the price, during turns. */
     turns=true;tactical_aimed=HERO;assert(modern_combat_subject()==HERO);
     locked_on=GONE;assert(modern_combat_subject()==GONE);locked_on=0;
-    turns=false;assert(!modern_combat_subject());tactical_aimed=0;
+    turns=false;locked_on=GONE;assert(!modern_combat_subject());locked_on=0;tactical_aimed=0;
 }
 static void reset(int m,bool t){mode=m;turns=t;ready=true;refuse=dialog_refused=false;input=hero=HERO;selected=0;
     targets=selects=focused=shared=0;targeted=0;rejection=0;healed=0;}

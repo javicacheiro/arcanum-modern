@@ -164,7 +164,7 @@ typedef struct ModernDetails {
     int extra_count,extra_icons[4];
     /* Set only for an attack target: the native bullseye and its symbols. */
     struct ModernHit {
-        bool shown,dark_sight,magic_weapon;
+        bool shown,aims,dark_sight,magic_weapon;
         int64_t actor;
         int location,chance,aim,armor,count;
         int strength,minimum_strength,distance,range,clear_distance,interference;
@@ -180,6 +180,8 @@ void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* 
 const ModernDetails* modern_hover_details(void);
 int64_t modern_portrait_target(void);
 int64_t modern_combat_subject(void);
+/* Whether the fight is described in the central panel. */
+bool modern_combat_panel(void);
 int64_t modern_hover_hold(int64_t picked);
 int64_t modern_hover_target(void);
 int modern_aim_choice(int64_t target);

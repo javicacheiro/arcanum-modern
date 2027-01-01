@@ -64,7 +64,6 @@ static float canvas_w,canvas_h=900,mouse_x,mouse_y;
 static void SDL_GetWindowSize(void* w_,int* w,int* h){(void)w_;*w=(int)canvas_w/2;*h=(int)canvas_h/2;} /* Half size. */
 static bool enabled=true,turn_based,realtime;
 static bool combat_turn_based_is_active(void){return turn_based;}
-static bool tactical_active(void){return turn_based;}
 static bool combat_realtime_active(void){return realtime;}
 static const char* tactical_text(int id){assert(id==TC_LOG);return "Combat log";}
 static bool inside(SDL_FRect r,float x,float y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
@@ -96,7 +95,8 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
 }
 static float hints_end;static float pad_hints_bottom(void){return hints_end;}
 static int original_lines;
-static bool combat_panel_active(void){return turn_based || realtime;}
+static bool tactical_active(void){return turn_based;}
+static bool elsewhere;static bool combat_panel_active(void){return !elsewhere;} /* Another log is on screen. */
 static void tactical_log_append(const char* text){(void)text;assert(turn_based);original_lines++;}
 ''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
 static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_fight_log();}
@@ -133,14 +133,14 @@ static void contents(void){
     }
     /* A new game or a loaded save starts empty. */
     modern_combat_log_reset();realtime=false;draw();
-    assert(!log_count && !tactical_log_open && !button_count && !drawn_count);
+    assert(!log_count && !tactical_log_open && button_count==1 && !drawn_count);
 }
 
 static void window_(void){
     fresh();canvas_w=1600;scale_text(100);
     /* A fight always has the button, beside the action points; otherwise it appears with the first line. */
     turn_based=true;draw();assert(button_count==1 && find(1106).x+find(1106).w<(canvas_w-640)/2);modern_combat_log(1,"Dodge!");
-    turn_based=false;draw();assert(button_count==1 && find(1106).w==190);
+    turn_based=false;draw();assert(button_count==1);
     SDL_FRect strip=find(1106);assert(fight_log_region(strip.x+5,strip.y+5) && !fight_log_region(strip.x+5,strip.y-50));
     /* The window keeps its place and size at every text size, and shows as many lines as fit. */
     turn_based=true;for(int i=0;i<40;i++)modern_combat_event(1,2,"You fail. | To Hit: 12% (57 > 12)");
@@ -155,12 +155,12 @@ static void window_(void){
     turn_based=false;
     for(int width=1200;width<=2000;width+=400) {
         canvas_w=width;draw();SDL_FRect r=fight_log_rect();
-        strip=buttons[0].rect;assert(buttons[0].action==1106 && strip.w==190);
+        strip=buttons[0].rect;assert(buttons[0].action==1106 && strip.w==(turn_based?164:190));
         assert(r.y+r.h<strip.y && r.y>0 && r.h==318 && fight_log_region(strip.x+5,strip.y+5));
     }
     canvas_w=1600;
     /* A loaded save closes it with its contents. */
-    modern_combat_log_reset();turn_based=false;draw();assert(!button_count);
+    modern_combat_log_reset();turn_based=false;draw();assert(button_count==1);
     scale_text(100);
 }
 
@@ -221,7 +221,7 @@ static void conversation(void){
     modern_conversation_line(1,"Another long answer that also needs some rows of the log",NULL,true);
     draw();assert(!strcmp(first,drawn[1].text) && y==drawn[1].y);
     fight_log_move(-100000);modern_conversation_line(2,"Newest",NULL,false);draw();assert(shown("Newest"));
-    modern_combat_log_reset();draw();assert(!log_count && !log_bytes && !log_rows && !button_count);
+    modern_combat_log_reset();draw();assert(!log_count && !log_bytes && !log_rows && button_count==1);
 }
 
 static bool press(float x,float y,int button){
@@ -282,6 +282,11 @@ static void size(void){
     r=fight_log_rect();mouse_y=r.y;assert(fight_log_drag_controller(true,true));
     mouse_y=r.y-60;assert(fight_log_drag_controller(false,true) && fabsf(fight_log_rect().h-r.h-60)<=1 && !saves);
     assert(fight_log_drag_controller(false,false) && saves==1 && !fight_log_drag_controller(false,true));
+    /* Where the other log is shown, this one has no borders to press and nothing to save. */
+    mouse_y=fight_log_rect().y;elsewhere=true;
+    assert(!fight_log_border(mouse_x,mouse_y) && !fight_log_drag_controller(true,true) && !fight_log_region(mouse_x,mouse_y) && saves==1);
+    elsewhere=false;assert(fight_log_drag_controller(true,true));elsewhere=true;
+    assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2 && !fight_log_drag_controller(false,true));elsewhere=false;saves=1;
     /* Closing the window while it is held ends it too. */
     mouse_y=fight_log_rect().y;assert(fight_log_drag_controller(true,true));tactical_log_open=false;
     assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2);
@@ -291,7 +296,8 @@ static void size(void){
 static void covered(void){
     fresh();turn_based=true;canvas_w=1600;SDL_FRect r=fight_log_rect(),behind={r.x+50,r.y-10,40,60},beside={r.x-60,r.y,40,60};
     assert(!fight_log_covers(behind));tactical_log_open=true;assert(fight_log_covers(behind) && !fight_log_covers(beside));
-    turn_based=false;assert(!fight_log_covers(behind));
+    elsewhere=true;assert(!fight_log_covers(behind));
+    elsewhere=false;
 }
 
 static double seconds(clock_t from){return (double)(clock()-from)/CLOCKS_PER_SEC;}
