@@ -19,7 +19,7 @@ static int fight_log_border(float x,float y)
 {
     const float out=8,in=4;
     SDL_FRect r=fight_log_rect();
-    if(!tactical_log_open || !inside((SDL_FRect){r.x-out,r.y-out,r.w+2*out,r.h+out},x,y))return 0;
+    if(!fight_log_active() || !tactical_log_open || !inside((SDL_FRect){r.x-out,r.y-out,r.w+2*out,r.h+out},x,y))return 0;
     int border=x<r.x+in || x>=r.x+r.w-in?LOG_BORDER_SIDE:0;
     if(y<r.y+in)border|=LOG_BORDER_TOP;
     return border;
@@ -69,7 +69,7 @@ static bool fight_log_drag_controller(bool pressed,bool held)
 {
     if(pressed && !fight_log_drag && (fight_log_drag=fight_log_border(mouse_x,mouse_y)))fight_log_drag_pad=true;
     if(!fight_log_drag_pad)return false;
-    if(held && tactical_log_open)fight_log_resize(mouse_x,mouse_y);
+    if(held && fight_log_active() && tactical_log_open)fight_log_resize(mouse_x,mouse_y);
     else fight_log_drag_end();
     return true;
 }

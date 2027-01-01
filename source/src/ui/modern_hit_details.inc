@@ -19,7 +19,7 @@ static void modern_hit_details(int64_t viewer,int64_t target,ModernDetails* deta
     SkillInvocation shot;int interference;
     hit->chance=intgame_hit_chance(actor,target,weapon,&shot,&interference);
     hit->shown=true;hit->actor=actor;hit->location=shot.hit_loc;
-    hit->armor=shot.result_armor_penalty;
+    hit->armor=shot.result_armor_penalty;hit->aims=intgame_weapon_aims(weapon);
     if(shot.flags & SKILL_INVOCATION_AIM) {
         hit->aim=-combat_hit_loc_penalty(shot.hit_loc);
         if(shot.skill==SKILL_FIREARMS && tech_skill_training_get(actor,TECH_SKILL_FIREARMS)>=TRAINING_EXPERT)hit->aim=2*hit->aim/3;
@@ -28,6 +28,8 @@ static void modern_hit_details(int64_t viewer,int64_t target,ModernDetails* deta
     hit->minimum_strength=item_weapon_min_strength(weapon,actor);
     hit->distance=(int)SDL_min(location_dist(obj_field_int64_get(actor,OBJ_F_LOCATION),obj_field_int64_get(target,OBJ_F_LOCATION)),9999);
     hit->range=!weapon?1:shot.skill==SKILL_THROWING?item_throwing_distance(weapon,actor):item_weapon_range(weapon,actor);
+    /* Heavy cover refuses the attack as an obstacle does, whatever the roll could be. */
+    if(hit->distance<=hit->range && !attack_in_range(actor,target))hit->chance=0;
     hit->clear_distance=stat_level_get(actor,STAT_PERCEPTION)/2;
     hit->dark_sight=critter_has_dark_sight(actor);
     hit->injuries=obj_field_int32_get(actor,OBJ_F_CRITTER_FLAGS) & (OCF_BLINDED|OCF_CRIPPLED_ARMS_ONE|OCF_CRIPPLED_ARMS_BOTH);

@@ -66,6 +66,7 @@ static bool combat_panel_active(void)
 {
     return tactical_active() || combat_realtime_active();
 }
+bool modern_combat_panel(void) {return combat_panel_active();}
 
 /* The history belongs to one game session. */
 void modern_combat_log_reset(void)
@@ -357,6 +358,7 @@ static void tactical_tick(void)
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
         portrait_target_reset();combat_aim_clear();combat_refusal.text[0]=0;
+        tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
         tactical_was_active=false;return;
     }
     enabled=true;
