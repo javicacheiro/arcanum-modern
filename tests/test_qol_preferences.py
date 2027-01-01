@@ -60,7 +60,10 @@ static bool native_menu(void){return true;}
 static int mainmenu_ui_window_type_get(void){return MM_WINDOW_OPTIONS;}
 static const char* SDL_GetKeyName(int key){static char n[2];n[0]=(char)(key-32);return n;}
 static int rows[64],row_count,next_page;
+enum {MENU_ROW=40,MENU_CONTROL=34,MENU_VALUE=448};static const float canvas_w=1440;
 static float option_label_width(float w){return w/2;}
+static SDL_FRect option_control(float x,float y,float w,float width){return (SDL_FRect){x+option_label_width(w),y+3,width,MENU_CONTROL};}
+static void menu_pager(float center,float y,int less,int more,int page,int pages){(void)center;(void)y;assert(less==419 && more==420);next_page=page+1<pages;}
 static void option_row(float x,float y,float w,const char* t,bool e){(void)x;(void)y;(void)w;(void)t;(void)e;}
 static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
  (void)r;(void)t;(void)on;(void)e;if(action>=3100)rows[row_count++]=action-3100;
@@ -68,7 +71,7 @@ static void option_button(SDL_FRect r,int action,const char* t,bool on,bool e){
 static void option_tab(SDL_FRect r,int action,const char* t,bool open,bool e){option_button(r,action,t,open,e);}
 static void button(SDL_FRect r,int action,const char* t,int k,bool on,bool e){(void)r;(void)t;(void)k;(void)on;if(action==420)next_page=e;}
 static void button_label(int a,const char* t,SDL_FRect r,bool b,int c){(void)a;(void)t;(void)r;(void)b;(void)c;}
-static void draw_pad_options(float x,float y,float w){(void)x;(void)y;(void)w;}
+static void draw_pad_options(float x,float y,float w,float foot){(void)x;(void)y;(void)w;(void)foot;}
 static bool pad_options_action(int a){(void)a;return false;}
 static float fminf_(float a,float b){return a<b?a:b;}
 #define fminf fminf_
@@ -131,7 +134,7 @@ static void options_pages(void){
     int seen[KB_COUNT]={0};
     assert(key_options_action(418));
     for(key_page=0,next_page=1;next_page;) {
-        row_count=0;draw_key_options(0,0,900);
+        row_count=0;draw_key_options(0,0,900,576);
         assert(row_count>0 && row_count<=KEY_ROWS_PER_PAGE);
         for(int i=0;i<row_count;i++)seen[rows[i]]++;
         if(next_page)assert(key_options_action(420));
