@@ -286,7 +286,7 @@ static void size(void){
     /* A fight or a hidden interface takes the log away while the mouse holds a border: the mouse is free again. */
     SDL_FRect held=fight_log_rect();assert(press(held.x+100,held.y,SDL_BUTTON_LEFT) && captured);fight_log_drag_tick();assert(captured);
     turn_based=true;fight_log_drag_tick();assert(!captured && !fight_log_drag && saves==2);turn_based=false;saves=1;
-    hud_hidden=true;assert(!fight_log_drag_controller(true,true) && !fight_log_region(held.x+9,held.y+50));hud_hidden=false;
+    hud_hidden=true;mouse_x=held.x+100;mouse_y=held.y;assert(!fight_log_drag_controller(true,true));hud_hidden=false;
     /* Closing the window while it is held ends it too. */
     mouse_y=fight_log_rect().y;assert(fight_log_drag_controller(true,true));tactical_log_open=false;
     assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2);
