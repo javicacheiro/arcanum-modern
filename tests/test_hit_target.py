@@ -126,7 +126,8 @@ static bool player_is_local_pc_obj(int64_t o){return o==HERO;}
 static int64_t critter_pc_leader_get(int64_t o){return o==ALLY?HERO:0;}
 static int64_t item_wield_get(int64_t o,int s){(void)s;assert(o==HERO || o==ALLY);return wielded;}
 static bool modern_weapon_usable(int64_t a,int64_t w){(void)a;(void)w;return usable;}
-static bool intgame_firearms_requirement(int64_t a,int64_t w,char* t,size_t n){(void)a;(void)w;snprintf(t,n,"requirement");return true;}
+static bool intgame_weapon_refused(int64_t a,int64_t w,char* t,size_t n){(void)a;(void)w;snprintf(t,n,"%s",usable?"":"Arrow: 0 < 1");return !usable;}
+#define SDL_strlcpy(d,s,n) snprintf(d,n,"%s",s)
 """ + engine + r"""
 static int skill_invocation_difficulty(SkillInvocation* s){return skill_difficulty_at(s,0);}
 static ModernDetails d;
@@ -203,7 +204,7 @@ int main(void)
     reset();look(ALLY);assert(!d.hit.shown);alt=true;look(ALLY);assert(d.hit.shown);look(HERO);assert(!d.hit.shown);
     reset();dead=true;look(WOLF);assert(!d.hit.shown);dead=false;
     for(int m=1;m<4;m++){mode=m==1?INTGAME_MODE_SPELL:m==2?INTGAME_MODE_SKILL:INTGAME_MODE_ITEM;look(WOLF);assert(!d.hit.shown);}
-    reset();usable=false;look(WOLF);assert(!d.hit.shown && d.count==1 && !strcmp(d.lines[0],"requirement"));
+    reset();usable=false;look(WOLF);assert(!d.hit.shown && d.count==1 && !strcmp(d.lines[0],"Arrow: 0 < 1"));
 }
 """)
 
