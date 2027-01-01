@@ -69,7 +69,7 @@ static const char* combat_reason(void)
     line[0]=0;
     if(p->skill_blocked) {
         char raw[256];
-        if(intgame_firearms_requirement(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))
+        if(intgame_weapon_refused(p->actor,item_wield_get(p->actor,ITEM_INV_LOC_WEAPON),raw,sizeof(raw)))
             from_game(raw,line,sizeof(line));
         return *line?line:NULL;
     }

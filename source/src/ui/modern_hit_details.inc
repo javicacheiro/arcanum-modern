@@ -11,9 +11,9 @@ static void modern_hit_details(int64_t viewer,int64_t target,ModernDetails* deta
     if(!modern_alt_key(false)
         && (player_is_local_pc_obj(target) || player_is_local_pc_obj(critter_pc_leader_get(target))))return;
     int64_t weapon=item_wield_get(actor,ITEM_INV_LOC_WEAPON);
-    if(!modern_weapon_usable(actor,weapon)) {
-        if(details->count<20 && intgame_firearms_requirement(actor,weapon,details->lines[details->count],sizeof(details->lines[0])))
-            details->count++;
+    char refusal[sizeof(details->lines[0])];
+    if(intgame_weapon_refused(actor,weapon,refusal,sizeof(refusal))) {
+        if(*refusal && details->count<20)SDL_strlcpy(details->lines[details->count++],refusal,sizeof(details->lines[0]));
         return;
     }
     SkillInvocation shot;int interference;

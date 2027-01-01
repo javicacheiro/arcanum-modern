@@ -65,7 +65,7 @@ static bool native_panel(void){return native;}
 static bool native_menu(void){return false;}
 static bool modern_aim_key(int i){return held==i;}
 static int64_t item_wield_get(int64_t a,int s){(void)a;(void)s;return 0;}
-static bool intgame_firearms_requirement(int64_t a,int64_t w,char* t,size_t n){(void)a;(void)w;snprintf(t,n,"Firearms");return true;}
+static bool intgame_weapon_refused(int64_t a,int64_t w,char* t,size_t n){(void)a;(void)w;snprintf(t,n,"Firearms");return true;}
 static void from_game(const char* s,char* t,size_t n){snprintf(t,n,"%s",s);}
 static const char* tactical_text(int i){return i?"AP":"Out of range";}
 static SDL_FRect bottom_bar_rect(int a,int b,int c,int d){(void)a;(void)b;(void)c;(void)d;return (SDL_FRect){300,700,1000,200};}
