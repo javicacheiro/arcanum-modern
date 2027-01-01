@@ -148,7 +148,8 @@ static bool sub_423300(int64_t obj,AnimID* id) { (void)obj;if(id)*id=7;return an
 #define modern_combat_rejected(a,b,c,d) assert(false)
 #define item_wield_get(obj,loc) 0
 #define modern_weapon_usable(obj,w) true
-#define intgame_firearms_requirement(a,w,t,n) false
+#define intgame_weapon_refused(a,w,t,n) ((void)(t),false)
+#define combat_out_of_ammo(a,w,t) ((void)0)
 #define modern_combat_event(a,b,t) ((void)0)
 #define modern_equipped_throw(w) false
 #define anim_goal_throw_dagger(a,b,c) ((void)0)
