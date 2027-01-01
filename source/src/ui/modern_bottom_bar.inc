@@ -298,7 +298,7 @@ static void draw_bottom_bar(int64_t pc,bool available,bool combat,int64_t vitals
 
     draw_art(474,bottom_bar_rect(163,193,82,62),true);
     /* In fights the purse is the hero's, whoever is acting. */
-    char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(combat?player_get_local_pc_obj():pc));
+    char gold[32];snprintf(gold,sizeof(gold),"%d",item_gold_get(combat || combat_realtime_active()?player_get_local_pc_obj():pc));
     bottom_bar_number(gold,bottom_bar_rect(245,198,175,51));
 
     SDL_FRect content=bottom_bar_message_rect();
