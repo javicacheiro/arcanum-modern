@@ -57,6 +57,8 @@ static bool script_execute(ScriptInvocation* invocation)
 
 typedef struct { int milliseconds; } DateTime;
 typedef struct { int unused; } ScriptFile;
+typedef struct { int locks; ScriptFile* code; } PreviewCode; /* WorldEd only. */
+static PreviewCode* preview_code(int id) { (void)id; return NULL; }
 typedef struct { int script_id, ref_count; DateTime datetime; ScriptFile* file; } ScriptCacheEntry;
 static ScriptCacheEntry cache[MAX_CACHE_ENTRIES], *script_cache_entries = cache;
 static bool script_editor;

@@ -127,8 +127,9 @@ static void draw_combat_points(int64_t actor,bool ready)
         bool over=cost>points;
         snprintf(text,sizeof(text),"−%d",cost);
         combat_text(2,text,(SDL_FRect){right.x,right.y,46,right.h},2,over?POINTS_MISSING:POINTS_SPENT,1);
+        /* Nothing is left, or spent, when the points do not suffice. */
         snprintf(text,sizeof(text),tr("reste %d","%d left"),SDL_max(0,points-cost));
-        combat_text(0,text,(SDL_FRect){right.x+54,right.y,62,right.h},0,over?POINTS_MISSING:POINTS_LEFT,1);
+        if(!over || tactical_preview.affordable)combat_text(0,text,(SDL_FRect){right.x+54,right.y,62,right.h},0,over?POINTS_MISSING:POINTS_LEFT,1);
     }
     draw_end_turn_button(combat_end_turn_rect(),ready);
 }
@@ -332,10 +333,11 @@ static void draw_combat_actor(int64_t actor,const char* status,bool refused,SDL_
     combat_text(0,status,(SDL_FRect){x,r.y+r.h/2+2,w,24},0,refused?POINTS_MISSING:MUTED,1);
 }
 
-/* The engine can refuse an order that looked possible: say it here too. */
-static const char* combat_refusal_shown(void)
+/* The engine can refuse an order that looked possible: say it here too, but
+ * only to the character it was given to. */
+static const char* combat_refusal_shown(int64_t actor)
 {
-    return *combat_refusal.text && SDL_GetTicks()-combat_refusal.time<4000?combat_refusal.text:NULL;
+    return combat_refusal.actor==actor && *combat_refusal.text && SDL_GetTicks()-combat_refusal.time<4000?combat_refusal.text:NULL;
 }
 
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
@@ -344,7 +346,7 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
     const ModernDetails* details=combat_panel_details();
     int64_t subject=modern_combat_subject();if(!subject)subject=hover_hold.object;
     const char* reason=combat_quoted(actor) && (!details || !subject || tactical_preview.target==subject)?combat_reason():NULL;
-    if(!reason)reason=combat_refusal_shown();
+    if(!reason)reason=combat_refusal_shown(actor);
     hit_hint_visible=false;
     draw_combat_points(actor,ready);
     draw_combat_toggles(content,true);
@@ -365,7 +367,7 @@ static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)
     SDL_FRect info={content.x,content.y+2,content.w-50,content.h-4};
     const ModernDetails* details=combat_panel_details();
     hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
-    const char* reason=combat_refusal_shown();
+    const char* reason=combat_refusal_shown(actor);
     draw_combat_toggles(content,false);
     if(details) {
         draw_combat_subject(details,reason,info);
