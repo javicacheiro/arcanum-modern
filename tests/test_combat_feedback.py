@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise resolved attack reporting and the bounded scrollable history."""
 from pathlib import Path
-import os
+import shlex, os
 import re
 import subprocess
 import tempfile
@@ -32,7 +32,11 @@ static bool active=true;
 static int expected_penalty;
 static char output[2048],tactical_lines[TACTICAL_LOG_CAPACITY][4096];
 static int tactical_line_head,tactical_line_count,tactical_log_scroll;
+static bool realtime;
+static bool exploration_log_active(void){return false;} /* In fights. */
+static void fight_log_move(int amount){(void)amount;assert(0);}
 static bool combat_turn_based_is_active(void){return active;}
+static bool combat_realtime_active(void){return realtime;}
 static bool mes_load(const char* path,int* file){assert(!strcmp(path,"mes\\skill_ui.mes"));*file=2;loads++;return true;}
 static void mes_unload(int file){assert(file==2);unloads++;}
 static void mes_get_msg(int file,MesFileEntry* e){
@@ -76,6 +80,7 @@ int main(void){
     assert(strstr(output,"0% (99 > -100)"));
     assert(loads==unloads&&events==6);
     active=false;combat_report_attack(&attack,0,0,0,0,0,false,0);assert(events==6);
+    realtime=true;combat_report_attack(&attack,75,44,0,0,0,false,0);assert(events==7);
     for(int i=0;i<10000;i++){char line[40];snprintf(line,sizeof(line),"event %d",i);tactical_log_append(line);}
     assert(tactical_line_count==128&&tactical_line_head>=0&&tactical_line_head<128);
     assert(!strcmp(tactical_lines[tactical_line_head],"event 9872"));
@@ -91,13 +96,13 @@ int main(void){
     char accents[601];for(int i=0;i<300;i++){accents[2*i]=(char)0xc3;accents[2*i+1]=(char)0xa9;}accents[600]=0;
     tactical_log_append(accents);assert(tactical_line_count==3);
     assert(strlen(tactical_lines[0])==240&&strlen(tactical_lines[1])==240&&strlen(tactical_lines[2])==120);
-    puts("PASS: actual attack result, chance/roll, armor, dodge, critical/fumble, bounded history and scroll");
+    puts("PASS: actual attack result, chance/roll, armor, dodge, critical/fumble in both modes, bounded original history and scroll");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-feedback-') as directory:
     path=Path(directory)
     (path/'test.c').write_text(code)
-    subprocess.run([os.environ.get('CC','cc'),'-std=c17','-Wall','-Wextra',str(path/'test.c'),'-o',str(path/'test')],check=True)
+    subprocess.run([*shlex.split(os.environ.get('CC','cc')),'-std=c17','-Wall','-Wextra',str(path/'test.c'),'-o',str(path/'test')],check=True)
     subprocess.run([str(path/'test')],check=True)
 
 combat=(root/'game/combat.c').read_text()
