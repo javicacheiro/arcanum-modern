@@ -21,7 +21,7 @@ bar = (ui / 'modern_bottom_bar.inc').read_text()
 text = (ui / 'modern_button_text.inc').read_text()
 assert "draw_tactical_round((SDL_FRect){tx+29,18,77,22},round);" in combat
 log = (ui / 'modern_fight_log.inc').read_text()
-assert 'button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);' in log
+assert 'if(fight_log_offered())button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);' in log
 assert 'if(action==1106){tactical_log_open=!tactical_log_open;return true;}' in combat
 assert 'game_text(modern_intgame_text(1004))' in modern  # full Modern journal caption
 assert 'dword_64C674 = 1004;' in (ui / 'intgame.c').read_text()  # Classic still uses MES
@@ -68,6 +68,7 @@ static size_t SDL_strlcat(char* dst,const char* src,size_t size)
     function(modern, 'static bool make_font('),
     function(bar, 'static SDL_FRect bottom_bar_rect('),
     text[text.index('typedef struct ButtonTextLayout'):text.index('static float button_label_scale(')],
+    'static SDL_FRect combat_points_rect(void){return (SDL_FRect){0,0,640,38};}',
     function(log, 'static SDL_FRect fight_log_button('),
     function(combat, 'static void draw_tactical_round('),
 )) + '\nstatic const char* log_name=' + log_name + r''';

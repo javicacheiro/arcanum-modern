@@ -1,11 +1,14 @@
-/* The log during fights: what was said and what happened, in order, in a window
- * that stands above its button and can be resized. */
-static bool fight_log_active(void) {return combat_panel_active() && !hud_hidden;}
+/* The log: what was said and what happened in fights, in order, in a window that
+ * stands above its button and can be resized. The same in every mode. */
+static bool fight_log_active(void) {return !hud_hidden && !journal && !native_panel();}
+
+/* Fights always have the button; exploration, once there is something to read. */
+static bool fight_log_offered(void) {return log_count || tactical_active();}
 
 static SDL_FRect fight_log_button(void)
 {
     /* During turns the points of whoever acts begin beside it. */
-    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,164,30};
+    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,combat_points_rect().w>0?164:190,30};
 }
 
 /* The gaps between the button, the points and the bar belong to the interface:
@@ -16,6 +19,12 @@ static SDL_FRect fight_log_button_area(void)
     if(points.w>0)r.w=fmaxf(r.w,points.x-r.x);
     r.h=fmaxf(r.h,bottom_bar_rect(0,0,0,0).y-r.y);
     return r;
+}
+
+/* What floats above the bar stays above the button too, while there is one. */
+static float fight_log_top(void)
+{
+    return fight_log_offered()?fight_log_button().y+6:bottom_bar_rect(0,0,0,0).y;
 }
 
 static SDL_FRect fight_log_sized(SDL_FRect bar,float bottom);
@@ -31,7 +40,7 @@ static SDL_FRect fight_log_rect(void)
 static bool fight_log_region(float x,float y)
 {
     return fight_log_active() && ((tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
-        || inside(fight_log_button_area(),x,y));
+        || (fight_log_offered() && inside(fight_log_button_area(),x,y)));
 }
 
 /* Whoever stands behind the open window is not outlined over its text. */
@@ -71,7 +80,7 @@ static bool fight_log_event(SDL_Event* event)
 
 static void draw_fight_log(void)
 {
-    button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
+    if(fight_log_offered())button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
     if(!tactical_log_open)return;
     SDL_FRect r=fight_log_rect();hud_panel(r);draw_fight_log_border(r);
     text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);
