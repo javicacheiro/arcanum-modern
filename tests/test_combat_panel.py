@@ -41,7 +41,7 @@ typedef int64_t ObjectID;
 typedef struct {int type;struct {int scancode;} key;} SDL_Event;
 enum {SDL_EVENT_KEY_DOWN=1,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_A};
 enum {HIT_LOC_TORSO,HIT_LOC_HEAD,HIT_LOC_ARM,HIT_LOC_LEG,ITEM_INV_LOC_WEAPON=0,TC_RANGE=0};
-typedef struct {int64_t actor,target;int kind,cost,range,count;bool reachable,resources,skill_blocked,in_range,blocked,affordable;} ModernCombatPreview;
+typedef struct {int64_t actor,target,location;int kind,cost,range,count,chance;bool reachable,resources,skill_blocked,in_range,blocked,affordable;} ModernCombatPreview;
 static ModernCombatPreview tactical_preview;
 static struct {char text[64];} combat_refusal;
 static struct {bool active;} gamepad;
@@ -65,12 +65,25 @@ static bool modern_aim_key(int i){return held==i;}
 static int64_t item_wield_get(int64_t a,int s){(void)a;(void)s;return 0;}
 static bool intgame_firearms_requirement(int64_t a,int64_t w,char* t,size_t n){(void)a;(void)w;snprintf(t,n,"Firearms");return true;}
 static void from_game(const char* s,char* t,size_t n){snprintf(t,n,"%s",s);}
-static const char* tactical_text(int i){(void)i;return "Out of range";}
+static const char* tactical_text(int i){return i?"AP":"Out of range";}
 static SDL_FRect bottom_bar_rect(int a,int b,int c,int d){(void)a;(void)b;(void)c;(void)d;return (SDL_FRect){300,700,1000,200};}
 enum {GREEN,ORANGE,RED,GREY,EMPTY,KINDS};
 static int cells[KINDS],outlined;
 static void fill(SDL_FRect r,SDL_Color c);
 static void outline(SDL_FRect r,SDL_Color c){(void)r;(void)c;outlined++;}
+"""
+code += r"""
+typedef struct {float x,y;} SDL_FPoint;
+enum {TC_AP=1};
+static SDL_FRect tactical_quote_rect;static bool tactical_log_open,over_hud;static char label[900];
+static bool hud_region(float x,float y){(void)x;(void)y;return over_hud;}
+static bool pad_target_locked(void){return false;}
+static SDL_FPoint tactical_point(int64_t l){(void)l;return (SDL_FPoint){0};}
+static SDL_FRect button_text_bounds(int f,const char* t){(void)f;return (SDL_FRect){0,0,(float)strlen(t)*9,16};}
+static SDL_FRect fight_log_rect(void){return (SDL_FRect){300,400,1000,250};}
+static const char* modern_intgame_text(int n){assert(n==20);return "To Hit:";}
+static const char* game_text(const char* t){return t;}
+static void combat_text(int f,const char* t,SDL_FRect r,int align,SDL_Color c,float most){(void)f;(void)r;(void)align;(void)c;(void)most;snprintf(label,sizeof(label),"%s",t);}
 """
 code += panel[panel.index("static const SDL_Color POINTS_LEFT"):panel.index("/* Empty outside turns.")]
 code += re.search(r"static struct \{[^}]*\} combat_aim;\n", held)[0]
@@ -80,7 +93,8 @@ for name in ["int modern_aim_choice(int64_t target)", "static void combat_aim_se
              "static bool combat_points_region(float x,float y)", "static int64_t combat_panel_held(void)",
              "static bool combat_panel_escape(const SDL_Event* event)", "static bool combat_refused(void)",
              "static bool combat_cost_known(void)", "static const char* combat_reason(void)",
-             "static void draw_combat_cells(SDL_FRect r,int points,int maximum,int cost,bool refused,bool mine)"]:
+             "static void draw_combat_cells(SDL_FRect r,int points,int maximum,int cost,bool refused,bool mine)",
+             "static void draw_combat_cost(const ModernCombatPreview* p)"]:
     code += function(held if "\n" + name + "\n{" in held else panel, name)
 code += "static void combat_aim_clear(void)" + held.split("static void combat_aim_clear(void)")[1].split("\n")[0] + "\n"
 code += function(combat, "static SDL_FRect tactical_order_frame(void)")
@@ -105,6 +119,11 @@ static void reason(const char* expected)
 {
     const char* text=combat_reason();
     assert(expected?text && !strcmp(text,expected):!text);
+}
+static void quoted(const char* expected)
+{
+    label[0]=0;tactical_quote_rect=(SDL_FRect){0};draw_combat_cost(&tactical_preview);assert(!strcmp(label,expected));
+    SDL_FRect q=tactical_quote_rect;if(*expected)assert(q.x>=8 && q.y>=8 && q.x+q.w<=canvas_w-8 && q.y+q.h<=canvas_h-6);
 }
 int main(void)
 {
@@ -143,6 +162,16 @@ int main(void)
     tactical_preview=fine();tactical_preview.cost=12;reason("2 AP short, paid with Fatigue");assert(!combat_refused());
     tactical_preview.affordable=false;reason("2 AP short");
     tactical_preview.skill_blocked=true;reason("Firearms");assert(combat_refused() && !combat_cost_known());
+
+    /* At the pointer the cost alone. With the interface hidden nothing else shows the chance or a refusal. */
+    mouse_x=700;mouse_y=880;tactical_preview=fine();tactical_preview.chance=65;
+    quoted("4 AP");assert(tactical_quote_rect.y+tactical_quote_rect.h<combat_points_rect().y);
+    hud_hidden=true;quoted("4 AP  ·  To Hit: 65%");
+    tactical_preview.chance=-1;tactical_preview.count=3;quoted("~4 AP");
+    tactical_preview.cost=12;quoted("~12 AP  ·  2 AP short, paid with Fatigue");
+    tactical_preview.reachable=false;quoted("No path");
+    hud_hidden=false;quoted("");
+    tactical_preview=fine();over_hud=true;quoted("");over_hud=false;tactical_preview.cost=0;quoted("");
 
     /* The bar and the whole End turn button take their own clicks, only in turns. */
     SDL_FRect bar=combat_points_rect(),end=combat_end_turn_rect();
@@ -187,4 +216,8 @@ assert "hover_hold" not in read("modern_bottom_bar.inc") and "bullseye" not in r
 assert "intgame_called_shot()" not in intgame and intgame.count("intgame_called_shot(") == 5
 aim = combat[combat.index("action>=COMBAT_AIM_ACTION"):]
 assert aim.startswith("action>=COMBAT_AIM_ACTION && action<COMBAT_AIM_ACTION+4){combat_aim_set(combat_panel_held(),")
+# A portrait aimed at and the explanation of a symbol end with the turns.
+tick = function(combat, "static void tactical_tick(void)")
+over = tick[tick.index("if(!active){"):tick.index("tactical_was_active=false;return;")]
+assert "tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;" in over and "combat_aim_clear();" in over
 print("PASS: points, panel, refusals, called shots and Escape during turns")

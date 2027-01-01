@@ -135,20 +135,3 @@ static bool button_label(int font_id,const char* text,SDL_FRect rect,bool center
         SDL_strlcpy(button_overflow_hint,text,sizeof(button_overflow_hint));
     return layout.shortened;
 }
-
-#define BUTTON_LABEL_SMALLEST 80 /* percent */
-/* For a fixed space whose translation can be much longer: shrink a little when
- * that shows the whole label, otherwise shorten it like any other. */
-static bool button_label_fit(int font_id,const char* text,SDL_FRect rect,bool center,SDL_Color color)
-{
-    int size=100;
-    while(size>BUTTON_LABEL_SMALLEST && button_text_layout(font_id,text,rect.w*100/size,rect.h*100/size).shortened)size-=5;
-    float scale=size/100.0f;
-    if(size==100 || SDL_RenderClipEnabled(renderer)
-        || button_text_layout(font_id,text,rect.w/scale,rect.h/scale).shortened)return button_label(font_id,text,rect,center,color);
-    float sx,sy;SDL_GetRenderScale(renderer,&sx,&sy);
-    SDL_SetRenderScale(renderer,sx*scale,sy*scale);
-    button_label(font_id,text,(SDL_FRect){rect.x/scale,rect.y/scale,rect.w/scale,rect.h/scale},center,color);
-    SDL_SetRenderScale(renderer,sx,sy);
-    return false;
-}

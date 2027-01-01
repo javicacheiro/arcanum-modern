@@ -95,6 +95,7 @@ static bool ai_shitlist_has(int64_t o,int64_t pc){assert(pc==HERO);return a[o].g
 static bool health_actor_revealed(int64_t o){return !a[o].hidden;}
 static bool health_actor_visible(int64_t o,TigRect* r){*r=(TigRect){1,1,9,9};return !a[o].hidden && !a[o].offscreen;}
 static bool tactical_active(void){return turns;}
+static bool combat_panel_active(void){return turns;}
 static bool mainmenu_ui_is_active(void){return menu_open;}
 static int native_panel(void){return panel_open;}
 static int64_t combat_input_actor(void){return input;}

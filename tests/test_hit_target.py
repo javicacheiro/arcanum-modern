@@ -54,7 +54,8 @@ assert "random" not in difficulty
 difficulty = difficulty[:difficulty.index("    // Apply skill-specific modifiers.")] + "    return difficulty;\n}\n"
 chance = "static int intgame_hit_chance(int64_t a1, int64_t a2, int64_t weapon_obj, SkillInvocation* skill_invocation, int* interference)"
 module = read("ui/modern_hit_details.inc")
-engine = difficulty + function(intgame, chance) + module
+engine = (difficulty + function(read("game/anim.c"), "bool attack_in_range(int64_t source_obj, int64_t target_obj)")
+    + function(intgame, "static bool intgame_weapon_aims(int64_t weapon)") + function(intgame, chance) + module)
 declared = "".join(re.findall(r"typedef enum (?:BasicSkill|TechSkill|Skill|Training) \{.*?\} \w+;\n", skill_h, re.S))
 declared += "\n".join(re.findall(r"^#define (?:IS_TECH_SKILL|GET_\w+_SKILL|SKILL_INVOCATION_\w+ +0x).*", skill_h, re.M)) + "\n"
 declared += "\n".join(re.findall(r"^#define SKILL_[A-Z_0-9]+ 0x.*", skill, re.M)) + "\n"
@@ -64,7 +65,7 @@ declared += re.search(r"static unsigned int skill_flags\[SKILL_COUNT\] = \{.*?\}
 known = set(re.findall(r"\b[A-Z][A-Z0-9_]+\b", declared + details_type)) | {"INT_MAX", "MAX_STRING", "OBJ_HANDLE_NULL", "ID"}
 fields = sorted(set(re.findall(r"\bOBJ_F_\w+", engine)))
 others = sorted(set(re.findall(r"\b(?:STAT_|OBJ_TYPE_|INTGAME_MODE_|HIT_LOC_|ITEM_INV_|TIG_ART_ANIM_)\w+", engine)) - {"HIT_LOC_TORSO"})
-flags = sorted(set(re.findall(r"\bOCF_\w+", engine)))
+flags = sorted(set(re.findall(r"\b(?:OCF|OF|OWF)_[A-Z_]+", engine)))
 kinds = re.search(r"static unsigned int intgame_penalty_flags\[.*?\};\n", intgame, re.S)[0].replace("INTGAME_PENALTY_COUNT", "MODERN_HIT_COUNT")
 icons = re.search(r"static int intgame_penalty_icons\[.*?\};\n", intgame, re.S)[0].replace("INTGAME_PENALTY_COUNT", "MODERN_HIT_COUNT")
 
@@ -78,7 +79,10 @@ enum { HERO=1, ALLY, WOLF, WEAPON, WALL, OBJECTS, SDL_KMOD_ALT=1 };
 static int64_t field[OBJECTS][FIELD_COUNT];
 static int stats[OBJECTS][64], effectiveness, training, weapon_skill, reach, ac, minimum, cover, lum, opposed, called, mode;
 static int64_t input, wielded, blocker;
-static bool dark, usable, alt, dead, writes;
+static bool dark, usable, alt, dead, writes, dagger, stuck;
+#define ASSERT(x) assert(x)
+static bool modern_equipped_throw(int64_t w){(void)w;return dagger;}
+static bool item_check_remove(int64_t w){(void)w;return stuck;}
 static int obj_field_int32_get(int64_t o,int f){assert(o>0 && o<OBJECTS);return (int)field[o][f];}
 static int64_t obj_field_int64_get(int64_t o,int f){assert(o>0 && o<OBJECTS);return field[o][f];}
 static int tech_skill_effectiveness_for_weapon(int64_t s,int k,int64_t t,int64_t i){(void)s;(void)k;(void)t;(void)i;return effectiveness;}
@@ -109,6 +113,7 @@ static void skill_invocation_init(SkillInvocation* s){memset(s,0,sizeof(*s));}
 static void sub_4440E0(int64_t o,FollowerInfo* i){i->obj=o;}
 static int item_weapon_skill(int64_t w){return w?weapon_skill:SKILL_MELEE;}
 static int intgame_called_shot(int64_t t){(void)t;return called;}
+static int64_t combat_critter_weapon(int64_t o){(void)o;return wielded;}
 static int sub_461620(int64_t w,int64_t a,int64_t t){assert(w && a && t);return opposed;}
 static int item_magic_tech_complexity(int64_t w){return w?-40:0;}
 static int skill_invocation_difficulty(SkillInvocation* s);
@@ -154,7 +159,11 @@ int main(void)
     reset();reach=3;only(MODERN_HIT_RANGE,0,0);assert(d.hit.distance==4 && d.hit.range==3);
     reset();field[WOLF][OBJ_F_LOCATION]=107;only(MODERN_HIT_DISTANCE,15,75);assert(d.hit.clear_distance==4 && d.hit.distance==7);
     training=TRAINING_MASTER;look(WOLF);assert(!d.hit.count && d.hit.chance==90);
-    reset();cover=40;only(MODERN_HIT_COVER,40,50);
+    reset();cover=20;only(MODERN_HIT_COVER,20,70);
+    /* Heavy cover: the engine walks on instead of shooting, so the chance from here is none. */
+    cover=26;only(MODERN_HIT_COVER,26,0);
+    /* Out of reach the walk comes first, and the cover there is unknown. */
+    reach=1;weapon_skill=SKILL_MELEE;cover=40;look(WOLF);assert(d.hit.distance>d.hit.range);
     reset();lum=0;only(MODERN_HIT_LIGHT,30,60);assert(!d.hit.dark_sight);
     dark=true;look(WOLF);assert(!d.hit.count);lum=255;only(MODERN_HIT_LIGHT,30,60);assert(d.hit.dark_sight);
     reset();field[HERO][OBJ_F_CRITTER_FLAGS]=OCF_BLINDED;only(MODERN_HIT_INJURY,30,60);
@@ -185,6 +194,11 @@ int main(void)
     input=0;look(WOLF);assert(d.hit.actor==HERO && !d.hit.count);
     /* Unarmed attacks have no weapon to weigh or oppose. */
     reset();wielded=0;opposed=60;look(WOLF);assert(d.hit.shown && !d.hit.count && d.hit.range==1);
+    /* A grenade is thrown at the ground: no part to aim at and no penalty for it. */
+    reset();assert((look(WOLF),d.hit.aims));field[WEAPON][OBJ_F_WEAPON_FLAGS]=OWF_DEFAULT_THROWS;called=1;
+    look(WOLF);assert(!d.hit.aims && !d.hit.aim && d.hit.chance==90);
+    dagger=true;look(WOLF);assert(d.hit.aims && d.hit.aim==50);dagger=false;
+    stuck=true;look(WOLF);assert(d.hit.aims);stuck=false;
     /* Only for somebody a click would attack with the weapon. */
     reset();look(ALLY);assert(!d.hit.shown);alt=true;look(ALLY);assert(d.hit.shown);look(HERO);assert(!d.hit.shown);
     reset();dead=true;look(WOLF);assert(!d.hit.shown);dead=false;
@@ -200,7 +214,7 @@ subject = function(read("ui/modern_combat_panel.inc"), "static const ModernDetai
 assert subject.index("modern_hover_details()") < subject.index("!hover_hold.object")
 quote = function(read("ui/modern_combat.inc"), "static void draw_tactical_preview(void)")
 cost = function(read("ui/modern_combat_panel.inc"), "static void draw_combat_cost(const ModernCombatPreview* p)")
-assert "hit_hint" not in cost and "chance" not in cost
+assert "hit_hint" not in cost and "if(hud_hidden && !refused && p->chance>=0)" in cost # Otherwise the panel has it.
 listed = "if(button_count<MAX_BUTTONS)buttons[button_count++]=(Button){b,COMBAT_AIM_ACTION+i,ready};"
 aim_buttons = function(read("ui/modern_combat_panel.inc"), "static void draw_combat_aim(const struct ModernHit* hit,SDL_FRect r)")
 assert listed in aim_buttons
