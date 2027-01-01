@@ -1,6 +1,6 @@
 /* The log during fights: what was said and what happened, in order, in a window
  * that stands above its button and can be resized. */
-static bool fight_log_active(void) {return combat_panel_active();}
+static bool fight_log_active(void) {return combat_panel_active() && !hud_hidden;}
 
 static SDL_FRect fight_log_button(void)
 {

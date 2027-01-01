@@ -43,6 +43,14 @@ static void fight_log_drag_end(void)
     fight_log_drag=0;fight_log_drag_pad=false;save_settings();
 }
 
+/* The window can go while a border is held: the fight ends or the interface is hidden. */
+static void fight_log_drag_tick(void)
+{
+    if(!fight_log_drag || fight_log_active())return;
+    if(!fight_log_drag_pad)SDL_CaptureMouse(false);
+    fight_log_drag_end();
+}
+
 static bool fight_log_drag_event(SDL_Event* event)
 {
     bool button=event->type==SDL_EVENT_MOUSE_BUTTON_DOWN || event->type==SDL_EVENT_MOUSE_BUTTON_UP;

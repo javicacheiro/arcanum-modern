@@ -352,6 +352,7 @@ static bool tactical_preview_over_hud(void)
 static void tactical_tick(void)
 {
     bool active=tactical_active();
+    fight_log_drag_tick();
     if(!active){
         tactical_camera.moving=false;tactical_camera.unlock=0;
         if(tactical_was_active){tactical_portraits_clear();tactical_actor=0;tactical_has_preview=false;}

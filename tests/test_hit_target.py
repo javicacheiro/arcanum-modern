@@ -347,6 +347,8 @@ int main(void)
     aim();hidden=true;assert(!at(800,320,0,16));
     aim();panel_open=true;assert(!at(800,320,0,16));
     aim();gamepad.active=parked=true;assert(!at(800,320,0,16));
+    /* Whoever walks under a pointer put away is not pointed at. */
+    assert(!at(800,320,4,16) && !at(800,320,4,500));locked=5;assert(at(800,320,4,16)==5);locked=0;
     aim();now+=1000;assert(!modern_hover_hold(0)); /* The panel is no longer on screen. */
     assert(now+1000>now && hover_panel_rect().h==0);
     /* The interface hides whoever stands behind it, except the opponent of the portrait pointed at. */

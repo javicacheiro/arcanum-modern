@@ -54,7 +54,8 @@ int64_t modern_hover_hold(int64_t picked)
     if(aimed) {
         hover_hold.object=OBJ_HANDLE_NULL;return aimed;
     }
-    if(hud_fixed_region(mouse_x,mouse_y))picked=OBJ_HANDLE_NULL;
+    /* Nobody is pointed at through the interface, or by a pointer the controller has put away. */
+    if(hud_fixed_region(mouse_x,mouse_y) || modern_gamepad_pointer_parked())picked=OBJ_HANDLE_NULL;
     if(hover_hold.object && (modern_gamepad_pointer_parked() || native_panel() || !obj_handle_is_valid(hover_hold.object)
         || !objid_is_equal(hover_hold.id,obj_get_id(hover_hold.object))
         || (hover_hold.object!=picked && (critter_is_dead(hover_hold.object) || !health_actor_visible(hover_hold.object,&rect))))) {
