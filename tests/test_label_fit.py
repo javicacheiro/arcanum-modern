@@ -66,6 +66,8 @@ static SDL_FRect button_text_bounds(int font_id,const char* text);
 static float scale=1;
 static void SDL_GetRenderScale(void* r,float* x,float* y){(void)r;*x=*y=scale;}
 static void SDL_SetRenderScale(void* r,float x,float y){(void)r;assert(x==y);scale=x;}
+/* None of these places is a window of the menu, where labels have their own rule. */
+static const bool drawing_menu_window=false;static const int button_scale=100;static int text_scale;
 static void text_draw(int f,const char* s,float x,float y,SDL_Color c)
 {
     x*=scale;y*=scale;
@@ -74,6 +76,7 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c)
     lowest=y+(ink.y+ink.h)*scale;widest=fmaxf(widest,x+(ink.x+ink.w)*scale);
     smallest=scale;rows++;strcat(output,s);strcat(output,"|");
 }
+static void text_draw_scaled(int f,const char* s,float x,float y,SDL_Color c,float scale){assert(scale==1);text_draw(f,s,x,y,c);}
 """ + labels + r"""
 static int text_scale=100;
 """ + function(main, "static float text_measure(int font_id, const char* text)") + function(main, "static void text_compact(const char* text,float x,float y,float width,bool center,SDL_Color color)") + r"""

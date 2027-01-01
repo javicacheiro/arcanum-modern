@@ -92,6 +92,49 @@ static void bottom_bar_resource(int value,int maximum,bool fatigue)
     }
 }
 
+/* Highlight the suffix only on the lock line. Keep the normal wrapping and
+ * pagination whenever a translated field needs more than one line. */
+static void draw_hover_text(const ModernDetails* detail, int font, float step,
+    const char* text, SDL_FRect rect, int offset, bool has_title)
+{
+    if (detail->empty_container) {
+        const char* status = has_title ? strchr(text, '\n') : text;
+        if (has_title && status) status++;
+        const char* end = status ? strchr(status, '\n') : NULL;
+        if (!end) end = text + strlen(text);
+        const char* suffix = status ? strstr(status, " (") : NULL;
+        if (suffix && suffix < end && end - status < 1000) {
+            char line[1000];
+            memcpy(line, status, end - status);
+            line[end - status] = 0;
+            if (text_measure(font, line) <= rect.w) {
+                int row = 0;
+                if (has_title) {
+                    char title[GAME_TEXT_PRESENTATION_CAPACITY];
+                    snprintf(title, sizeof(title), "%.*s", (int)(status - text - 1), text);
+                    row = text_paragraph(font, step, title, rect, offset, GOLD, false);
+                }
+                int visible = (int)(rect.h / step);
+                if (row >= offset && row < offset + visible) {
+                    line[suffix - status + 1] = 0;
+                    float y = rect.y + (row - offset) * step;
+                    text_draw(font, line, rect.x, y, GOLD);
+                    float x = rect.x + text_measure(font, line);
+                    line[suffix - status + 1] = '(';
+                    text_draw(font, line + (suffix - status) + 1, x, y, (SDL_Color){60, 235, 206, 255});
+                }
+                int skip = SDL_max(0, row + 1 - offset);
+                rect.y += skip * step;
+                rect.h -= skip * step;
+                if (*end && skip < visible)
+                    text_paragraph(font, step, end + 1, rect, SDL_max(0, offset - row - 1), GOLD, false);
+                return;
+            }
+        }
+    }
+    text_paragraph(font, step, text, rect, offset, GOLD, false);
+}
+
 static void bottom_bar_vitals(int64_t vitals)
 {
     if(!vitals || !obj_handle_is_valid(vitals))return;
@@ -117,7 +160,7 @@ static void hover_description(const ModernDetails* detail,const char* separator,
 
 /* The name stays while a longer description cycles below it: a value such as
  * "89/100" says nothing alone. Short lines share a row before cycling. */
-static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float line_height)
+static void draw_panel_text(const ModernDetails* detail,SDL_FRect text,float line_height)
 {
     char description[40100];
     int visible=SDL_max(1,(int)(text.h/line_height+0.01f));
@@ -139,8 +182,8 @@ static void draw_hover_text(const ModernDetails* detail,SDL_FRect text,float lin
     char inspected[45000];snprintf(inspected,sizeof(inspected),"%s\n%s",detail->title,description);
     if(strcmp(previous,inspected)){SDL_strlcpy(previous,inspected,sizeof(previous));since=SDL_GetTicks();}
     int offset=rows>body?((SDL_GetTicks()-since)/3500)%((rows+body-1)/body)*body:0;
-    text_paragraph(0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
-        (body+0.01f)*line_height},offset,GOLD,false);
+    draw_hover_text(detail,0,line_height,game_text(description),(SDL_FRect){text.x,text.y+title_rows*line_height,text.w,
+        (body+0.01f)*line_height},offset,false);
 }
 
 static float fight_log_top(void);
@@ -183,7 +226,7 @@ static bool draw_bottom_hover(SDL_FRect content)
     /* Use the common reading size. Reserve scaled rows for numeric gauges;
      * long translated descriptions paginate inside the black panel. */
     SDL_FRect text={content.x,content.y,content.w,content.h-bar_height-extra_height};
-    draw_hover_text(detail,text,line_height);
+    draw_panel_text(detail,text,line_height);
     float y=content.y+content.h-bar_height-extra_height;
     float gap=12,column=(content.w-gap*(detail->bar_count-1))/fmaxf(1,detail->bar_count);
     for(int j=0;j<detail->bar_count;j++) {
