@@ -28,6 +28,14 @@ static SDL_Window* probe_focus(void);
 /* The only engine calls the dialog can reach; everything else is discarded by
  * the linker, so a new dependency shows up as a link error. */
 ModernGraphics modern_graphics;
+/* The test installation has no game archives or inventory artwork. */
+int name_resolve_path(tig_art_id_t aid, char* path, size_t maxlen)
+{
+    (void)aid;
+    (void)path;
+    (void)maxlen;
+    return TIG_ERR_IO;
+}
 bool mainmenu_ui_is_active(void) { return false; }
 MainMenuWindowType mainmenu_ui_window_type_get(void) { return MM_WINDOW_MAINMENU; }
 bool slide_ui_is_active(void) { return false; }
@@ -338,7 +346,8 @@ int main(int argc, char** argv)
     main_menu_height = (float)image->h;
     main_menu_texture = SDL_CreateTextureFromSurface(renderer, image);
     SDL_DestroySurface(image);
-    confirmation_load();
+    menu_scene_load();
+    menu_windows_load();
     enabled = true;
     maps_present = SDL_getenv("PROBE_MAPS_READY") != NULL;
     steps = argv + 5;
