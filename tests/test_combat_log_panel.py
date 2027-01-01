@@ -96,6 +96,7 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
 static float hints_end;static float pad_hints_bottom(void){return hints_end;}
 static int original_lines;
 static bool tactical_active(void){return turn_based;}
+static bool hud_hidden;
 static bool elsewhere;static bool combat_panel_active(void){return !elsewhere;} /* Another log is on screen. */
 static void tactical_log_append(const char* text){(void)text;assert(turn_based);original_lines++;}
 ''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
@@ -287,6 +288,14 @@ static void size(void){
     assert(!fight_log_border(mouse_x,mouse_y) && !fight_log_drag_controller(true,true) && !fight_log_region(mouse_x,mouse_y) && saves==1);
     elsewhere=false;assert(fight_log_drag_controller(true,true));elsewhere=true;
     assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2 && !fight_log_drag_controller(false,true));elsewhere=false;saves=1;
+    /* Hidden with the interface, it neither covers nor takes anything. */
+    hud_hidden=true;SDL_FRect gone=fight_log_rect();
+    assert(!fight_log_covers(gone) && !fight_log_region(gone.x+9,gone.y+50) && !fight_log_drag_controller(true,true));hud_hidden=false;
+    assert(fight_log_covers(gone));
+    /* The fight ends while the mouse holds a border: the mouse is free again and the size is kept. */
+    assert(press(gone.x+100,gone.y,SDL_BUTTON_LEFT) && captured);fight_log_drag_tick();assert(captured && fight_log_drag);
+    elsewhere=true;fight_log_drag_tick();assert(!captured && !fight_log_drag && saves==2);fight_log_drag_tick();assert(saves==2);
+    elsewhere=false;saves=1;
     /* Closing the window while it is held ends it too. */
     mouse_y=fight_log_rect().y;assert(fight_log_drag_controller(true,true));tactical_log_open=false;
     assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2);
