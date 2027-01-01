@@ -25,8 +25,8 @@ static SDL_FRect fight_log_rect(void)
 
 static bool fight_log_region(float x,float y)
 {
-    return (tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
-        || (log_count && inside(fight_log_button(),x,y));
+    return fight_log_active() && ((tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
+        || (log_count && inside(fight_log_button(),x,y)));
 }
 
 static float fight_log_header(void) {return fmaxf(40,text_line_height()+14);}
