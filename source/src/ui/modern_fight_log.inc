@@ -1,5 +1,7 @@
 /* The log outside fights: what was said and what happened, in order, in a window
  * that stands above its button and can be resized. */
+static bool fight_log_active(void) {return exploration_log_active();}
+
 static SDL_FRect fight_log_button(void)
 {
     return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,190,30};
