@@ -95,6 +95,7 @@ static void text_draw(int f,const char* s,float x,float y,SDL_Color c){
 static float hints_end;static float pad_hints_bottom(void){return hints_end;}
 static int original_lines;
 static void tactical_log_append(const char* text){(void)text;original_lines++;}
+static bool hud_hidden;
 static bool exploration_log_active(void){return !turn_based && !realtime;}
 ''' + lines + '\n' + paragraph + bar_rect + storage + entries + panel + r'''
 static void draw(void){button_count=drawn_count=mark_count=rules=0;draw_fight_log();}
