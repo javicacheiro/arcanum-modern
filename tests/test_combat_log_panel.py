@@ -283,6 +283,10 @@ static void size(void){
     r=fight_log_rect();mouse_y=r.y;assert(fight_log_drag_controller(true,true));
     mouse_y=r.y-60;assert(fight_log_drag_controller(false,true) && fabsf(fight_log_rect().h-r.h-60)<=1 && !saves);
     assert(fight_log_drag_controller(false,false) && saves==1 && !fight_log_drag_controller(false,true));
+    /* A fight or a hidden interface takes the log away while the mouse holds a border: the mouse is free again. */
+    SDL_FRect held=fight_log_rect();assert(press(held.x+100,held.y,SDL_BUTTON_LEFT) && captured);fight_log_drag_tick();assert(captured);
+    turn_based=true;fight_log_drag_tick();assert(!captured && !fight_log_drag && saves==2);turn_based=false;saves=1;
+    hud_hidden=true;assert(!fight_log_drag_controller(true,true) && !fight_log_region(held.x+9,held.y+50));hud_hidden=false;
     /* Closing the window while it is held ends it too. */
     mouse_y=fight_log_rect().y;assert(fight_log_drag_controller(true,true));tactical_log_open=false;
     assert(fight_log_drag_controller(false,true) && !fight_log_drag && saves==2);
