@@ -351,13 +351,18 @@ static bool tactical_preview_over_hud(void)
 }
 static void tactical_tick(void)
 {
-    bool active=tactical_active();
+    bool active=tactical_active(),realtime=combat_realtime_active();
+    static bool was_realtime;
+    /* The log of exploration has nothing to show of a fight in real time. */
+    if(was_realtime && !combat_panel_active())tactical_log_open=false;
+    was_realtime=realtime;
+    fight_log_drag_tick();
     if(!active){
         tactical_camera.moving=false;tactical_camera.unlock=0;
         if(tactical_was_active){tactical_portraits_clear();tactical_actor=0;tactical_has_preview=false;}
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
-        portrait_target_reset();combat_aim_clear();combat_refusal.text[0]=0;
+        portrait_target_reset();combat_aim_clear();if(!realtime)combat_refusal.text[0]=0;
         tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
         tactical_was_active=false;return;
     }
