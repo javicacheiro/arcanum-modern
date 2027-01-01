@@ -26,7 +26,7 @@ static bool combat_points_region(float x,float y)
 static bool combat_panel_escape(const SDL_Event* event)
 {
     if(event->type!=SDL_EVENT_KEY_DOWN || event->key.scancode!=SDL_SCANCODE_ESCAPE || native_panel() || native_menu()
-        || journal || !combat_panel_held())return false;
+        || journal || !combat_panel_active() || !hover_hold.object || !hover_panel_covers(mouse_x,mouse_y))return false;
     hover_hold.object=OBJ_HANDLE_NULL;tactical_has_preview=false;
     return true;
 }
@@ -337,14 +337,19 @@ static void draw_combat_actor(int64_t actor,const char* status,bool refused,SDL_
     combat_text(0,status,(SDL_FRect){x,r.y+r.h/2+2,w,24},0,refused?POINTS_MISSING:MUTED,1);
 }
 
+/* The engine can refuse an order that looked possible: say it here too. */
+static const char* combat_refusal_shown(void)
+{
+    return *combat_refusal.text && SDL_GetTicks()-combat_refusal.time<4000?combat_refusal.text:NULL;
+}
+
 static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)
 {
     SDL_FRect info={content.x,content.y+2,content.w-50,content.h-4};
     const ModernDetails* details=combat_panel_details();
     int64_t subject=modern_combat_subject();if(!subject)subject=hover_hold.object;
     const char* reason=combat_quoted(actor) && (!details || !subject || tactical_preview.target==subject)?combat_reason():NULL;
-    /* The engine can refuse an order that looked possible: say it here too. */
-    if(!reason && *combat_refusal.text && SDL_GetTicks()-combat_refusal.time<4000)reason=combat_refusal.text;
+    if(!reason)reason=combat_refusal_shown();
     hit_hint_visible=false;
     draw_combat_points(actor,ready);
     draw_combat_toggles(content,true);
@@ -365,11 +370,18 @@ static void draw_realtime_bottom_content(int64_t actor,SDL_FRect content)
     SDL_FRect info={content.x,content.y+2,content.w-50,content.h-4};
     const ModernDetails* details=combat_panel_details();
     hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
+    const char* reason=combat_refusal_shown();
     draw_combat_toggles(content,false);
     if(details) {
-        draw_combat_subject(details,NULL,info);
+        draw_combat_subject(details,reason,info);
         hover_panel_drawn(info,details->hit.shown);
-    } else if(hud_message_visible()) {
+        /* Somebody is in the panel: messages stand above the bar, as during turns. */
+        if(hud_message_visible()) {
+            if(menu_paragraph(message_text,(SDL_FRect){0,0,900,0},0,GOLD)>2)draw_hud_message();
+            else hud_control_hint(message_text,fight_log_button(),canvas_w/2,940);
+        }
+    } else if(reason)draw_combat_actor(actor,reason,true,info);
+    else if(hud_message_visible()) {
         int rows=menu_paragraph(message_text,(SDL_FRect){0,0,info.w,0},0,GOLD);
         float height=rows*text_line_height();
         if(height<=info.h)menu_paragraph_aligned(message_text,(SDL_FRect){info.x,info.y+(info.h-height)/2,info.w,height},0,GOLD,true);
