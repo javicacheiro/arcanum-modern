@@ -1,9 +1,11 @@
 /* The log during fights: what was said and what happened, in order, in a window
  * that stands above its button and can be resized. */
+static bool fight_log_active(void) {return combat_panel_active();}
+
 static SDL_FRect fight_log_button(void)
 {
     /* During turns the points of whoever acts begin beside it. */
-    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,tactical_active()?164:190,30};
+    return (SDL_FRect){(canvas_w-980)/2,bottom_bar_rect(0,0,0,0).y-38,164,30};
 }
 
 static SDL_FRect fight_log_sized(SDL_FRect bar,float bottom);
@@ -18,15 +20,15 @@ static SDL_FRect fight_log_rect(void)
 
 static bool fight_log_region(float x,float y)
 {
-    return (tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
-        || ((tactical_active() || log_count) && inside(fight_log_button(),x,y));
+    return fight_log_active() && ((tactical_log_open && inside(fight_log_rect(),x,y)) || fight_log_border(x,y)
+        || inside(fight_log_button(),x,y));
 }
 
 /* Whoever stands behind the open window is not outlined over its text. */
 static bool fight_log_covers(SDL_FRect r)
 {
     SDL_FRect log=fight_log_rect();
-    return combat_panel_active() && tactical_log_open && r.x<log.x+log.w && r.x+r.w>log.x && r.y<log.y+log.h && r.y+r.h>log.y;
+    return fight_log_active() && tactical_log_open && r.x<log.x+log.w && r.x+r.w>log.x && r.y<log.y+log.h && r.y+r.h>log.y;
 }
 
 static float fight_log_header(void) {return fmaxf(40,text_line_height()+14);}
@@ -59,8 +61,7 @@ static bool fight_log_event(SDL_Event* event)
 
 static void draw_fight_log(void)
 {
-    if(tactical_active() || log_count)
-        button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
+    button(fight_log_button(),1106,tactical_text(TC_LOG),-1,tactical_log_open,true);
     if(!tactical_log_open)return;
     SDL_FRect r=fight_log_rect();hud_panel(r);draw_fight_log_border(r);
     text_draw(0,tactical_text(TC_LOG),r.x+12,r.y+10,GOLD);

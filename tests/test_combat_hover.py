@@ -27,6 +27,7 @@ static bool clearing,world=true,valid=true;
 static Uint64 ticks;
 static int64_t chosen;
 static int64_t modern_combat_subject(void){return chosen;}
+static bool in_panel;static bool modern_combat_panel(void){return in_panel;}
 static int64_t held;
 static int64_t modern_hover_hold(int64_t o){return held?held:o;}
 static void modern_hit_details(int64_t viewer,int64_t o,ModernDetails* d){assert(viewer==1&&o&&d->count&&!modern_details_capture);d->hit.shown=true;}
@@ -76,10 +77,13 @@ int main(void){
     modern_hover_object=picked;modern_hover_snapshot.count=1;
     assert(modern_combat_hover_details(1)==&modern_hover_snapshot);
     /* A held character outlasts the scenery, ground and HUD on the way to its panel. */
-    held=6;d=modern_combat_hover_details(1);assert(d&&!strcmp(d->title,"Character 6")&&d->hit.shown);
+    in_panel=true;held=6;d=modern_combat_hover_details(1);assert(d&&!strcmp(d->title,"Character 6")&&d->hit.shown);
     world=false;assert(modern_combat_hover_details(1)==d);world=true;
     held=0;assert(modern_combat_hover_details(1)==&modern_hover_snapshot);
-    picked=4;assert(!modern_combat_hover_details(1));
+    /* Real time shows the original description: no bullseye and no symbols. */
+    in_panel=false;kind=1;picked=4;ticks+=100;d=modern_combat_hover_details(1);assert(d && !d->hit.shown && !d->extra_count);
+    in_panel=true;ticks+=100;d=modern_combat_hover_details(1);assert(d->hit.shown && !d->extra_count);
+    kind=0;picked=5;assert(!modern_combat_hover_details(1));
     puts("PASS: immediate combat inspection, allies/self, live health, no stale targets, no scripts");
 }
 '''

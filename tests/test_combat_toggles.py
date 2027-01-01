@@ -68,13 +68,13 @@ static void hud_control_hint(const char* s,SDL_FRect anchor,float x,float w)
     + function(bar, 'static SDL_FRect bottom_bar_message_rect(void)') \
     + without(controls, 'static void combat_icons_load(void)', 'static void combat_icons_free(void)',
               'static void draw_end_turn_button(SDL_FRect r,bool ready)') + r'''
-static void draw(bool turns)
+static void draw(void)
 {
-    count=ellipses=icons=0;hint[0]=0;draw_combat_toggles(bottom_bar_message_rect(),turns);
+    count=ellipses=icons=0;hint[0]=0;draw_combat_toggles(bottom_bar_message_rect());
     assert(count==2 && icons==2 && drawn[0].action==1109 && drawn[1].action==1112);
 }
 static void point(int i){mouse_x=drawn[i].r.x+19;mouse_y=drawn[i].r.y+19;}
-static void over(int i,bool turns){mouse_x=-1;draw(turns);point(i);draw(turns);}
+static void over(int i){mouse_x=-1;draw();point(i);draw();}
 static int brightness(SDL_Color c){return c.r+c.g+c.b;}
 int main(void)
 {
@@ -84,36 +84,28 @@ int main(void)
     for(int s=0;s<5;s++) {
         canvas_w=screens[s][0]*900.f/screens[s][1];mouse_x=mouse_y=-1;
         SDL_FRect content=bottom_bar_message_rect();
-        /* A column at the right, beside whoever is described, at the same place in both modes. */
-        draw(true);SDL_FRect first=drawn[0].r,second=drawn[1].r;
+        /* A column at the right, beside whoever is described. */
+        draw();SDL_FRect first=drawn[0].r,second=drawn[1].r;
         assert(first.x==second.x && first.x+first.w<=content.x+content.w+.01f && first.y>=content.y);
         assert(first.y+first.h<second.y && second.y+second.h<=content.y+content.h && first.w==first.h);
-        draw(false);assert(!memcmp(&first,&drawn[0].r,sizeof(first)) && !memcmp(&second,&drawn[1].r,sizeof(second)));
     }
-    /* Lit means on: manual companions and turn-based combat, in any combination. */
-    companion_ai=false;draw(true);SDL_Color on=tints[1];int lit=ellipses;
+    /* Lit means on: manual companions and turn-based combat, each on its own. */
+    companion_ai=false;draw();SDL_Color on=tints[1];int lit=ellipses;
     assert(!memcmp(&tints[0],&on,sizeof(on)) && drawn[0].available && drawn[1].available && !*hint);
-    companion_ai=true;draw(true);SDL_Color off=tints[0];
+    companion_ai=true;draw();SDL_Color off=tints[0];
     assert(brightness(off)<brightness(on) && on.r>2*on.g && !memcmp(&tints[1],&on,sizeof(on)) && ellipses<lit);
-    draw(false);assert(!memcmp(&tints[1],&off,sizeof(off)) && drawn[1].available);
-    /* Real time keeps the companion setting readable but dimmed and inactive. */
-    companion_ai=false;draw(false);
-    assert(!drawn[0].available && memcmp(&tints[0],&on,sizeof(on)) && tints[0].r>2*tints[0].g);
-    over(0,false);
-    assert(!strncmp(hint,"Manual companions : On  ·  Turn-based only:",strlen("Manual companions : On  ·  Turn-based only:")));
     /* Hover names the setting, its state and the key in use. It keeps the glyph's colour. */
-    over(0,true);assert(!strcmp(hint,"Manual companions : On") && !memcmp(&tints[0],&on,sizeof(on)));
-    companion_ai=true;draw(true);assert(!strcmp(hint,"Manual companions : Off") && !memcmp(&tints[0],&off,sizeof(off)));
-    over(1,true);assert(!strcmp(hint,"Turn-Based : On  [Space]"));
-    key="Shift + R";over(1,false);assert(!strcmp(hint,"Turn-Based : Off  [Shift + R]"));
-    gamepad.active=true;over(1,false);assert(!strcmp(hint,"Turn-Based : Off"));gamepad.active=false;
-    key_binding[KB_MODE]=0;draw(false);assert(!strcmp(hint,"Turn-Based : Off"));
+    companion_ai=false;over(0);assert(!strcmp(hint,"Manual companions : On") && !memcmp(&tints[0],&on,sizeof(on)));
+    companion_ai=true;draw();assert(!strcmp(hint,"Manual companions : Off") && !memcmp(&tints[0],&off,sizeof(off)));
+    over(1);assert(!strcmp(hint,"Turn-Based : On  [Space]"));
+    key="Shift + R";over(1);assert(!strcmp(hint,"Turn-Based : On  [Shift + R]"));
+    gamepad.active=true;over(1);assert(!strcmp(hint,"Turn-Based : On"));gamepad.active=false;
+    key_binding[KB_MODE]=0;draw();assert(!strcmp(hint,"Turn-Based : On"));
     /* A choice that waits for the current action is marked and explained. */
-    mouse_x=-1;draw(true);int plain=ellipses;companion_pending=true;draw(true);assert(ellipses==plain+2);
-    over(0,true);assert(!strcmp(hint,"Manual companions : Off  ·  Companions: change after the current action"));
-    over(0,false);assert(!strstr(hint,"after the current action"));
-    net=true;draw(true);assert(!drawn[0].available && !drawn[1].available);net=false;
-    mode=INTGAME_MODE_DIALOG;draw(true);assert(!drawn[1].available);
+    mouse_x=-1;draw();int plain=ellipses;companion_pending=true;draw();assert(ellipses==plain+2);
+    over(0);assert(!strcmp(hint,"Manual companions : Off  ·  Companions: change after the current action"));
+    net=true;draw();assert(!drawn[0].available && !drawn[1].available);net=false;
+    mode=INTGAME_MODE_DIALOG;draw();assert(!drawn[1].available);
     assert(combat_control_has_hint(1112) && !combat_control_has_hint(5));
     /* Both glyphs are drawn, stay inside their cell and differ. */
     int ink[2]={0},differ=0;
@@ -123,7 +115,7 @@ int main(void)
         if(!x || !y || x==39 || y==39)assert(!a && !b);
     }
     assert(ink[0]>300 && ink[1]>300 && differ>300);
-    puts("PASS: toggle states, positions in both modes, hints, bindings, pending and inactive looks");
+    puts("PASS: toggle states, positions, hints, bindings, pending and inactive looks");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='arcanum-toggles-') as folder:
@@ -133,9 +125,9 @@ with tempfile.TemporaryDirectory(prefix='arcanum-toggles-') as folder:
                     str(path / 'test.c'), '-lm', '-o', str(path / 'test')], check=True)
     subprocess.run([str(path / 'test')], check=True)
 
-# Both modes draw the same pair, and each action still does what it did.
+# Each action still does what it did.
 content = function(panel, 'static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect content)')
-assert 'draw_combat_toggles(content,true);' in content
+assert 'draw_combat_toggles(content);' in content
 # Real time keeps its original button.
 assert 'if(!combat && combat_realtime_active()){\n        draw_combat_mode_button(content,false);' in bar
 assert 'combat_companion_ai_set(!combat_companion_ai_get());return true;' in combat
@@ -146,4 +138,4 @@ assert main.count('combat_icons_load();') == main.count('combat_icons_free();') 
 assert 'if(!combat_control_has_hint(action))action_binding_hint(' in main
 # The tutorial points at the companion toggle.
 assert 'target=1109;' in (ui / 'modern_tutorial_lessons.inc').read_text()
-print('PASS: both modes, actions, tutorial target and texture lifetime')
+print('PASS: actions, tutorial target and texture lifetime')

@@ -66,6 +66,7 @@ static bool combat_panel_active(void)
 {
     return tactical_active();
 }
+bool modern_combat_panel(void) {return combat_panel_active();}
 
 /* The history belongs to one game session. */
 void modern_combat_log_reset(void)
@@ -357,6 +358,7 @@ static void tactical_tick(void)
         tactical_count=0;tactical_pressed_actor=0;tactical_vitals=0;
         memset(tactical_order,0,sizeof(tactical_order));
         portrait_target_reset();combat_aim_clear();combat_refusal.text[0]=0;
+        tactical_aimed=OBJ_HANDLE_NULL;hit_hint_visible=false;combat_aim_rect=(SDL_FRect){0};
         tactical_was_active=false;return;
     }
     enabled=true;
@@ -507,14 +509,6 @@ static CombatRow combat_row(SDL_FRect content)
         x += width + gap;
     }
     return row;
-}
-
-/* The pending mark must not cost the word that names who plays; the hover hint explains it too. */
-static void combat_allies_label(SDL_FRect slot, bool automatic, bool pending, char* label, size_t size)
-{
-    snprintf(label, size, "%s *", combat_allies_text(automatic));
-    if (!pending || button_text_bounds(BUTTON_FONT, label).w > slot.w - 7)
-        snprintf(label, size, "%s", combat_allies_text(automatic));
 }
 
 static void draw_combat_mode_button(SDL_FRect content, bool turn_based)

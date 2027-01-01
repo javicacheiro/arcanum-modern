@@ -133,19 +133,26 @@ static void draw_combat_points(int64_t actor,bool ready)
     draw_end_turn_button(combat_end_turn_rect(),ready);
 }
 
-/* The cost at the pointer. Refusals and everything else are in the panel. */
+/* The cost at the pointer. Refusals and everything else are in the panel, or
+ * here while the interface is hidden. */
 static void draw_combat_cost(const ModernCombatPreview* p)
 {
-    if(combat_refused() || p->cost<=0 || (hud_region(mouse_x,mouse_y) && !pad_target_locked()))return;
-    char text[64];snprintf(text,sizeof(text),"%s%d %s",p->count>1?"~":"",p->cost,tactical_text(TC_AP));
+    const char* reason=hud_hidden?combat_reason():NULL;
+    bool refused=combat_refused();
+    if((refused && !reason) || (!refused && p->cost<=0) || (hud_region(mouse_x,mouse_y) && !pad_target_locked()))return;
+    char text[800]="";
+    if(!refused)snprintf(text,sizeof(text),"%s%d %s",p->count>1?"~":"",p->cost,tactical_text(TC_AP));
+    if(hud_hidden && !refused && p->chance>=0)
+        snprintf(text+strlen(text),sizeof(text)-strlen(text),"  ·  %s %d%%",game_text(modern_intgame_text(20)),p->chance);
+    if(reason)snprintf(text+strlen(text),sizeof(text)-strlen(text),"%s%s",*text?"  ·  ":"",reason);
     SDL_FRect ink=button_text_bounds(0,text),log=fight_log_rect();
-    float w=ceilf(ink.w)+16,h=ceilf(ink.h)+12,x=mouse_x+24,y=mouse_y+22;
+    float w=fminf(canvas_w-16,ceilf(ink.w)+16),h=ceilf(ink.h)+12,x=mouse_x+24,y=mouse_y+22;
     if(pad_target_locked()) {
         SDL_FPoint point=tactical_point(p->location);x=point.x+24;y=point.y+22;
     }
-    x=fmaxf(8,fminf(canvas_w-w-8,x));y=fminf(combat_points_rect().y-h-6,y);
-    if(tactical_log_open && x+w>log.x && x<log.x+log.w && y+h>log.y)y=fmaxf(8,log.y-h-8);
-    bool over=p->cost>combat_action_points_get();
+    x=fmaxf(8,fminf(canvas_w-w-8,x));y=fminf((hud_hidden?canvas_h:combat_points_rect().y)-h-6,y);
+    if(!hud_hidden && tactical_log_open && x+w>log.x && x<log.x+log.w && y+h>log.y)y=fmaxf(8,log.y-h-8);
+    bool over=refused || p->cost>combat_action_points_get();
     tactical_quote_rect=(SDL_FRect){x,y,w,h};
     fill(tactical_quote_rect,(SDL_Color){16,12,9,225});outline(tactical_quote_rect,over?POINTS_MISSING:POINTS_SPENT);
     combat_text(0,text,(SDL_FRect){x+8,y+4,w-16,h-8},1,over?POINTS_MISSING:PANEL_LIGHT,1);
@@ -237,8 +244,8 @@ static void draw_combat_bar(const ModernDetails* details,int index,SDL_FRect r)
     combat_text(0,value,(SDL_FRect){r.x+r.w-width,r.y,width,r.h},2,color,1);
 }
 
-/* The key of each part is written on its button: holding it lights the button. */
-/* The fixed keys, as the keyboard layout names them. */
+/* The fixed keys, as the keyboard layout names them. Each is written on its
+ * button: holding it lights the button. */
 static const char* key_aim_name(int location)
 {
     const SDL_Scancode keys[]={SDL_SCANCODE_COMMA,SDL_SCANCODE_PERIOD,SDL_SCANCODE_SLASH};
@@ -303,7 +310,7 @@ static void draw_combat_subject(const ModernDetails* details,const char* reason,
     for(int i=0;i<details->bar_count;i++)
         draw_combat_bar(details,i,hit->shown?(SDL_FRect){r.x+i*(r.w/2+4),r.y+2*row,r.w/2-4,row}:(SDL_FRect){r.x,r.y+(2+i)*row,r.w,row});
     if(!hit->shown)return;
-    draw_combat_aim(hit,(SDL_FRect){r.x,r.y+3*row,r.w,row});
+    if(hit->aims)draw_combat_aim(hit,(SDL_FRect){r.x,r.y+3*row,r.w,row});
     if(hovered>-2)draw_hit_hint(hit,hovered,frame);
 }
 
@@ -327,7 +334,7 @@ static void draw_tactical_bottom_content(int64_t actor,bool ready,SDL_FRect cont
     if(!reason && *combat_refusal.text && SDL_GetTicks()-combat_refusal.time<4000)reason=combat_refusal.text;
     hit_hint_visible=false;
     draw_combat_points(actor,ready);
-    draw_combat_toggles(content,true);
+    draw_combat_toggles(content);
     if(details) {
         draw_combat_subject(details,reason,info);
         hover_panel_drawn(info,details->hit.shown);

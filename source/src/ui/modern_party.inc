@@ -95,7 +95,7 @@ static void draw_party(void)
             float tip_y=hr.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
@@ -145,7 +145,7 @@ static void draw_party(void)
             float tip_y=r.y+15;
             if(tutorial_gamepad && modern_tutorial_active())tip_y=fmaxf(tip_y,canvas_h*0.42f);
             SDL_FRect tip={114,fmaxf(8,fminf(canvas_h-height-8,tip_y)),width,height};
-            party_hint=tip;hud_panel(tip);content.y=tip.y+8;content.h=height-16;
+            hud_panel(tip);content.y=tip.y+8;content.h=height-16;
             menu_paragraph(detail,content,0,GOLD);
         }
     }
