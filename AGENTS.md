@@ -65,7 +65,7 @@ even when the local Git identity is correct.
 
 Before creating any commit or annotated tag, run `git var GIT_AUTHOR_IDENT`
 and `git var GIT_COMMITTER_IDENT` in the actual checkout. Both must use
-`adraenor <8959036+adraenor@users.noreply.github.com>`. Before pushing, verify
+`your-user <9876543+your-user@users.noreply.github.com>`. Before pushing, verify
 the author, committer and tagger of all outgoing changes. Preserve other
 contributors' identities. Stop if any new project-owner identity differs.
 
@@ -122,12 +122,7 @@ diaries. Report task-specific changes and test results in the conversation.
   Publish matching FFmpeg/7-Zip sources separately with the same GitHub release;
   preserve licenses and versioned source links in runtime packages. Verify source
   hashes and the presence of all optional source assets before publishing. Do not
-  expand source trees into a game installation or a Nexus runtime download.
-- For Nexus distribution, provide the exact verified installer or runtime ZIP.
-  Check current Nexus requirements; antivirus quarantine requires investigation,
-  not speculative repacking. Keep release
-  highlights focused on user features; put build incident details in the requested
-  report and these contributor instructions.
+  expand source trees into a game installation.
 
 ## Localization
 
@@ -137,6 +132,9 @@ task. Check the launcher catalogue and the pack repositories, including text
 with built-in fallbacks. Push directly to repositories owned by the project
 owner. For third-party repositories, submit a pull request instead. Validate
 each affected pack and report any outstanding pull requests.
+
+Maintain Italian exclusively in `adraenor/arcanum-renaissance-italian-pack`.
+The original repository is listed for older releases. Do not send it pull requests.
 
 Reuse the installed game's MES entries and engine text accessors for labels,
 descriptions and feedback. Do not hardcode translated copies or track extracted

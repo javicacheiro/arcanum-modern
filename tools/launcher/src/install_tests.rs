@@ -116,6 +116,7 @@ fn verify_manifest_paths_and_hashes() -> Result<()> {
         "modules/Arcanum/Save/SlotAuto.tfaf",
         "modern-ui/settings.ini",
         "modern-ui/launcher.json",
+        "modern-ui/feedback-draft.txt",
         "modern-ui/UAP-fr/marker",
         "modern-ui/save-directory.txt",
         "modern-ui/notebook-player.txt",
@@ -202,6 +203,7 @@ fn personal_and_modified_obsolete_files_are_preserved() -> Result<()> {
         "arcanum.cfg",
         "modern-ui/settings.ini",
         "modern-ui/launcher.json",
+        "modern-ui/feedback-draft.txt",
         "modern-ui/uap-fr/active/ready",
         "data/art/portrait/custom.bmp",
         "data/rules/custom-background.mes",
@@ -274,116 +276,6 @@ fn rollback_and_interruption_at_every_step() -> Result<()> {
             for (name, hash) in old.sha256 {
                 assert_eq!(file_hash(&root.join(name))?, hash);
             }
-        }
-    }
-    Ok(())
-}
-
-// The transaction of a finished update, just before its cleanup.
-fn finished_update(root: &Path) -> Result<Manifest> {
-    fixture(root, "2.0.1");
-    let payload = tempdir()?;
-    let mut next = fixture(payload.path(), "2.0.2");
-    let new = "ArcanumModern/docs/new.md";
-    put(payload.path(), new, "new");
-    next.sha256
-        .insert(new.into(), file_hash(&payload.path().join(new))?);
-    put(payload.path(), MANIFEST, serde_json::to_vec(&next)?);
-    let txn = root.join(TRANSACTION_DIR);
-    let journal = std::cell::RefCell::new(Vec::new());
-    install_with_step(root, payload.path(), &next, |_| {
-        *journal.borrow_mut() = fs::read(txn.join("journal.json"))?;
-        Ok(())
-    })?;
-    assert!(!txn.exists());
-    put(&txn, "journal.json", journal.into_inner());
-    for name in [GAME, LAUNCHER, PLAY, "modern-ui/Book.ttf"] {
-        put(&txn.join("backup"), name, format!("2.0.1 {name}"));
-    }
-    put(&txn, "committed", "true");
-    Ok(next)
-}
-
-#[test]
-fn interrupted_cleanup_keeps_the_finished_update() -> Result<()> {
-    for removed in [
-        &[][..],
-        &["backup/modern-ui"],
-        &["backup"],
-        &["journal.json"],
-        &["backup", "journal.json"],
-        &["journal.json", "committed"],
-        &["backup", "journal.json", "committed"],
-    ] {
-        let dir = tempdir()?;
-        let root = dir.path();
-        let next = finished_update(root)?;
-        let txn = root.join(TRANSACTION_DIR);
-        for name in removed {
-            let path = txn.join(name);
-            if path.is_dir() {
-                fs::remove_dir_all(path)?;
-            } else {
-                fs::remove_file(path)?;
-            }
-        }
-        recover_install(root).with_context(|| format!("{removed:?}"))?;
-        assert!(!txn.exists(), "{removed:?}");
-        for (name, hash) in &next.sha256 {
-            assert_eq!(&file_hash(&root.join(name))?, hash, "{removed:?} {name}");
-        }
-    }
-    Ok(())
-}
-
-// A cleanup stopped by a file that cannot be deleted is finished later.
-#[cfg(target_os = "linux")]
-#[test]
-fn locked_cleanup_keeps_the_finished_update() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = tempdir()?;
-    let root = dir.path();
-    let next = finished_update(root)?;
-    let txn = root.join(TRANSACTION_DIR);
-    let locked = txn.join("backup/modern-ui");
-    fs::set_permissions(&locked, fs::Permissions::from_mode(0o500))?;
-    recover_install(root)?;
-    // Root ignores directory permissions; otherwise the marker must survive.
-    if locked.exists() {
-        assert!(txn.join("committed").exists());
-        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700))?;
-        recover_install(root)?;
-    }
-    assert!(!txn.exists());
-    for (name, hash) in &next.sha256 {
-        assert_eq!(&file_hash(&root.join(name))?, hash, "{name}");
-    }
-    Ok(())
-}
-
-#[test]
-fn interrupted_staging_is_reused() -> Result<()> {
-    let dir = tempdir()?;
-    for (owner, file, accepted) in [
-        (None, None, true),
-        (Some(""), None, true),
-        (None, Some("payload/game"), true),
-        (Some(""), Some("update.zip"), true),
-        (Some("Arcanum"), Some("payload/game"), true),
-        (Some("custom"), None, false),
-        (None, Some("notes.txt"), false),
-    ] {
-        let stage = dir.path().join(".renaissance-download");
-        fs::create_dir(&stage)?;
-        for (name, text) in [("owner", owner), (file.unwrap_or_default(), file)] {
-            if let Some(text) = text {
-                put(&stage, name, text);
-            }
-        }
-        assert_eq!(workspace(dir.path()).is_ok(), accepted, "{owner:?} {file:?}");
-        assert_eq!(stage.exists(), !accepted);
-        if !accepted {
-            fs::remove_dir_all(stage)?;
         }
     }
     Ok(())
@@ -484,66 +376,6 @@ fn mock_release(app: &mut Arc<App>, data: Vec<u8>) {
     responses.insert(format!("{base}/SHA256SUMS.txt"), sums.into_bytes());
 }
 
-/// Run the worker while the player answers the update question, if it appears.
-fn answer_update(app: &Arc<App>, run: fn(&Arc<App>), answer: impl FnOnce(&App)) -> bool {
-    let worker = app.clone();
-    let done = thread::spawn(move || run(&worker));
-    let start = Instant::now();
-    while app.phase() != Phase::OfferUpdate && !done.is_finished() {
-        assert!(start.elapsed() < Duration::from_secs(10));
-        thread::sleep(Duration::from_millis(5));
-    }
-    let asked = app.phase() == Phase::OfferUpdate;
-    if asked {
-        answer(app);
-    }
-    done.join().unwrap();
-    asked
-}
-
-#[test]
-fn update_question_downloads_nothing_until_accepted() -> Result<()> {
-    let _labels = TEST_LABELS.lock().unwrap();
-    for answer in ["decline", "close"] {
-        let dir = tempdir()?;
-        let root = dir.path();
-        fixture(root, "2.0.1");
-        preparation::tests::fixture_helper(root, 0, false)?;
-        // The second start asks again.
-        for _ in 0..2 {
-            let _ = fs::remove_file(root.join("uap-calls"));
-            let mut app = App::new(root.into(), vec![], false);
-            mock_release(&mut app, archive(&[], |_| {})?);
-            // Only the metadata can be read. Any download request would fail the update.
-            Arc::get_mut(&mut app)
-                .unwrap()
-                .responses
-                .retain(|url, _| !url.contains("/download/"));
-            let asked = answer_update(&app, App::run, |app| {
-                let v = app.snapshot();
-                assert!(v.phase.has_offer() && !v.ready && !v.auto_start());
-                assert_eq!((v.installed.as_str(), v.tag.as_str()), ("2.0.1", "v2.0.2"));
-                assert!(v.notes("en").contains("Fixture"));
-                assert!(!root.join(".renaissance-download").exists());
-                if answer == "close" {
-                    app.stop();
-                } else {
-                    app.respond(false);
-                }
-            });
-            assert!(asked);
-            let v = app.snapshot();
-            assert_eq!(v.phase, Phase::Skipped, "{answer}");
-            assert!(v.ready);
-            assert!(v.auto_start());
-            assert_eq!(read_manifest(root)?.version, "2.0.1");
-            // Declining goes on to the UAP check. Closing does not.
-            assert_eq!(root.join("uap-calls").exists(), answer == "decline");
-        }
-    }
-    Ok(())
-}
-
 #[test]
 fn restart_only_after_verified_commit() -> Result<()> {
     let _labels = TEST_LABELS.lock().unwrap();
@@ -596,8 +428,7 @@ fn restart_only_after_verified_commit() -> Result<()> {
                 }
             }
         }
-        let asked = answer_update(&app, App::run, |app| app.respond(true));
-        assert_eq!(asked, !matches!(mode, "current" | "resume"), "{mode}");
+        app.run();
         let v = app.snapshot();
         assert_eq!(
             v.phase == Phase::RestartPending,
@@ -635,6 +466,28 @@ fn restart_only_after_verified_commit() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn a_repeated_start_restarts_after_an_update() -> Result<()> {
+    let _labels = TEST_LABELS.lock().unwrap();
+    let dir = tempdir()?;
+    fixture(dir.path(), "2.0.1");
+    preparation::tests::fixture_helper(dir.path(), 0, false)?;
+    let mut app = App::new(dir.path().into(), vec![], false);
+    mock_release(&mut app, archive(&[("ArcanumModern/README.md", b"new")], |_| {})?);
+    app.set(|v| (v.phase, v.ready) = (Phase::Offline, true));
+    preparation::tests::after_the_start(&app, || {
+        app.try_again("again:start");
+        preparation::tests::wait(&app, "update", |v| v.phase == Phase::RestartPending);
+        // The window needs a moment to close. Nothing may begin meanwhile.
+        thread::sleep(Duration::from_millis(300));
+        let v = app.snapshot();
+        assert!(v.phase == Phase::RestartPending && !v.start_again && !v.ready, "{v:?}");
+    });
+    assert_eq!(read_manifest(dir.path())?.version, "2.0.2");
+    assert!(!dir.path().join("uap-calls").exists());
+    Ok(())
+}
+
 #[cfg(windows)]
 fn install_test_renderer(root: &Path, binary: &std::ffi::OsStr) -> Result<()> {
     for name in [
@@ -662,17 +515,6 @@ fn native_restart() -> Result<()> {
             false,
         );
         mock_release(&mut app, fs::read(path)?);
-        // Unix fixtures answer through their renderer script.
-        #[cfg(windows)]
-        {
-            let app = app.clone();
-            thread::spawn(move || {
-                while app.phase() != Phase::OfferUpdate {
-                    thread::sleep(Duration::from_millis(20));
-                }
-                app.respond(true);
-            });
-        }
         return app.run_launcher(load_preferences(&root));
     }
     let Some(binary) = std::env::var_os("RENAISSANCE_LAUNCHER_BINARY") else {
@@ -697,18 +539,7 @@ fn native_restart() -> Result<()> {
     let game = {
         use std::os::unix::fs::PermissionsExt;
         let renderer = "ArcanumModern/launcher/renaissance-launcher-ui";
-        // Choose Install as soon as the state shows an offer.
-        put(
-            &root,
-            renderer,
-            r#"#!/bin/sh
-while read -r _ _ _ _ offer _ < "$1"; do
-  if [ "$offer" != 0 ]; then echo auto; break; fi
-  sleep 0.05
-done
-exec sleep 20
-"#,
-        );
+        put(&root, renderer, "#!/bin/sh\nexec sleep 20\n");
         fs::set_permissions(root.join(renderer), fs::Permissions::from_mode(0o755))?;
         b"#!/bin/sh\nprintf '%s\\n' \"$@\" > game-started.json\n".to_vec()
     };
@@ -756,8 +587,6 @@ exec sleep 20
     for message in [
         "verified download target=",
         "verified manifest version=2.0.2 files=",
-        "update offered version=v2.0.2",
-        "update accepted version=v2.0.2",
         "restart pending version=2.0.2 install_ms=",
         "restart resumed version=2.0.2",
     ] {
@@ -882,7 +711,7 @@ fn relocated_releases_use_only_the_configured_source() -> Result<()> {
             };
             responses.insert(crate::source::LOCATION.into(), bytes);
         }
-        answer_update(&app, |app| app.update(), |app| app.respond(true));
+        app.update();
         let installed = matches!(mode, "mirror" | "rename" | "route");
         assert_eq!(
             read_manifest(dir.path())?.version,

@@ -84,8 +84,11 @@ See [player housing](docs/housing.md) for the catalogue and content authoring.
 
 ### WorldEd and ScrEditor
 
-[Download the Windows x64 editors](https://github.com/adraenor/arcanum-modern/releases/latest/download/worlded-renaissance-win.zip)
-and extract the entire ZIP. Open `worlded-renaissance-guide.html` in a browser.
+On Windows x64, open **Tools** in the launcher and choose **Download both**.
+Then launch **WorldEd** or **ScrEditor** from the same tab. **Editor guide**
+opens the HTML presentation in your browser, even before installation.
+For a standalone installation, [download the editors](https://github.com/adraenor/arcanum-modern/releases/latest/download/worlded-renaissance-win.zip)
+and extract the entire ZIP.
 Use [WorldEd](tools/worlded-renaissance-v2/docs/users/README.md) to create a
 module, change the campaign or design a [house for Edwin Harrow](docs/housing.md#creating-a-house).
 Use [ScrEditor](tools/screditor-renaissance/docs/users/README.md) for scripts
@@ -123,25 +126,27 @@ In **Game language**, choose [Français](docs/README.fr.md), [Deutsch](docs/READ
 [Español](docs/README.es.md), [Italiano](docs/README.it.md), [Polski](docs/README.pl.md),
 [Русский](docs/README.ru.md), [Українська](docs/README.uk.md) or [日本語](docs/README.ja.md).
 An **Installed** entry switches immediately; **Download** installs and selects
-the pack. If a language is missing, choose **Manage languages… → Refresh**.
+the pack. If a language is missing, choose **Refresh** at the end of the list.
 The launcher sets the encoding automatically. The French and
 [German](https://github.com/adraenor/arcanum-renaissance-german-pack) packs include campaign voices.
 German is available from Renaissance 2.8.0 and includes subtitles for films and ending slides.
 Japanese requires Renaissance 2.8.1 or later and includes Japanese subtitles with English audio.
 
-To import a ZIP offline, place it in `modern-ui/language-packs/`, open
-**Manage languages…**, find the ZIP with the arrows and choose **Import**, then
-select its language. Installed packs work offline. Select **English** or
+To import a ZIP offline, choose **From a ZIP…** at the end of the list, put the
+file in the folder that opens (`modern-ui/language-packs/`) and choose it in the
+list, then select its language. If a newer version of a pack is published, its row
+offers the update. Installed packs work offline. Select **English** or
 **Français** marked **Original edition** to play without an overlay. If the
 older Spanish overlay is on disk and no managed Spanish pack is installed,
 **Spanish (existing installation)** switches back to it without a download.
-To uninstall a pack, select it in **Manage languages…** and press **Remove**
-twice. The original game and saves stay in place. See the [translator guide](https://github.com/adraenor/arcanum-modern/blob/main/docs/language-packs.md).
+To uninstall a pack, press the bin in its row and confirm with **Remove**. The original game and saves stay in place. See the [translator guide](https://github.com/adraenor/arcanum-modern/blob/main/docs/language-packs.md).
 
 ### Manually installed translations
 
 These settings apply only to translations installed outside the launcher.
-If a patch is incompatible with your translation, choose **Continue without installing**.
+Check compatibility with [UAP and Hotfixes](#unofficial-arcanum-patch-uap)
+before using a manual translation. The launcher installs these patches
+automatically on supported installations without saves.
 
 Close the game. Open or create `modern-ui/settings.ini` in the game folder.
 Keep a single `GameEncoding` line with no section header. Use plain text
@@ -226,20 +231,26 @@ in the game folder.
 
 ### Unofficial Arcanum Patch (UAP)
 
-- **French:** recognized original installations receive an optional launcher
-  prompt to install **UAP 2.0.2 Base + Race Mod with hotfixes 1.2.0**. It downloads the patch,
-  prepares French text and backs up saves before activation. Existing campaigns
-  may be incompatible. See [installation and restoration](docs/uap-fr.md).
-- **English:** eligible original installations receive the same optional offer
-  for **UAP 2.0.2 Base + Race Mod with hotfixes 1.2.0**, using the original English text. An existing
-  UAP installation is detected and kept. Manual installation remains available
-  for additional components. See [installation and restoration](docs/uap.md).
-- On French-language systems, the launcher offers the [French pack](https://github.com/adraenor/arcanum-renaissance-french-pack)
-  automatically for the English edition. The original French edition needs no pack.
-- Recognized existing UAP 2.0.2 installations receive a separate optional offer
-  for [Dergash’s UAP hotfixes](https://github.com/Dergash/arcanum-uap-hotfixes),
-  with original English text or a French adaptation. Conflicting game data is
-  kept unchanged; saves are backed up before activation.
+**Future releases will require [UAP 2.0.2](https://terra-arcanum.com/drog/uap.html)
+with Base, Race Mod and [Dergash’s Hotfixes 1.2.0](https://github.com/Dergash/arcanum-uap-hotfixes).**
+The launcher checks the installed game files and the active Arcanum save folder,
+including an external folder if you selected one.
+
+- **No saves.** The launcher installs missing patches automatically on supported
+  English and French editions. Allow about 485 MB for the full download and
+  2 GB of temporary space.
+- **Existing saves without UAP.** Choose **Install and convert**, then load a
+  copy marked **UAP**. The launcher keeps the original slots and writes a
+  conversion report under `save-backups/before-uap-…/migration/`. If no save
+  can be converted, the patch stays inactive. **Without UAP** postpones the
+  decision for this session only.
+- **Existing UAP installation with saves.** The launcher offers missing
+  hotfixes separately when it recognizes the installation.
+
+**Conversion is experimental.** A converted save can load successfully and
+still have a blocked quest or a different ending. Starting a new campaign
+with UAP is the safest option. See the installation and recovery guides for
+the [English edition](docs/uap.md) and [French edition](docs/uap-fr.md).
 
 ## Controls
 
@@ -548,7 +559,8 @@ player and is saved between sessions.
 
 ## Compatibility
 
-- This mod is compatible with original save files. It shouldn't break them if you switch back to the classic game either (except for discrepancies between UAP and non-UAP installs).
+- Keep your original saves if you plan to return to the classic game. Saves made
+  with [UAP](#unofficial-arcanum-patch-uap) may depend on its data.
 - The game uses its original sprites and terrain artwork.
 - Do not apply the original High Resolution Patch to the Renaissance executable.
 - AID descriptions cover the Arcanum campaign and UAP. Item rebalance mods may

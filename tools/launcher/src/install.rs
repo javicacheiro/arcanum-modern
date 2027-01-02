@@ -10,8 +10,6 @@ pub const MANIFEST: &str = "ArcanumModern/manifest.json";
 pub const TRANSACTION_DIR: &str = ".renaissance-update";
 const PENDING: &str = ".renaissance-update-journal";
 const MAX_FILES: usize = 25000;
-const ARCHIVE: &str = "update.zip";
-const PAYLOAD: &str = "payload";
 const MARKER: &[u8] = b"Arcanum Renaissance download v1\n";
 
 #[derive(Serialize, Deserialize, Default, Debug)]
@@ -26,7 +24,7 @@ pub struct Manifest {
 
 // The release manifest supplies file names. Keep the same path boundaries for
 // extraction, installation, cleanup and recovery of a local journal.
-fn safe_install_path(name: &str) -> bool {
+pub(crate) fn safe_install_path(name: &str) -> bool {
     if name.len() > 220
         || name.contains(['\\', ':', '$', '<', '>', '"', '|', '?', '*'])
         || name.chars().any(char::is_control)
@@ -72,7 +70,7 @@ fn safe_install_path(name: &str) -> bool {
         return !["uap-", "hd-", "tutorial/", "background-", "notebook-"]
             .iter()
             .any(|prefix| path.starts_with(prefix))
-            && !matches!(path, "save-directory.txt" | "launcher.json");
+            && !matches!(path, "save-directory.txt" | "launcher.json" | "feedback-draft.txt");
     }
     if lower == "arcanummodern/world-updates/index.mes" {
         return false;
@@ -133,7 +131,7 @@ fn directory(path: &Path) -> Result<bool> {
     Ok(true)
 }
 
-fn safe_path(root: &Path, name: &str) -> Result<PathBuf> {
+pub(crate) fn safe_path(root: &Path, name: &str) -> Result<PathBuf> {
     ensure!(safe_install_path(name), "protected path: {name}");
     directory(root)?;
     let mut current = root.to_owned();
@@ -297,38 +295,13 @@ fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
     Ok(file.sync_all()?)
 }
 
-// An interrupted deletion must stay recognizable: without a journal there is
-// nothing left to undo, and "committed" outlives everything it protects.
-fn discard_transaction(dir: &Path) -> Result<()> {
-    let backup = dir.join("backup");
-    if directory(&backup)? {
-        fs::remove_dir_all(backup)?;
-    }
-    let journal = dir.join("journal.json");
-    if metadata(&journal)?.is_some() {
-        fs::remove_file(journal)?;
-    }
-    Ok(fs::remove_dir_all(dir)?)
-}
-
 pub fn recover_install(root: &Path) -> Result<()> {
     let dir = root.join(TRANSACTION_DIR);
     if !directory(&dir)? {
         return Ok(());
     }
-    if metadata(&dir.join("committed"))?.is_some() {
-        // The update is complete. Retry a locked leftover at the next start.
-        let _ = discard_transaction(&dir);
-        return Ok(());
-    }
     let path = dir.join("journal.json");
-    if metadata(&path)?.is_none() {
-        if metadata(&root.join(PENDING))?.is_none() {
-            // Files change only after the journal is in place, so this is
-            // the rest of an interrupted cleanup.
-            let _ = discard_transaction(&dir);
-            return Ok(());
-        }
+    if metadata(&path)?.is_none() && metadata(&root.join(PENDING))?.is_some() {
         fs::rename(root.join(PENDING), &path)?;
     }
     let journal: Journal =
@@ -345,22 +318,29 @@ pub fn recover_install(root: &Path) -> Result<()> {
             "invalid journal path"
         );
     }
-    for c in changes.iter().rev() {
-        let target = safe_path(root, &c.name)?;
-        let backup = safe_path(&dir.join("backup"), &c.name)?;
-        if backup.try_exists()? {
-            if let (Ok(a), Ok(b)) = (file_hash(&backup), file_hash(&target)) {
-                if a == b {
-                    continue;
+    let committed = metadata(&dir.join("committed"))?.is_some();
+    if !committed {
+        for c in changes.iter().rev() {
+            let target = safe_path(root, &c.name)?;
+            let backup = safe_path(&dir.join("backup"), &c.name)?;
+            if backup.try_exists()? {
+                if let (Ok(a), Ok(b)) = (file_hash(&backup), file_hash(&target)) {
+                    if a == b {
+                        continue;
+                    }
                 }
+                fs::create_dir_all(target.parent().unwrap())?;
+                fs::rename(backup, target)?;
+            } else if !c.original && !c.remove && target.try_exists()? {
+                fs::remove_file(target)?;
             }
-            fs::create_dir_all(target.parent().unwrap())?;
-            fs::rename(backup, target)?;
-        } else if !c.original && !c.remove && target.try_exists()? {
-            fs::remove_file(target)?;
         }
     }
-    discard_transaction(&dir)
+    let result = fs::remove_dir_all(dir);
+    if !committed {
+        result?;
+    }
+    Ok(())
 }
 
 fn install(root: &Path, payload: &Path, next: &Manifest) -> Result<()> {
@@ -458,28 +438,11 @@ fn install_with_step(
     Ok(())
 }
 
-fn staging_files_only(dir: &Path) -> Result<bool> {
-    for entry in fs::read_dir(dir)? {
-        let name = entry?.file_name();
-        if !["owner", ARCHIVE, PAYLOAD].iter().any(|own| name == *own) {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
 fn workspace(root: &Path) -> Result<tempfile::TempDir> {
     let dir = root.join(".renaissance-download");
     if directory(&dir)? {
-        let owner = dir.join("owner");
-        let marker = if metadata(&owner)?.is_some() {
-            fs::read(owner)?
-        } else {
-            Vec::new()
-        };
-        // An interruption can leave the marker missing or incomplete.
         ensure!(
-            marker == MARKER || (MARKER.starts_with(&marker) && staging_files_only(&dir)?),
+            metadata(&dir.join("owner"))?.is_some() && fs::read(dir.join("owner"))? == MARKER,
             "unrecognized staging directory"
         );
         fs::remove_dir_all(&dir)?;
@@ -506,7 +469,7 @@ impl App {
         }
         let work = workspace(&self.root)?;
         self.set_phase(Phase::Downloading);
-        let archive = work.path().join(ARCHIVE);
+        let archive = work.path().join("update.zip");
         let started = Instant::now();
         let digest = self.download(release, &archive)?;
         self.log(format!(
@@ -515,7 +478,7 @@ impl App {
         ));
         ensure!(!self.cancelled(), "skipped");
         self.set_phase(Phase::Verifying);
-        let payload = work.path().join(PAYLOAD);
+        let payload = work.path().join("payload");
         let m = unpack(&archive, &payload, &release.tag_name, &digest)?;
         self.log(format!(
             "verified manifest version={} files={} elapsed_ms={}",
