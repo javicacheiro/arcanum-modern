@@ -3,6 +3,7 @@ mod backup;
 mod download;
 mod hotfix;
 mod localize;
+mod save_install;
 #[cfg(test)]
 mod tests;
 
@@ -11,7 +12,9 @@ use archive::{archive_set, find_case, game_dat, optional_case, read_resource, Ar
 use backup::{backup_saves, Files, RESTORE};
 use hotfix::{Base, Hotfix};
 use renaissance_desktop::desktop_fs::{mkdir, write_private};
-use renaissance_desktop::uap_protocol::{Mode, Offer};
+use renaissance_desktop::uap_protocol::{
+    Mode, Offer, INSTALLED_ENGLISH, INSTALLED_FRENCH, UNKNOWN_GAME, UNKNOWN_PATCH,
+};
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,18 +76,6 @@ impl Catalog {
         Ok(())
     }
 
-    // File sizes are enough to honour a saved refusal: only the French edition
-    // has every original size. Hashing the archives reads about a gigabyte.
-    fn declined(&self, game: &Path) -> bool {
-        let french = self.original.iter().all(|(name, want)| {
-            find_case(game, name)
-                .ok()
-                .and_then(|path| fs::metadata(path).ok())
-                .is_some_and(|meta| meta.len() == want.size)
-        });
-        overlay_declined(game, if french { "fr" } else { "en" })
-    }
-
     fn edition(&self, game: &Path) -> Result<&'static str> {
         self.check_layout(game)?;
         if self.check_originals(game).is_ok() {
@@ -133,10 +124,6 @@ fn overlay_version(language: &str) -> String {
 fn overlay_ready(game: &Path, language: &str) -> bool {
     fs::read_to_string(game.join(format!("modern-ui/uap-{language}/active/ready")))
         .is_ok_and(|s| s == overlay_version(language) + "\n")
-}
-
-fn overlay_declined(game: &Path, language: &str) -> bool {
-    fs::read(game.join(format!("modern-ui/uap-{language}/choice"))).is_ok_and(|b| b == b"no\n")
 }
 
 fn prepare(game: &Path, work: &Work, c: &Catalog, language: &str, args: &Args) -> Result<()> {
@@ -220,12 +207,27 @@ fn prepare(game: &Path, work: &Work, c: &Catalog, language: &str, args: &Args) -
         serde_json::to_vec_pretty(&metadata)?,
     )?;
     write_private(&overlay.join("ready"), metadata.version + "\n")?;
+    let copies = match args.saves.as_str() {
+        "migrate" => {
+            work.progress("migrate", 0);
+            Some(save_install::convert(game, &overlay, &metadata.backup)?)
+        }
+        "empty" => {
+            save_install::require_empty(game)?;
+            None
+        }
+        _ => None,
+    };
     fs::rename(overlay, active)?;
+    if let Some(copies) = copies {
+        copies.commit();
+    }
     work.progress("ready", 100);
     Ok(())
 }
 
 struct Args {
+    saves: String,
     game: PathBuf,
     mode: String,
     language: String,
@@ -252,7 +254,7 @@ fn usage() {
   -language string
     \tauto, fr or en (default \"auto\")
   -mode string
-    \tprobe, install, decline, install-hotfix, decline-hotfix, localize (default \"probe\")
+    \tprobe, available, install, decline, install-hotfix, decline-hotfix, localize (default \"probe\")
   -output string
     \tLocalization check output directory",
         exe.to_string_lossy()
@@ -262,6 +264,7 @@ fn usage() {
 impl Args {
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Option<Self>> {
         let mut result = Self {
+            saves: String::new(),
             game: ".".into(),
             mode: Mode::Probe.as_str().into(),
             language: "auto".into(),
@@ -289,6 +292,10 @@ impl Args {
             };
             let optional_path = |value: String| (!value.is_empty()).then(|| PathBuf::from(value));
             match flag {
+                "saves" => {
+                    result.saves = next()?;
+                    ensure!(matches!(result.saves.as_str(), "migrate" | "empty"), "invalid save policy");
+                }
                 "game" => result.game = next()?.into(),
                 "mode" => result.mode = next()?,
                 "language" => result.language = next()?,
@@ -300,6 +307,35 @@ impl Args {
             }
         }
         Ok(Some(result))
+    }
+}
+
+fn has_patch(game: &Path) -> bool {
+    find_case(game, "Arcanum5.dat").is_ok()
+        || overlay_ready(game, "fr")
+        || overlay_ready(game, "en")
+}
+
+/// What can be installed now, whatever was refused before, or why there is nothing.
+fn available(game: &Path, c: &Catalog) -> u8 {
+    if has_patch(game) {
+        return match Base::available(game, c) {
+            Ok((_, Some(offer))) => offer.code(),
+            Ok((language, None)) if language == "fr" => INSTALLED_FRENCH,
+            Ok(_) => INSTALLED_ENGLISH,
+            Err(e) => {
+                println!("Hotfix not available: {e:#}");
+                UNKNOWN_PATCH
+            }
+        };
+    }
+    match c.edition(game) {
+        Ok("fr") => Offer::French.code(),
+        Ok(_) => Offer::English.code(),
+        Err(e) => {
+            println!("UAP not available: {e:#}");
+            UNKNOWN_GAME
+        }
     }
 }
 
@@ -318,11 +354,8 @@ fn run(args: Args) -> Result<u8> {
     );
     // Hotfixes always use the language of the active UAP installation.
     let language = match mode {
-        Some(Mode::Probe)
-            if find_case(&game, "Arcanum5.dat").is_ok()
-                || overlay_ready(&game, "fr")
-                || overlay_ready(&game, "en") =>
-        {
+        Some(Mode::Available) => return Ok(available(&game, &c)),
+        Some(Mode::Probe) if has_patch(&game) => {
             let offer = Base::probe(&game, &c).unwrap_or_else(|e| {
                 println!("Hotfix not offered: {e:#}");
                 None
@@ -330,14 +363,13 @@ fn run(args: Args) -> Result<u8> {
             return Ok(offer.map_or(0, Offer::code));
         }
         Some(Mode::InstallHotfix) => {
-            Base::inspect(&game, None, &c)?.install(&game, &c, args.downloads.as_deref())?;
+            Base::inspect(&game, None, &c)?.install(&game, &c, args.downloads.as_deref(), args.saves=="empty")?;
             return Ok(0);
         }
         Some(Mode::DeclineHotfix) => {
             Base::inspect(&game, None, &c)?.decline(&game)?;
             return Ok(0);
         }
-        Some(Mode::Probe) if requested == "auto" && c.declined(&game) => return Ok(0),
         _ if requested != "auto" => requested,
         _ => match c.edition(&game) {
             Ok(edition) => edition,
@@ -348,7 +380,7 @@ fn run(args: Args) -> Result<u8> {
         },
     };
     let work = Work(game.join(format!("modern-ui/uap-{language}")));
-    if mode == Some(Mode::Probe) && overlay_declined(&game, language) {
+    if mode == Some(Mode::Probe) && fs::read(work.0.join("choice")).is_ok_and(|b| b == b"no\n") {
         return Ok(0);
     }
     mkdir(&work.0)?;

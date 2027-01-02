@@ -6,6 +6,7 @@ use std::io::Read;
 use std::sync::{mpsc, LazyLock};
 use url::Url;
 
+use crate::packs::Loading;
 use crate::source::{Feed, Source, LOCATION};
 pub static COMMUNITY_URL: &str = "https://3r6pol811l.execute-api.eu-west-3.amazonaws.com";
 const CHECK: Duration = Duration::from_secs(6);
@@ -245,15 +246,21 @@ fn stream(
     limit: u64,
     timeout: Duration,
     cancelled: impl Fn() -> bool,
+    loading: &Loading,
     mut consume: impl FnMut(&[u8]) -> Result<()>,
 ) -> Result<()> {
     ensure!(!cancelled(), "cancelled");
     let deadline = Instant::now() + timeout;
     let url = url.to_owned();
     let (tx, rx) = mpsc::sync_channel(2);
+    loading.begin(0);
+    let expected = loading.clone();
     thread::spawn(move || {
         let produce = || -> Result<()> {
-            let mut reader = get(&url, deadline)?.into_reader().take(limit + 1);
+            let response = get(&url, deadline)?;
+            let length = response.header("Content-Length").and_then(|length| length.parse().ok());
+            expected.begin(length.unwrap_or(0));
+            let mut reader = response.into_reader().take(limit + 1);
             let mut buf = [0; 65536];
             loop {
                 let n = reader.read(&mut buf)?;
@@ -281,6 +288,7 @@ fn stream(
         }
         total += chunk.len() as u64;
         ensure!(total <= limit, "response too large");
+        loading.add(chunk.len() as u64);
         consume(&chunk)?;
     }
 }
@@ -290,16 +298,17 @@ pub fn read_remote(
     limit: u64,
     timeout: Duration,
     cancelled: impl Fn() -> bool,
+    loading: &Loading,
 ) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    stream(url, limit, timeout, cancelled, |chunk| {
+    stream(url, limit, timeout, cancelled, loading, |chunk| {
         bytes.extend_from_slice(chunk);
         Ok(())
     })?;
     Ok(bytes)
 }
 
-fn archive_checksum(data: &[u8], name: &str) -> Result<String> {
+pub(crate) fn archive_checksum(data: &[u8], name: &str) -> Result<String> {
     let mut digest = None;
     for line in String::from_utf8_lossy(data).lines() {
         let mut fields = line.split_whitespace();
@@ -334,7 +343,7 @@ impl App {
             }
             return Ok(());
         }
-        stream(url, limit, timeout, || self.cancelled(), consume)
+        stream(url, limit, timeout, || self.cancelled(), &Loading::default(), consume)
     }
 
     fn fetch(&self, url: &str, limit: u64, timeout: Duration) -> Result<Vec<u8>> {
@@ -465,29 +474,6 @@ impl App {
         Ok(release)
     }
 
-    /// The answer is never stored, so the next start asks again.
-    fn confirm_update(&self, tag: &str) -> bool {
-        self.log(format!("update offered version={tag}"));
-        let mut view = self.state.lock().unwrap();
-        view.phase = Phase::OfferUpdate;
-        view.percent = 0;
-        let view = self
-            .changed
-            .wait_while(view, |v| v.phase == Phase::OfferUpdate && !self.stopped())
-            .unwrap();
-        let answer = view.phase;
-        drop(view);
-        self.log(format!(
-            "update {} version={tag}",
-            match answer {
-                Phase::Downloading => "accepted",
-                Phase::Skipped => "declined",
-                _ => "unanswered",
-            }
-        ));
-        answer == Phase::Downloading
-    }
-
     pub fn update(&self) {
         if let Err(e) = recover_install(&self.root) {
             self.record(e);
@@ -525,16 +511,6 @@ impl App {
         };
         if !newer(&self.snapshot().installed, &release.tag_name) {
             self.set_phase(Phase::Current);
-            return;
-        }
-        if game_running(&self.root) {
-            self.set_phase(Phase::GameRunning);
-            return;
-        }
-        if self.cancelled() || !self.confirm_update(&release.tag_name) {
-            // Closing or declining has the same effect as skipping the download.
-            self.cancel();
-            self.set_phase(Phase::Skipped);
             return;
         }
         if let Err(e) = self.install_release(&release) {
@@ -634,7 +610,12 @@ pub fn community_notice(language: &str) -> String {
         "N’incluez pas de données personnelles dans le message. Aucun journal, fichier de sauvegarde ou identifiant de votre ordinateur n’est joint. La connexion nécessite votre adresse IP, mais le service ne la conserve pas dans ses journaux applicatifs.",
         "Keep personal information out of the message. No logs, saves or computer identifiers are attached. The connection requires your IP address, but the feedback service does not record it in application logs.",
     );
-    format!("{delivery}\r\n\r\n{privacy}")
+    let draft = localized(
+        language,
+        "Un message non envoyé reste uniquement sur cet ordinateur, sans l’adresse, jusqu’à ce que vous l’envoyiez ou l’effaciez.",
+        "An unsent message is kept only on this computer, without the address, until you send or clear it.",
+    );
+    format!("{delivery}\r\n\r\n{privacy}\r\n\r\n{draft}")
 }
 
 #[cfg(test)]
@@ -801,7 +782,7 @@ mod tests {
             &base,
             "https://release-assets.githubusercontent.com/download",
         )?;
-        assert!(read_remote(RELEASES_URL, 1, CHECK, || true).is_err());
+        assert!(read_remote(RELEASES_URL, 1, CHECK, || true, &Loading::default()).is_err());
         Ok(())
     }
 

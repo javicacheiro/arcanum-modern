@@ -320,7 +320,7 @@ impl Base {
         write_private(&work.0.join("choice"), format!("no {VERSION}\n"))
     }
 
-    pub fn install(&self, game: &Path, c: &Catalog, downloads: Option<&Path>) -> Result<()> {
+    pub fn install(&self, game: &Path, c: &Catalog, downloads: Option<&Path>, require_empty: bool) -> Result<()> {
         let work = self.work(game);
         mkdir(&work.0)?;
         let h = Hotfix::load()?;
@@ -352,6 +352,9 @@ impl Base {
         finish(stage.path(), &self.language, &backup)?;
         ready(stage.path(), &self.language, VERSION, &h.assets)
             .context("incomplete hotfix staging directory")?;
+        if require_empty {
+            crate::save_install::require_empty(game)?;
+        }
         if self.check_destination()? {
             let previous = backup
                 .parent()
@@ -363,6 +366,28 @@ impl Base {
         }
         work.progress("ready", 100);
         Ok(())
+    }
+
+    fn offer(&self) -> Offer {
+        if self.language == "fr" {
+            Offer::FrenchHotfix
+        } else {
+            Offer::EnglishHotfix
+        }
+    }
+
+    /// The language of the patch, and the Hotfixes unless they are there already.
+    pub fn available(game: &Path, c: &Catalog) -> Result<(String, Option<Offer>)> {
+        let base = Self::inspect(game, None, c)?;
+        let h = Hotfix::load()?;
+        let offer = if ready(&base.destination, &base.language, VERSION, &h.assets).is_ok() {
+            None
+        } else {
+            base.check_destination()?;
+            base.check_inputs(&h)?;
+            Some(base.offer())
+        };
+        Ok((base.language, offer))
     }
 
     pub fn probe(game: &Path, c: &Catalog) -> Result<Option<Offer>> {
@@ -381,11 +406,7 @@ impl Base {
             return Ok(None);
         }
         base.check_inputs(&h)?;
-        Ok(Some(if base.language == "fr" {
-            Offer::FrenchHotfix
-        } else {
-            Offer::EnglishHotfix
-        }))
+        Ok(Some(base.offer()))
     }
 }
 

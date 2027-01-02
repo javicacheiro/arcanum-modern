@@ -170,15 +170,22 @@ fn put_language(game: &Path, text: &str) -> Result<()> {
 
 #[test]
 fn edition_detection() -> Result<()> {
-    let (root, c) = edition_fixture()?;
+    let (root, mut c) = edition_fixture()?;
     let game = root.path();
+    c.patch.insert("arcanum5.dat".into(), Fingerprint::of(&game.join("arcanum1.dat"))?);
     assert_eq!(c.edition(game)?, "fr");
+    assert_eq!(available(game, &c), Offer::French.code());
     for label in ["Niveau", "Stufe", "", "Level up"] {
         put_language(game, label)?;
         assert!(c.edition(game).is_err());
+        assert_eq!(available(game, &c), UNKNOWN_GAME);
     }
     put_language(game, "Level")?;
     assert_eq!(c.edition(game)?, "en");
+    // What was refused is still available.
+    mkdir(&game.join("modern-ui/uap-en"))?;
+    fs::write(game.join("modern-ui/uap-en/choice"), b"no\n")?;
+    assert_eq!(available(game, &c), Offer::English.code());
     let loose = game.join("data/mes/intgame.mes");
     mkdir(loose.parent().unwrap())?;
     fs::write(&loose, b"{0}{Niveau}\n")?;
@@ -193,6 +200,8 @@ fn edition_detection() -> Result<()> {
         let p = game.join(name);
         dat(&p, "scr/changed.scr", b"mod")?;
         assert!(c.edition(game).is_err());
+        let reason = if name == "Arcanum5.dat" { UNKNOWN_PATCH } else { UNKNOWN_GAME };
+        assert_eq!(available(game, &c), reason, "{name}");
         fs::remove_file(p)?;
     }
     dat(
@@ -250,6 +259,9 @@ fn cli_defaults_and_invalid_modes() -> Result<()> {
         );
     }
     assert!(!root.path().join("modern-ui/uap-en/choice").exists());
+    // Without a known edition there is nothing to ask, and the page of the launcher says why.
+    let args = parse(&["--game", game, "--mode", "available"])?;
+    assert_eq!(run(args)?, UNKNOWN_GAME);
     Ok(())
 }
 
@@ -286,60 +298,6 @@ fn overlay_markers_and_decline_protocol() -> Result<()> {
         }
         fs::write(p, overlay_version(lang) + "\n")?;
         assert!(overlay_ready(game, lang));
-    }
-    Ok(())
-}
-
-#[test]
-fn refusal_applies_only_to_the_installed_edition() -> Result<()> {
-    let (root, c) = edition_fixture()?;
-    let game = root.path();
-    let decline = |lang: &str| -> Result<()> {
-        let work = game.join(format!("modern-ui/uap-{lang}"));
-        mkdir(&work)?;
-        Ok(fs::write(work.join("choice"), b"no\n")?)
-    };
-    assert!(!c.declined(game));
-    decline("en")?;
-    assert!(!c.declined(game));
-    put_language(game, "Level")?;
-    assert!(c.declined(game));
-    fs::remove_file(game.join("modern-ui/uap-en/choice"))?;
-    decline("fr")?;
-    assert!(!c.declined(game));
-    let (other, c) = edition_fixture()?;
-    fs::rename(game.join("modern-ui"), other.path().join("modern-ui"))?;
-    assert!(c.declined(other.path()));
-    Ok(())
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn declined_probe_does_not_read_the_archives() -> Result<()> {
-    let read = || -> Result<u64> {
-        let io = fs::read_to_string("/proc/thread-self/io")?;
-        let line = io.lines().find_map(|l| l.strip_prefix("rchar: "));
-        Ok(line.context("missing rchar")?.parse()?)
-    };
-    let c = Catalog::load()?;
-    for lang in ["fr", "en"] {
-        let root = tempdir()?;
-        let game = root.path();
-        mkdir(&game.join("modules"))?;
-        for (name, file) in &c.original {
-            let steam = c.steam_english_art.get(name).filter(|_| lang == "en");
-            // Sparse files have the released sizes without using disk space.
-            fs::File::create(game.join(name))?.set_len(steam.unwrap_or(file).size)?;
-        }
-        let work = game.join(format!("modern-ui/uap-{lang}"));
-        mkdir(&work)?;
-        fs::write(work.join("choice"), b"no\n")?;
-        let args = ["-game", game.to_str().unwrap(), "-mode", "probe"];
-        let args = Args::parse(args.into_iter().map(String::from))?.unwrap();
-        let before = read()?;
-        assert_eq!(run(args)?, 0);
-        let bytes = read()? - before;
-        assert!(bytes < 1 << 20, "{lang}: the probe read {bytes} bytes");
     }
     Ok(())
 }

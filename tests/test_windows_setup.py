@@ -56,7 +56,7 @@ class SetupPayloadTests(unittest.TestCase):
 
     def test_includes_uap_helper_tools_and_notices(self):
         files = {'ArcanumModern/'+name for name in (
-            'uap/uap-helper.exe', 'uap/7z.exe', 'uap/7z.dll', 'hd/hd-media-helper.exe',
+            'uap/uap-helper.exe', 'uap/uap-migrate.exe', 'uap/7z.exe', 'uap/7z.dll', 'hd/hd-media-helper.exe',
             'docs/uap.md', 'docs/uap-fr.md', 'docs/uap-es.md',
             'docs/README.fr.md', 'docs/README.es.md', 'docs/README.ru.md', 'docs/README.uk.md', 'licenses/Rust.txt',
             'licenses/7zip/LICENSE.txt', 'licenses/7zip/README.txt')}
@@ -66,6 +66,18 @@ class SetupPayloadTests(unittest.TestCase):
         self.assertTrue(files <= set(names))
         for name in files:
             self.assertEqual((target/name).read_bytes(), b'uap fixture')
+
+    def test_editor_guide_and_linked_examples(self):
+        guide = self.p.package.editor_guide_files()
+        self.files.update(guide)
+        target = self.work/'payload'
+        self.p.extract_payload(self.archive(), target)
+        html = target/'ArcanumModern/docs/worlded-renaissance-guide.html'
+        import re
+        examples = re.findall(r'href="(examples/[^"]+)"', html.read_text(encoding='utf-8'))
+        self.assertTrue(examples)
+        for example in examples:
+            self.assertEqual((html.parent/example).read_bytes(), (ROOT/example).read_bytes())
 
     def test_includes_complete_house_content_and_requires_it(self):
         house = self.p.package.house_files()
