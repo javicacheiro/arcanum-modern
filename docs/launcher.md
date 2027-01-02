@@ -11,6 +11,11 @@ for **Play** so you can read the notes. Check **Launch the game automatically**
 to start the game after a countdown, which the **Play** button shows. The launcher remembers your choice for
 this installation. Each metadata check has a six-second timeout. The game has no separate update notification.
 
+When a newer version is available, the launcher names it and the installed one below **Play**,
+shows its release notes, and waits. **Install** downloads and installs it. **Not now** keeps the
+installed version until the next start, and everything else continues. The countdown waits
+for the answer. Closing the window installs nothing.
+
 The window is the wide board of the game's menu: **Play** and **Game language** above, then
 what the launcher is doing, and four tabs. A progress bar appears only while something
 is being downloaded or installed.
@@ -172,7 +177,7 @@ When the update check, the update, the patch or the HD files have failed, **Try 
 the lines below **Play** repeats exactly that, once the question about the patch or about French has its answer. No second job begins beside another one, and the key is not there when
 it would end the same way. The patch comes without another question, with the language that was
 chosen for it. An update first lets the HD files pause; what they have received is kept. The
-update itself is downloaded from the beginning.
+update itself is downloaded from the beginning, without another question.
 
 **Play** while the game is open keeps the launcher and says so. It refuses no card and stops no
 download. The launcher sees by itself that the game was closed. Then **Play** works again, and
@@ -193,6 +198,9 @@ install, including the SHA-256 digest of each file.
 Extraction rejects traversal, duplicate paths, links, oversized payloads and
 paths outside the distributed mod resources. All downloads use HTTPS. Redirects stay on the same origin except for
 GitHub downloads redirected to its approved asset hosts.
+
+Only release information is read before the player accepts an update. Recovery of an
+interrupted installation runs without asking.
 
 After a successful update, the launcher restarts automatically and resumes
 game preparation without repeating the game update check. Turning off automatic

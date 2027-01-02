@@ -178,15 +178,16 @@ existing Arcanum folder. Keep your saves and settings. From 2.5.2 onward, use
 the launcher to update.
 
 The Windows setup and all platform ZIPs include the Renaissance launcher.
-Desktop shortcuts, the macOS application and the Play scripts open it. It downloads
-and installs newer stable releases before starting the game. Release notes are
+Desktop shortcuts, the macOS application and the Play scripts open it. When a newer
+stable release is available, it asks before downloading anything: **Install** updates,
+**Not now** keeps your version until the next start. Release notes are
 displayed in a scrollable panel in their published language. The **News** tab
 preserves Markdown formatting. Drag a window edge or corner to enlarge the
 launcher. The panel shows more lines at the same text size.
 
 By default, the launcher waits for you to press **Play**. Check **Launch the game
 automatically** to start after the countdown. The launcher remembers your choice.
-Choose **Play without updating** to use the installed version. An unavailable connection does not prevent playing. Updates preserve
+An unavailable connection does not prevent playing. Updates preserve
 saves, settings, custom portraits and backgrounds; failed installations are rolled
 back. Opening the game executable directly also opens the launcher. The game
 itself does not check for updates.

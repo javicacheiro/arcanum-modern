@@ -433,6 +433,7 @@ pub fn later_line(view: &View, language: &str) -> String {
 pub fn show(view: &View, language: &str, out: &mut Lines) {
     let tr = |fr: &str, en: &str| localized(language, fr, en);
     let (kind, text) = match (view.hd_state, &view.hd) {
+        (HdState::Unknown, _) if view.phase == Phase::OfferUpdate => ("quiet", crate::text::status_text(view, language)),
         (HdState::Unknown, _) if view.phase.updating() => ("quiet", checking(language)),
         (HdState::Unknown | HdState::InGame, _) => ("quiet", in_game(language)),
         (HdState::Checking, _) => ("quiet", checking(language)),
