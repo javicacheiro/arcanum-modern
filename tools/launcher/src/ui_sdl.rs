@@ -171,7 +171,7 @@ impl Controls {
             self.prefs.auto_play,
             // An older window has nothing else to try again with.
             !v.busy() && !v.phase.fatal() && !(self.tries_again && v.tells_of_the_game())
-                && !(self.together && v.waiting_on_saves()),
+                && !(self.together && v.waiting_on_saves() && v.phase != Phase::OfferUpdate),
             !v.busy(),
             v.phase.offer().map_or(u8::from(v.phase.has_offer()), |offer| offer.code()),
             u8::from(!COMMUNITY_URL.is_empty() && !self.app.preview),
@@ -192,7 +192,7 @@ impl Controls {
         let mut out = Lines::default();
         out.add("for", &[&format!("{:08x}", window::checksum(state))]);
 
-        let slow = !v.ready && matches!(v.phase, Phase::Downloading | Phase::Verifying);
+        let slow = !v.ready && matches!(v.phase, Phase::OfferUpdate | Phase::Downloading | Phase::Verifying);
         let mut play = if slow || (!self.together && v.phase.has_offer()) { v.play_label(lang) } else { self.tr("Jouer", "Play") };
         if self.auto_start() {
             play.push_str(&format!(" · {}", self.seconds_left()));
@@ -211,7 +211,11 @@ impl Controls {
             out.add("advice", &[&advice]);
         }
         if let Some(again) = v.again() {
-            out.add("again", &[&self.tr("Réessayer", "Try again"), again.command()]);
+            let label = match again {
+                crate::preparation::Again::Update => self.tr("Installer", "Install"),
+                _ => self.tr("Réessayer", "Try again"),
+            };
+            out.add("again", &[&label, again.command()]);
         }
 
         let p = &v.pack;
@@ -879,6 +883,53 @@ mod tests {
         }
         assert_eq!(ui.link_url("link:zz"), None);
         assert_eq!(ui.link_url("link"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn an_update_asks_first() -> Result<()> {
+        let _labels = crate::TEST_LABELS.lock().unwrap();
+        let tmp = tempfile::tempdir()?;
+        for (language, play, status, install) in [
+            ("en", "Not now", "Version 2.9.0 is available.\tInstalled version: 2.8.2", "Install"),
+            ("fr", "Plus tard", "La version 2.9.0 est disponible.\tVersion installée : 2.8.2", "Installer"),
+            ("es", "Ahora no", "La versión 2.9.0 está disponible.\tVersión instalada 2.8.2", "Instalar"),
+        ] {
+            let app = App::new(tmp.path().to_owned(), vec![], false);
+            let mut ui = Controls::new(&app, Preferences { language: language.into(), auto_play: true });
+            ui.renderer_action("window:4");
+            let ask = || app.set(|v| {
+                // Play has to wait for the saves, but this answer does not.
+                v.campaign = crate::preparation::Campaign::Checking;
+                (v.phase, v.tag, v.installed) = (Phase::OfferUpdate, "v2.9.0".into(), "2.8.2".into());
+            });
+            ask();
+            ui.ready_at = Instant::now().checked_sub(Duration::from_secs(60));
+            assert!(ui.tick() == Next::Wait && !ui.auto_start());
+            assert_eq!(ui.renderer_state().split(' ').nth(2), Some("true"));
+            let window = ui.window_state("");
+            assert!(window.contains(&format!("\nplay\t{play}\t1\n")), "{window}");
+            assert!(window.contains(&format!("\nstatus\t0\t{status}\nagain\t{install}\tagain:update\n")), "{window}");
+            // Reading the other pages is no answer.
+            for page in ["improvements", "tools", "feedback", "news", "auto-start"] {
+                ui.renderer_action(page);
+                assert!(ui.tick() == Next::Wait && app.phase() == Phase::OfferUpdate, "{page}");
+            }
+            // "Not now" starts nothing by itself: the saves are still to be checked.
+            ui.renderer_action("play:");
+            assert!(app.phase() == Phase::Skipped && !ui.play && !app.cancelled() && !app.snapshot().leaving);
+            ui.renderer_action("again:update");
+            assert!(app.phase() == Phase::Skipped);
+            ask();
+            ui.renderer_action("again:update");
+            assert!(app.phase() == Phase::Downloading && app.snapshot().accepted == "v2.9.0");
+            // An older window has the keys of its questions.
+            let mut old = Controls::new(&app, Preferences { language: language.into(), auto_play: false });
+            ask();
+            assert!(old.tick() == Next::Wait && old.renderer_state().contains(&format!("\n{play}\n{install}\n")));
+            old.renderer_action("install");
+            assert!(app.phase() == Phase::Downloading);
+        }
         Ok(())
     }
 

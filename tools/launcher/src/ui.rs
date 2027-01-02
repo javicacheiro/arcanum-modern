@@ -241,8 +241,12 @@ impl Controls {
     fn answer(&mut self, v: &View, action: &str) -> bool {
         // Without the names of cards, as when the window cannot read them, Play only starts the game.
         if let Some(seen) = action.strip_prefix("play:").or((action == "play").then_some("")) {
+            // That key is "Not now". It starts nothing, so that the questions behind it can come.
+            if v.phase == Phase::OfferUpdate {
+                self.app.respond(false);
+                self.play = false;
             // Before anything is refused or stopped.
-            if self.game_is_open() {
+            } else if self.game_is_open() {
                 self.play = false;
             } else if self.app.play_without(&seen.split(',').collect::<Vec<_>>()) {
                 self.play = true;

@@ -189,16 +189,15 @@ the launcher to update.
 
 The Windows setup and all platform ZIPs include the Renaissance launcher.
 Desktop shortcuts, the macOS application and the Play scripts open it. When a newer
-stable release is available, it asks before downloading anything. Choose **Install**
-to update or **Not now** to keep your version until the next start. Release notes are
+stable release is available, it asks before downloading anything: **Install** updates,
+**Not now** keeps your version until the next start. Release notes are
 displayed in a scrollable panel in their published language. The **News** tab
 preserves Markdown formatting. Drag a window edge or corner to enlarge the
 launcher. The panel shows more lines at the same text size.
 
 By default, the launcher waits for you to press **Play**. Check **Launch the game
 automatically** to start after the countdown. The launcher remembers your choice.
-With a controller, use the **D-pad**, **A** and **B**, and scroll with the right stick; writing feedback needs a keyboard.
-Choose **Play without updating** to use the installed version. An unavailable connection does not prevent playing. Updates preserve
+An unavailable connection does not prevent playing. Updates preserve
 saves, settings, custom portraits and backgrounds; failed installations are rolled
 back. Opening the game executable directly also opens the launcher. The game
 itself does not check for updates.

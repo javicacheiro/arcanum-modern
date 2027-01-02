@@ -140,6 +140,11 @@ fn window_fallback(language: &str, en: &str) -> Option<&'static str> {
             "Если начать сейчас, новая версия подождёт до следующего запуска.", "Якщо почати зараз, нова версія зачекає до наступного запуску.", "Se giochi ora, la nuova versione aspetta il prossimo avvio.",
             "Wenn du jetzt spielst, wartet eine neue Version bis zum nächsten Start.", "Jeśli zagrasz teraz, nowa wersja zaczeka do następnego uruchomienia.", "今すぐ始めると、新しいバージョンは次回の起動時に適用されます。",
         ],
+        "Not now" => ["Не сейчас", "Не зараз", "Non ora", "Nicht jetzt", "Nie teraz", "今はしない"],
+        "Version %s is available." => [
+            "Доступна версия %s.", "Доступна версія %s.", "È disponibile la versione %s.",
+            "Version %s ist verfügbar.", "Dostępna jest wersja %s.", "バージョン %s を利用できます。",
+        ],
         "Try again" => ["Повторить", "Повторити", "Riprova", "Erneut versuchen", "Spróbuj ponownie", "再試行"],
         "The game is open." => [
             "Игра уже открыта.", "Гра вже відкрита.", "Il gioco è aperto.",
@@ -421,6 +426,8 @@ fn spanish(en: &str) -> &str {
         "French" => "francés",
         "Continue without installing" => "Continuar sin instalar",
         "Play without updating" => "Jugar sin actualizar",
+        "Not now" => "Ahora no",
+        "Version %s is available." => "La versión %s está disponible.",
         "Play" => "Jugar",
         "Install" => "Instalar",
         "Launch the game automatically" => "Iniciar el juego automáticamente",
@@ -683,6 +690,12 @@ pub fn status_text(v: &View, language: &str) -> String {
         Phase::PreparationFailed => tr(
             "Préparation incomplète. Consultez le journal.",
             "Preparation incomplete. Please check the log.",
+        ),
+        Phase::OfferUpdate => format!(
+            "{} {} {}",
+            tr("La version %s est disponible.", "Version %s is available.").replacen("%s", v.tag.trim_start_matches('v'), 1),
+            tr("Version installée : ", "Installed version: ").trim_end(),
+            v.installed,
         ),
         Phase::Checking => tr("Recherche de mises à jour…", "Checking for updates…"),
         Phase::Verifying => tr("Vérification des fichiers…", "Verifying downloaded files…"),

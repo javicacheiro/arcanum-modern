@@ -376,6 +376,78 @@ fn mock_release(app: &mut Arc<App>, data: Vec<u8>) {
     responses.insert(format!("{base}/SHA256SUMS.txt"), sums.into_bytes());
 }
 
+/// Runs the worker while the player answers the question about the update, if it comes.
+fn answer_update(app: &Arc<App>, run: fn(&Arc<App>), answer: impl FnOnce(&App)) -> bool {
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| run(app));
+        let start = Instant::now();
+        while app.phase() != Phase::OfferUpdate && !worker.is_finished() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            thread::sleep(Duration::from_millis(5));
+        }
+        let asked = app.phase() == Phase::OfferUpdate;
+        if asked {
+            answer(app);
+        }
+        worker.join().unwrap();
+        asked
+    })
+}
+
+#[test]
+fn nothing_is_downloaded_before_the_update_is_accepted() -> Result<()> {
+    let _labels = TEST_LABELS.lock().unwrap();
+    for answer in ["later", "close", "played before"] {
+        let dir = tempdir()?;
+        let root = dir.path();
+        fixture(root, "2.0.1");
+        preparation::tests::fixture_helper(root, 0, false)?;
+        // The second start asks again.
+        for _ in 0..2 {
+            let _ = fs::remove_file(root.join("uap-calls"));
+            let mut app = App::new(root.into(), vec![], false);
+            mock_release(&mut app, archive(&[], |_| {})?);
+            // Only the news can be read. Any other request would fail the update.
+            Arc::get_mut(&mut app).unwrap().responses.retain(|url, _| !url.contains("/download/"));
+            if answer == "played before" {
+                app.set(|v| v.leaving = true);
+            }
+            let asked = answer_update(&app, App::run, |app| {
+                let v = app.snapshot();
+                assert!(!v.ready && !v.auto_start() && !v.busy() && v.notes("en").contains("Fixture"));
+                assert_eq!((v.installed.as_str(), v.tag.as_str()), ("2.0.1", "v2.0.2"));
+                assert!(!root.join(".renaissance-download").exists());
+                if answer == "close" { app.stop() } else { app.respond(false) }
+            });
+            assert_eq!(asked, answer != "played before");
+            let v = app.snapshot();
+            assert!(v.phase == Phase::Skipped && v.ready && v.again().is_none(), "{answer}: {v:?}");
+            assert_eq!(read_manifest(root)?.version, "2.0.1");
+            // Everything else goes on after "Not now", but not once the window is closed.
+            assert_eq!(root.join("uap-calls").exists(), answer != "close");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_accepted_update_is_tried_again_without_a_question() -> Result<()> {
+    let _labels = TEST_LABELS.lock().unwrap();
+    let dir = tempdir()?;
+    fixture(dir.path(), "2.0.1");
+    preparation::tests::fixture_helper(dir.path(), 0, false)?;
+    let mut app = App::new(dir.path().into(), vec![], false);
+    mock_release(&mut app, archive(&[], |_| {})?);
+    Arc::get_mut(&mut app).unwrap().responses.retain(|url, _| !url.ends_with(".zip"));
+    assert!(answer_update(&app, App::run, |app| app.try_again("again:update")));
+    assert!(app.phase() == Phase::UpdateFailed && !app.cancelled());
+    app.try_again("again:start");
+    assert!(app.phase() == Phase::Checking);
+    assert!(!answer_update(&app, App::run, |_| {}));
+    assert_eq!(app.phase(), Phase::UpdateFailed);
+    Ok(())
+}
+
 #[test]
 fn restart_only_after_verified_commit() -> Result<()> {
     let _labels = TEST_LABELS.lock().unwrap();
@@ -428,7 +500,8 @@ fn restart_only_after_verified_commit() -> Result<()> {
                 }
             }
         }
-        app.run();
+        let asked = answer_update(&app, App::run, |app| app.respond(true));
+        assert_eq!(asked, !matches!(mode, "current" | "resume"), "{mode}");
         let v = app.snapshot();
         assert_eq!(
             v.phase == Phase::RestartPending,
@@ -477,6 +550,8 @@ fn a_repeated_start_restarts_after_an_update() -> Result<()> {
     app.set(|v| (v.phase, v.ready) = (Phase::Offline, true));
     preparation::tests::after_the_start(&app, || {
         app.try_again("again:start");
+        preparation::tests::wait(&app, "question", |v| v.phase == Phase::OfferUpdate);
+        app.try_again("again:update");
         preparation::tests::wait(&app, "update", |v| v.phase == Phase::RestartPending);
         // The window needs a moment to close. Nothing may begin meanwhile.
         thread::sleep(Duration::from_millis(300));
@@ -515,6 +590,13 @@ fn native_restart() -> Result<()> {
             false,
         );
         mock_release(&mut app, fs::read(path)?);
+        let player = app.clone();
+        thread::spawn(move || {
+            while player.phase() != Phase::OfferUpdate {
+                thread::sleep(Duration::from_millis(20));
+            }
+            player.respond(true);
+        });
         return app.run_launcher(load_preferences(&root));
     }
     let Some(binary) = std::env::var_os("RENAISSANCE_LAUNCHER_BINARY") else {
@@ -587,6 +669,8 @@ fn native_restart() -> Result<()> {
     for message in [
         "verified download target=",
         "verified manifest version=2.0.2 files=",
+        "update offered version=v2.0.2",
+        "update accepted version=v2.0.2",
         "restart pending version=2.0.2 install_ms=",
         "restart resumed version=2.0.2",
     ] {
@@ -711,7 +795,7 @@ fn relocated_releases_use_only_the_configured_source() -> Result<()> {
             };
             responses.insert(crate::source::LOCATION.into(), bytes);
         }
-        app.update();
+        answer_update(&app, |app| app.update(), |app| app.respond(true));
         let installed = matches!(mode, "mirror" | "rename" | "route");
         assert_eq!(
             read_manifest(dir.path())?.version,
