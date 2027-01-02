@@ -3295,10 +3295,13 @@ void redraw_inven(bool a1)
             }
 
             art_blit_info.art_id = obj_field_int32_get(item_obj, OBJ_F_ITEM_INV_AID);
-            if (tig_art_item_id_destroyed_get(obj_field_int32_get(item_obj, OBJ_F_CURRENT_AID)) != 0) {
+            bool destroyed = tig_art_item_id_destroyed_get(obj_field_int32_get(item_obj, OBJ_F_CURRENT_AID)) != 0;
+            if (destroyed) {
                 art_blit_info.art_id = tig_art_item_id_destroyed_set(art_blit_info.art_id, 0);
-                tig_art_anim_data(art_blit_info.art_id, &art_anim_data);
+            }
 
+            // FIX: Without its picture there are no colors to change.
+            if (destroyed && tig_art_anim_data(art_blit_info.art_id, &art_anim_data) == TIG_OK) {
                 palette_modify_info.dst_palette = tig_palette_create();
                 palette_modify_info.src_palette = art_anim_data.palette1;
                 palette_modify_info.flags = TIG_PALETTE_MODIFY_TINT;
@@ -3533,10 +3536,13 @@ void redraw_inven(bool a1)
 
                 if (y < v109 + v102) {
                     art_blit_info.art_id = obj_field_int32_get(item_obj, OBJ_F_ITEM_INV_AID);
-                    if (tig_art_item_id_destroyed_get(obj_field_int32_get(item_obj, OBJ_F_CURRENT_AID))) {
+                    bool destroyed = tig_art_item_id_destroyed_get(obj_field_int32_get(item_obj, OBJ_F_CURRENT_AID)) != 0;
+                    if (destroyed) {
                         art_blit_info.art_id = tig_art_item_id_destroyed_set(art_blit_info.art_id, 0);
-                        tig_art_anim_data(art_blit_info.art_id, &art_anim_data);
+                    }
 
+                    // FIX: Without its picture there are no colors to change.
+                    if (destroyed && tig_art_anim_data(art_blit_info.art_id, &art_anim_data) == TIG_OK) {
                         palette_modify_info.dst_palette = tig_palette_create();
                         palette_modify_info.src_palette = art_anim_data.palette1;
                         palette_modify_info.flags = TIG_PALETTE_MODIFY_TINT;

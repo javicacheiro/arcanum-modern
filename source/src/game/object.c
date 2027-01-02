@@ -260,10 +260,16 @@ bool object_init(GameInitInfo* init_info)
     tig_art_interface_id_create(467, dword_5E2E6C, 1, 0, &object_hover_underlay_art_id);
     tig_art_interface_id_create(468, dword_5E2E68, 1, 0, &object_hover_overlay_art_id);
 
-    tig_art_anim_data(object_hover_underlay_art_id, &art_anim_data);
+    if (tig_art_anim_data(object_hover_underlay_art_id, &art_anim_data) != TIG_OK
+        || art_anim_data.fps <= 0) {
+        art_anim_data.fps = 10;
+    }
     object_hover_underlay_fps = 1000 / art_anim_data.fps;
 
-    tig_art_anim_data(object_hover_overlay_art_id, &art_anim_data);
+    if (tig_art_anim_data(object_hover_overlay_art_id, &art_anim_data) != TIG_OK
+        || art_anim_data.fps <= 0) {
+        art_anim_data.fps = 10;
+    }
     object_hover_overlay_fps = 1000 / art_anim_data.fps;
 
     if (object_editor) {

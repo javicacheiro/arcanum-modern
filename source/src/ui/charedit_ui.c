@@ -2582,7 +2582,10 @@ void sub_55CA70(int a1, int a2)
     art_num = spell_icon(a1 + 5 * dword_64E024);
     if (art_num != -1) {
         tig_art_interface_id_create(art_num, 0, 0, 0, &art_id);
-        tig_art_frame_data(art_id, &art_frame_data);
+        // FIX: Without its picture there is nothing to draw.
+        if (tig_art_frame_data(art_id, &art_frame_data) != TIG_OK) {
+            return;
+        }
 
         src_rect.x = 0;
         src_rect.y = 0;
@@ -2592,12 +2595,10 @@ void sub_55CA70(int a1, int a2)
         art_blit_info.art_id = art_id;
         art_blit_info.src_rect = &src_rect;
 
-        if (a1 < a2) {
+        if (a1 < a2 || tig_art_anim_data(art_id, &art_anim_data) != TIG_OK) {
             art_blit_info.flags = 0;
             tmp_palette = NULL;
         } else {
-            tig_art_anim_data(art_id, &art_anim_data);
-
             tmp_palette = tig_palette_create();
             palette_modify_info.flags = TIG_PALETTE_MODIFY_GRAYSCALE;
             palette_modify_info.src_palette = art_anim_data.palette1;
