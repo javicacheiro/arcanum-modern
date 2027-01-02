@@ -13,9 +13,9 @@ Open Options to change fullscreen, resolution, controls, gameplay and audio.
 The modern interface and turn-based combat are enabled by default. The world
 uses an independent rendering resolution; the interface stays sharp when zooming.
 
-The launcher checks for stable releases, displays their release notes, and
-installs updates before starting the game. Choose "Play without updating" to
-skip, or disable automatic launch to read the notes. English and French are
+The launcher checks for stable releases, displays their release notes, and asks
+before installing an update. Choose "Install", or "Not now" to keep your
+version. Disable automatic launch to read the notes. English and French are
 available. You can play without an internet connection. Updates preserve saves,
 settings, notebook files, custom portraits and backgrounds. Failed updates are
 rolled back; interrupted installations are recovered at the next launch.

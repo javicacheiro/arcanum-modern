@@ -257,6 +257,7 @@ fn phase_lines(v: &View, language: &str) -> (bool, String, String) {
             ),
         )),
         (Some(PackUpdate::Checking), _) => calm((status, String::new())),
+        (_, Phase::OfferUpdate) => calm(sentences(&status)),
         (_, Phase::Checking) => calm((
             status,
             tr(
@@ -337,6 +338,7 @@ pub fn patch_card(v: &View, offer: Option<Offer>, language: &str) -> Card {
     let (Some(offer), true) = (offer, kind != "quiet") else {
         let checking = v.phase.updating() || v.phase == Phase::Probing || (v.patch == Patch::Checking && !v.phase.fatal());
         let text = match v.patch {
+            _ if v.phase == Phase::OfferUpdate => status_text(v, language),
             _ if checking => tr("Vérification de l'UAP et des Hotfixes…", "Checking UAP and Hotfixes…"),
             Patch::Unavailable(Reason::UnknownGame) => tr(
                 "Le patch ne connaît pas cette édition du jeu, il n’est donc pas proposé.",

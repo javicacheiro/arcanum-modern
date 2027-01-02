@@ -22,6 +22,6 @@ hide the prompt. Start or resume from Options > Graphics > Improved
 graphics > Manage files.
 
 The included Renaissance launcher checks for stable updates, shows release notes
-and starts the game. Choose Play without updating to skip a download, or turn
-off automatic launch to read the notes. Playing offline is supported. Updates
+and starts the game. It asks before installing an update: choose Install, or Not
+now to keep your version. Turn off automatic launch to read the notes. Playing offline is supported. Updates
 preserve saves, settings, portraits and custom backgrounds.

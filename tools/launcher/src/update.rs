@@ -513,6 +513,10 @@ impl App {
             self.set_phase(Phase::Current);
             return;
         }
+        if !self.accept_update(&release.tag_name) {
+            self.set_phase(Phase::Skipped);
+            return;
+        }
         if let Err(e) = self.install_release(&release) {
             if self.cancelled() {
                 self.set_phase(Phase::Skipped);

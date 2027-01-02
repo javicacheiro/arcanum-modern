@@ -133,7 +133,7 @@ fn save_draft(root: &Path, text: &str) {
     }
 }
 
-/// The UI and worker share a single transition for each UAP offer.
+/// The UI and worker share a single transition for each offer.
 /// RestartPending belongs to the old process, Updated to its successor.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Phase {
@@ -154,6 +154,8 @@ enum Phase {
     Awaiting(Offer),
     Preparing(Mode),
     PreparationFailed,
+    /// A newer version waits for an answer. Nothing of it was downloaded.
+    OfferUpdate,
     OfferFrenchPack,
     FrenchPackChoice(bool),
     FrenchPackFailed,
@@ -175,7 +177,7 @@ enum PackUpdate {
 
 impl Phase {
     fn has_offer(self) -> bool {
-        self.offer().is_some() || matches!(self, Self::OfferFrenchPack | Self::OfferHd)
+        self.offer().is_some() || matches!(self, Self::OfferUpdate | Self::OfferFrenchPack | Self::OfferHd)
     }
 
     fn preparation_failed(self) -> bool {
@@ -198,7 +200,7 @@ impl Phase {
     fn updating(self) -> bool {
         matches!(
             self,
-            Self::Checking | Self::Downloading | Self::Verifying | Self::Installing | Self::RestartPending
+            Self::Checking | Self::OfferUpdate | Self::Downloading | Self::Verifying | Self::Installing | Self::RestartPending
         )
     }
 }
@@ -212,6 +214,8 @@ struct View {
     tag: String,
     notes: Arc<Notes>,
     installed: String,
+    /// The version that was agreed to. "Try again" does not ask for it once more.
+    accepted: String,
     ready: bool,
     stage: String,
     /// What is known about the patch beside its phases.

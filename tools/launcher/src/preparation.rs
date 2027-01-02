@@ -49,6 +49,8 @@ pub enum Reason {
 /// What "Try again" repeats.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Again {
+    /// No repetition: "Install" for a newer version has the same place.
+    Update,
     Play,
     Start,
     Patch,
@@ -59,6 +61,7 @@ impl Again {
     /// The answer of the window. It knows itself which cards Play refuses.
     pub fn command(self) -> &'static str {
         match self {
+            Self::Update => "again:update",
             Self::Play => "play",
             Self::Start => "again:start",
             Self::Patch => "again:patch",
@@ -114,6 +117,9 @@ impl View {
     /// What the lines below Play tell of, if it can be tried again. No second job begins beside
     /// another one.
     pub fn again(&self) -> Option<Again> {
+        if self.phase == Phase::OfferUpdate {
+            return Some(Again::Update);
+        }
         if self.tells_of_the_game() {
             return Some(Again::Play);
         }
@@ -133,6 +139,13 @@ impl View {
 
     fn answer(&mut self, install: bool) {
         match self.phase {
+            Phase::OfferUpdate => {
+                if install {
+                    self.accepted.clone_from(&self.tag);
+                }
+                self.phase = if install { Phase::Downloading } else { Phase::Skipped };
+                self.percent = 0;
+            }
             Phase::OfferFrenchPack => self.phase = Phase::FrenchPackChoice(install),
             Phase::Awaiting(offer) => {
                 self.phase = Phase::Preparing(offer.response(install));
@@ -276,7 +289,9 @@ impl View {
             && !self.holds_the_start()
     }
     pub fn play_label(&self, language: &str) -> String {
-        if self.phase.has_offer() || matches!(self.pack_update, Some(PackUpdate::Downloading(_))) {
+        if self.phase == Phase::OfferUpdate {
+            localized(language, "Plus tard", "Not now")
+        } else if self.phase.has_offer() || matches!(self.pack_update, Some(PackUpdate::Downloading(_))) {
             localized(
                 language,
                 "Continuer sans installer",
@@ -493,6 +508,7 @@ impl App {
             // An earlier Play has stopped all downloads.
             self.cancel_update.store(false, Ordering::Release);
             match (again, v.tried_patch) {
+                (Again::Update, _) => v.answer(true),
                 // That is an answer of its own.
                 (Again::Play, _) => {}
                 (Again::Hd, _) => v.hd_state = HdState::Waiting,
@@ -523,6 +539,28 @@ impl App {
             }
         });
         self.look_for_hd(true);
+    }
+
+    /// Nothing is downloaded before the answer. Closing the window is none, and neither is an
+    /// earlier Play: the question comes again at the next start.
+    pub fn accept_update(&self, tag: &str) -> bool {
+        let mut view = self.state.lock().unwrap();
+        if view.accepted == tag {
+            return true;
+        }
+        if view.leaving || self.cancelled() {
+            return false;
+        }
+        view.tag = tag.into();
+        view.phase = Phase::OfferUpdate;
+        drop(view);
+        self.log(format!("update offered version={tag}"));
+        let view = self.state.lock().unwrap();
+        let view = self.changed.wait_while(view, |v| v.phase == Phase::OfferUpdate && !self.stopped()).unwrap();
+        let accepted = view.accepted == tag;
+        drop(view);
+        self.log(format!("update {} version={tag}", if accepted { "accepted" } else { "postponed" }));
+        accepted
     }
 
     fn wait_for_choice(&self, offer: Offer) -> Option<Mode> {
