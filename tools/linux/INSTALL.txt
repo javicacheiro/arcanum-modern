@@ -46,7 +46,7 @@ Choose "Play now" to use the original maps or "Skip and don’t ask again" to
 hide the prompt. Start or resume from Options > Graphics > Improved
 graphics > Manage files.
 
-The included Renaissance launcher checks for stable updates, shows release notes,
-asks before installing an update and starts the game. Choose Play without updating to skip a download, or turn
+The included Renaissance launcher checks for stable updates, shows release notes
+and starts the game. Choose Play without updating to skip a download, or turn
 off automatic launch to read the notes. Playing offline is supported. Updates
 preserve saves, settings, portraits and custom backgrounds.
