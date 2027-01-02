@@ -2857,14 +2857,25 @@ bool ai_standpoints_process(int64_t obj, bool a2)
 
     wandering_range = (npc_flags & (ONF_WANDERS_IN_DARK | ONF_WANDERS)) != 0 ? 4 : 1;
     if (dist <= wandering_range) {
-        if ((npc_flags & ONF_WAYPOINTS_BED) == 0) {
+        bed_obj = ai_find_nearest_bed(standpoint_loc);
+        if (bed_obj == OBJ_HANDLE_NULL) {
+            // FIX: The bed may be so close to the place for the day that the
+            // critter is already there. Get up anyway, and forget the bed, so
+            // that the critter goes to bed again in the evening.
+            if (is_sleeping) {
+                ai_wake_up(obj);
+                return true;
+            }
+
+            if ((npc_flags & ONF_WAYPOINTS_BED) != 0) {
+                npc_flags &= ~ONF_WAYPOINTS_BED;
+                obj_field_int32_set(obj, OBJ_F_NPC_FLAGS, npc_flags);
+            }
+        } else if ((npc_flags & ONF_WAYPOINTS_BED) == 0) {
             npc_flags |= ONF_WAYPOINTS_BED;
             obj_field_int32_set(obj, OBJ_F_NPC_FLAGS, npc_flags);
 
-            bed_obj = ai_find_nearest_bed(standpoint_loc);
-            if (bed_obj != OBJ_HANDLE_NULL) {
-                critter_enter_bed(obj, bed_obj);
-            }
+            critter_enter_bed(obj, bed_obj);
         }
 
         if (!is_sleeping) {
