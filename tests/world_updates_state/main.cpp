@@ -16,6 +16,8 @@ void rw_error(const char* format,...){va_list args;va_start(args,format);vsnprin
 void rw_sha256(const void* raw,size_t n,uint8_t digest[32]){const auto bytes=static_cast<const uint8_t*>(raw);uint64_t hash=1469598103934665603ull;for(size_t i=0;i<n;i++)hash=(hash^bytes[i])*1099511628211ull;for(int i=0;i<32;i++)digest[i]=uint8_t(hash>>(8*(i%8)));}
 static const RwPackage* earlier_package=nullptr;
 bool rw_package_read(const char* directory,RwPackage* out){if(!earlier_package||strcmp(directory,earlier_package->directory))return false;*out=*earlier_package;return true;}void rw_package_free(RwPackage*){}
+bool rw_codec_read(const char* directory,RwPackage* out,char*,size_t){return rw_package_read(directory,out);}void rw_codec_free(RwPackage*){}
+static int fail_remove;
 bool tig_file_exists(const char* p,void*){return std::filesystem::exists(p);}bool tig_file_is_directory(const char* p){return std::filesystem::is_directory(p);}
 bool tig_file_mkdir(const char* p){std::error_code ec;return std::filesystem::create_directory(p,ec)||std::filesystem::is_directory(p);}bool tig_file_rmdir(const char* p){std::error_code ec;return std::filesystem::remove(p,ec);}
 TigFile* tig_file_fopen(const char* p,const char* mode){
@@ -23,6 +25,7 @@ TigFile* tig_file_fopen(const char* p,const char* mode){
     if (block_archive && !strcmp(mode,"wb") && strstr(p,"/Save/Slot0001.tfaf")) return nullptr;
     if(!strcmp(mode,"wb")&&!strstr(p,"publish.tmp")&&fail_copy>0&&!--fail_copy)return nullptr;return fopen(p,mode);}
 int tig_file_remove(const char* p){
+    if(fail_remove&&strstr(p,"runtime.rwp"))return 1;
     if (block_metadata && strstr(p,"/Save/Slot0001New name.gsi")) return 1;
     std::error_code ec;return std::filesystem::remove(p,ec)?0:1;}int tig_file_rename(const char* a,const char* b){
     if (block_rescue && strstr(b,"/Save/SlotR") && strstr(b,".gsi")) return 1;
@@ -139,6 +142,32 @@ int main(){auto root=fs::temp_directory_path()/("world-update-state-"+std::to_st
     check(both,"backup lacks a package revision");
     // A slot name that starts with this one is never mistaken for it.
     fs::create_directories(root/"Save/WorldUpdates/before-Slot0004-copy");check(load()&&backups("Slot0004")==6,"unknown folder changed the result");
+    // A new backup keeps the first and the three most recent finished ones of its slot.
+    auto updates=root/"Save/WorldUpdates";
+    for(auto& folder:folders())fs::remove_all(folder);
+    auto automatic=[&](const std::string& name,const std::string& slot="Slot0004"){auto folder=updates/name;write(folder/(slot+".tfaf"),"old "+name);write(folder/(slot+".tfai"),"index");write(folder/(slot+"Start.gsi"),"meta");
+        write(folder/"test.world-3/runtime.rwp","revision 3");write(folder/"test.world-3"/resource.path,"fixture resource");
+        write(folder/"README.txt","Renaissance pre-update backup\nModule directory: ./modules/Arcanum\nLoaded slot: "+slot+"\nCreated: 1\nRestore all slot files together.\n");return folder;};
+    auto names=[&](const std::string& list){std::string wrong;for(int n=1;n<=9;n++){auto name="before-Slot0004-"+std::to_string(n==1?999:1000+n)+"-1";if(fs::exists(updates/name)!=(list.find(char('0'+n))!=std::string::npos))wrong+=char('0'+n);}return wrong;};
+    for(int n=1;n<=9;n++)automatic("before-Slot0004-"+std::to_string(n==1?999:1000+n)+"-1");
+    // Everything the engine did not write, or did not finish, is left alone.
+    std::vector<fs::path> kept{automatic("before-Slot0004-900-1"),automatic("before-Slot0004-901-1"),automatic("before-Slot0004-902-1"),automatic("before-Slot0004-903-1"),automatic("before-Slot0004-904-1"),automatic("before-Slot0004-905-1"),automatic("before-Slot0004-my copy"),automatic("before-Slot0004-906-1-old"),automatic("my-backup"),automatic("before-Slot0001-907-1","Slot0001"),automatic("before-Slot0004-908-1","Slot0001"),automatic("before-Slot0004-909-1")};
+    write(kept[0]/"note.txt","player note");write(kept[1]/"test.world-3/objects/mine.mob","player file");fs::create_directories(kept[2]/"folder");
+    fs::remove(kept[3]/"README.txt");fs::rename(kept[11]/"test.world-3",kept[11]/"test.world-2");write(kept[4]/"test.world-3"/resource.path,"changed");fs::remove(kept[5]/"Slot0004.tfai");
+    auto saveFiles=[&]{std::string all;for(auto& entry:fs::directory_iterator(root/"Save"))if(entry.is_regular_file())all+=entry.path().filename().string()+read(entry.path());return all;};
+    write(slotFile(".tfaf"),"progress");auto saved=saveFiles();
+    fail_copy=1;check(!load()&&names("123456789").empty(),"failed backup removed older ones");
+    check(load()&&names("156789").empty(),"cleanup kept the wrong backups");
+    check(load()&&names("156789").empty(),"reused backup changed older ones");
+    for(auto& folder:kept)check(fs::exists(folder),"cleanup removed a folder it does not own");
+    check(read(kept[0]/"note.txt")=="player note"&&read(kept[1]/"test.world-3/objects/mine.mob")=="player file"&&fs::exists(kept[1]/"README.txt")&&saveFiles()==saved,"cleanup changed player files");
+    for(int i=0;i<20;i++){write(slotFile(".tfaf"),"progress "+std::to_string(i));check(load(),"load with new progress failed");}
+    int finished=0;bool newest=false;for(auto& folder:folders())if(atoll(folder.filename().string().c_str()+16)>=999&&fs::exists(folder/"README.txt")){finished++;newest|=read(folder/"Slot0004.tfaf")=="progress 19";}
+    check(finished==4&&newest&&names("1").empty(),"automatic backups are not limited");
+    // A link is dropped without touching its target; a blocked removal never stops the update.
+    auto linked=automatic("before-Slot0004-1001-1"),target=root/"elsewhere";fs::rename(linked/"test.world-3",target);fs::create_directory_symlink(target,linked/"test.world-3");
+    write(slotFile(".tfaf"),"after link");check(load()&&!fs::exists(linked)&&read(target/"runtime.rwp")=="revision 3","cleanup followed a link");
+    automatic("before-Slot0004-1002-1");fail_remove=1;write(slotFile(".tfaf"),"locked");check(load()&&!last_error[0]&&!fs::exists(updates/"before-Slot0004-1002-1/README.txt"),"blocked cleanup stopped the update");fail_remove=0;
     // Retried conflicts are logged once; the log keeps two bounded segments.
     auto log=root/"Save/WorldUpdates/updates.log",previousLog=root/"Save/WorldUpdates/updates.previous.log";
     check(rw_state_record(&package,&operations[1],RW_CONFLICT,"guard differs"),"conflict not recorded");auto logged=read(log);
@@ -147,5 +176,5 @@ int main(){auto root=fs::temp_directory_path()/("world-update-state-"+std::to_st
     check(fs::file_size(previousLog)==limit-10&&fs::file_size(log)<200&&read(log).find("after rotation")!=std::string::npos,"log not rotated");
     for(int i=0;i<3000;i++)rw_log("p","o","applied",std::string(1000,'y').c_str());
     check(fs::file_size(log)<=limit&&fs::file_size(previousLog)<=limit,"log exceeds its limit");
-    rw_state_reset();check(fs::weakly_canonical(root).parent_path()==fs::canonical(fs::temp_directory_path()),"unsafe fixture cleanup path");fs::remove_all(root);puts("PASS: ledger persistence, immutability, skipped revisions, roof state, checksum, save publication and fault recovery, single backups and bounded log");return 0;
+    rw_state_reset();check(fs::weakly_canonical(root).parent_path()==fs::canonical(fs::temp_directory_path()),"unsafe fixture cleanup path");fs::remove_all(root);puts("PASS: ledger persistence, immutability, skipped revisions, roof state, checksum, save publication and fault recovery, single backups, backup cleanup and bounded log");return 0;
 }catch(const std::exception& e){fprintf(stderr,"%s\nFixture retained at %s\n",e.what(),root.string().c_str());return 1;}}

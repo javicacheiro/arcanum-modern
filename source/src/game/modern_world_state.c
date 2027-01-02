@@ -1,10 +1,14 @@
 #include "game/modern_world_updates_internal.h"
+#include "../../../shared/world_updates_codec.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <errno.h>
 #include <tig/tig.h>
+
+#define RECENT_BACKUPS 3 /* kept for each slot, besides the first one */
+#define BACKUP_REMOVALS 3 /* at most per new backup, to keep loading quick */
 
 #define STATE_LIMIT (64u*1024u*1024u)
 #define STATE_ENTRIES 131072u
@@ -154,6 +158,18 @@ static const char* file_basename(const char* path){const char* name=path;for(con
  * callers report errors: an unsuitable existing backup is not one. */
 static bool copy_slot(const char* slot,const char* directory,bool compare){char pattern[RW_PATH_SIZE],source[RW_PATH_SIZE],target[RW_PATH_SIZE],tail[RW_PATH_SIZE];if(!component(slot))return fail("Invalid backup slot");snprintf(tail,sizeof(tail),"Save/%s*",slot);if(!module_path(pattern,tail)||(!compare&&!mkdirs(directory)))return false;TigFileList files;tig_file_list_create(&files,pattern);tig_debug_printf("World update backup: pattern=%s count=%u directory=%s\n",pattern,files.count,directory);bool archive=false,index=false,metadata_found=false,ok=true;size_t prefix=strlen(slot);for(unsigned i=0;i<files.count;i++){const char* name=file_basename(files.entries[i].path);tig_debug_printf("World update backup entry: %s\n",name);const char* ext=strrchr(name,'.');if(!ext||strncmp(name,slot,prefix))continue;bool metadata=!strcmp(ext,".gsi");bool exact=!strcmp(name+prefix,".tfaf")||!strcmp(name+prefix,".tfai")||!strcmp(name+prefix,".bmp");if(!metadata&&!exact)continue;if(metadata)metadata_found=true;if(!strcmp(name+prefix,".tfaf"))archive=true;if(!strcmp(name+prefix,".tfai"))index=true;snprintf(tail,sizeof(tail),"Save/%s",name);if(strlen(name)+6>=sizeof(tail)||!module_path(source,tail)||!join(target,directory,name)||!(compare?same:copy)(target,source)){ok=false;break;}}tig_file_list_destroy(&files);return ok&&archive&&index&&metadata_found;}
 static bool backup_package(const RwPackage* p,const char* root,bool compare){char folder[RW_PATH_SIZE],source[RW_PATH_SIZE],target[RW_PATH_SIZE],tail[96];snprintf(tail,sizeof(tail),"%s-%u",p->id,p->revision);if(!join(folder,root,tail)||(!compare&&!mkdirs(folder))||!join(source,p->directory,"runtime.rwp")||!join(target,folder,"runtime.rwp")||!(compare?same:copy)(target,source))return false;for(unsigned j=0;j<p->resource_count;j++){if(!join(source,p->directory,p->resources[j].path)||!join(target,folder,p->resources[j].path))return false;char parent[RW_PATH_SIZE];strcpy(parent,target);char* slash=strrchr(parent,'/');if(slash&&!compare){*slash=0;if(!mkdirs(parent))return false;}if(!(compare?same:copy)(target,source))return false;}return true;}
+static bool revision_directory(char out[RW_PATH_SIZE],const RwPackage* p,unsigned revision)
+{
+    char tail[16];
+    strcpy(out, p->directory);
+    char* slash = strrchr(out, '/');
+    if (!slash) return false;
+    *slash = 0;
+    snprintf(tail, sizeof(tail), "%u", revision);
+    char root[RW_PATH_SIZE];
+    strcpy(root, out);
+    return join(out, root, tail);
+}
 static bool backup_packages(const char* directory,bool compare){
     for(unsigned i=0;i<rw_package_count;i++){RwPackage* p=&rw_packages[i];if(!backup_package(p,directory,compare))return compare?false:fail("Cannot preserve update package/resources for rollback");StatePackage* state=find_package(p->id);if(state&&state->previous_revision&&state->previous_revision!=p->revision){char previous_dir[RW_PATH_SIZE];strcpy(previous_dir,p->directory);char* slash=strrchr(previous_dir,'/');if(!slash)return compare?false:fail("Cannot locate previous immutable package revision");snprintf(slash+1,sizeof(previous_dir)-(size_t)(slash+1-previous_dir),"%u",state->previous_revision);RwPackage previous={0};if(!rw_package_read(previous_dir,&previous))return compare?false:fail("Previous package revision is missing; keep it available for rollback");bool ok=!strcmp(previous.id,p->id)&&previous.revision==state->previous_revision&&!memcmp(previous.digest,state->previous_digest,32)&&backup_package(&previous,directory,compare);rw_package_free(&previous);if(!ok)return compare?false:fail("Cannot preserve previous package revision for rollback");}}
     return true;
@@ -196,10 +212,154 @@ static bool find_backup(const char* slot,const char* root)
     if (!found) backup_directory[0] = 0;
     return found;
 }
+/* True when everything below the folder was written by backup_package. */
+static bool only_package_files(const char* root,const char* relative,const RwPackage* package)
+{
+    char directory[RW_PATH_SIZE], pattern[RW_PATH_SIZE], path[RW_PATH_SIZE], inside[RW_PATH_SIZE];
+    if (*relative) { if (!join(directory, root, relative)) return false; }
+    else strcpy(directory, root);
+    if (!join(pattern, directory, "*")) return false;
+    TigFileList list;
+    tig_file_list_create(&list, pattern);
+    bool ok = true;
+    for (unsigned i = 0; i < list.count && ok; i++) {
+        const char* name = file_basename(list.entries[i].path);
+        if (*relative) { if (!join(inside, relative, name)) { ok = false; break; } }
+        else snprintf(inside, sizeof(inside), "%s", name);
+        if (!join(path, root, inside)) { ok = false; break; }
+        bool directory_entry = tig_file_is_directory(path);
+        size_t length = strlen(inside);
+        bool known = !directory_entry && !strcmp(inside, "runtime.rwp");
+        for (unsigned j = 0; j < package->resource_count && !known; j++) {
+            const char* resource = package->resources[j].path;
+            known = directory_entry ? !strncmp(resource, inside, length) && resource[length] == '/' : !strcmp(resource, inside);
+        }
+        ok = known && (!directory_entry || only_package_files(root, inside, package));
+    }
+    tig_file_list_destroy(&list);
+    return ok;
+}
+/* Compares with the installed copy of that revision, which stays available. */
+static bool same_package(const char* backup,const char* folder,const RwPackage* installed,unsigned revision)
+{
+    if (revision == installed->revision)
+        return backup_package(installed, backup, true) && only_package_files(folder, "", installed);
+    char directory[RW_PATH_SIZE], error[256];
+    RwPackage earlier = {0};
+    if (!revision_directory(directory, installed, revision) || !rw_codec_read(directory, &earlier, error, sizeof(error))) return false;
+    bool ok = !strcmp(earlier.id, installed->id) && earlier.revision == revision
+        && backup_package(&earlier, backup, true) && only_package_files(folder, "", &earlier);
+    rw_codec_free(&earlier);
+    return ok;
+}
+static bool backup_readme(const char* path,const char* slot)
+{
+    char text[1024], line[96];
+    TigFile* file = tig_file_fopen(path, "rb");
+    if (!file) return false;
+    size_t n = tig_file_fread(text, 1, sizeof(text) - 1, file);
+    tig_file_fclose(file);
+    text[n] = 0;
+    snprintf(line, sizeof(line), "\nLoaded slot: %s\nCreated: ", slot);
+    return !strncmp(text, "Renaissance pre-update backup\nModule directory: ", 48) && strstr(text, line);
+}
+/* Accepts only a finished automatic backup without added files, whose package
+ * copies are identical to installed ones. Everything else is the player's. */
+static bool recognized_backup(const char* directory,const char* slot)
+{
+    char pattern[RW_PATH_SIZE], path[RW_PATH_SIZE], id[96];
+    if (!join(path, directory, "README.txt") || !backup_readme(path, slot)
+        || !join(pattern, directory, "*")) return false;
+    TigFileList list;
+    tig_file_list_create(&list, pattern);
+    size_t prefix = strlen(slot);
+    bool ok = true, archive = false, index = false, metadata = false;
+    for (unsigned i = 0; i < list.count && ok; i++) {
+        const char* name = file_basename(list.entries[i].path);
+        if (!join(path, directory, name)) { ok = false; break; }
+        if (tig_file_is_directory(path)) {
+            ok = false;
+            for (unsigned j = 0; j < rw_package_count && !ok; j++) {
+                const RwPackage* installed = &rw_packages[j];
+                size_t length = strlen(installed->id);
+                if (strncmp(name, installed->id, length) || name[length] != '-') continue;
+                unsigned revision = (unsigned)strtoul(name + length + 1, NULL, 10);
+                snprintf(id, sizeof(id), "%s-%u", installed->id, revision);
+                if (!strcmp(name, id)) ok = same_package(directory, path, installed, revision);
+            }
+        } else if (strcmp(name, "README.txt")) {
+            const char* ext = strrchr(name, '.');
+            if (!ext || strncmp(name, slot, prefix)) ok = false;
+            else if (!strcmp(name + prefix, ".tfaf")) archive = true;
+            else if (!strcmp(name + prefix, ".tfai")) index = true;
+            else if (!strcmp(ext, ".gsi")) metadata = true;
+            else ok = !strcmp(name + prefix, ".bmp");
+        }
+    }
+    tig_file_list_destroy(&list);
+    return ok && archive && index && metadata;
+}
+static bool remove_backup(const char* directory)
+{
+    char pattern[RW_PATH_SIZE], path[RW_PATH_SIZE];
+    /* Succeeds for an empty folder or a link, whose target is never entered. */
+    if (!tig_file_remove(directory)) return true;
+    if (!join(path, directory, "README.txt") || !join(pattern, directory, "*")) return false;
+    /* First, so that an interrupted removal cannot look like a finished backup. */
+    if (exists(path) && tig_file_remove(path) != 0) return false;
+    TigFileList list;
+    tig_file_list_create(&list, pattern);
+    bool ok = true;
+    for (unsigned i = 0; i < list.count; i++) {
+        if (!join(path, directory, file_basename(list.entries[i].path))) ok = false;
+        else if (tig_file_remove(path) != 0 && (!tig_file_is_directory(path) || !remove_backup(path))) ok = false;
+    }
+    tig_file_list_destroy(&list);
+    return ok && !tig_file_remove(directory);
+}
+typedef struct Backup {char name[128];unsigned long long time,serial;} Backup;
+static int backup_order(const void* left,const void* right)
+{
+    const Backup* a = left;
+    const Backup* b = right;
+    if (a->time != b->time) return a->time < b->time ? -1 : 1;
+    return a->serial < b->serial ? -1 : a->serial > b->serial ? 1 : strcmp(a->name, b->name);
+}
+/* After a new backup, keeps the first and the most recent ones of its slot. */
+static void clean_backups(const char* slot,const char* root)
+{
+    char pattern[RW_PATH_SIZE], path[RW_PATH_SIZE], tail[96];
+    snprintf(tail, sizeof(tail), "before-%s-*", slot);
+    if (!join(pattern, root, tail)) return;
+    TigFileList list;
+    tig_file_list_create(&list, pattern);
+    Backup* backups = calloc(list.count ? list.count : 1, sizeof(*backups));
+    unsigned count = 0;
+    for (unsigned i = 0; backups && i < list.count; i++) {
+        const char* name = file_basename(list.entries[i].path);
+        if (strlen(name) >= sizeof(backups->name) || !backup_name(name, slot)) continue;
+        Backup* backup = &backups[count++];
+        strcpy(backup->name, name);
+        sscanf(name + strlen("before-") + strlen(slot), "-%llu-%llu", &backup->time, &backup->serial);
+    }
+    tig_file_list_destroy(&list);
+    if (backups) qsort(backups, count, sizeof(*backups), backup_order);
+    unsigned recent = 0, removed = 0;
+    while (count > 0 && recent < RECENT_BACKUPS)
+        if (join(path, root, backups[--count].name) && recognized_backup(path, slot)) recent++;
+    bool first = true;
+    for (unsigned i = 0; i < count && removed < BACKUP_REMOVALS; i++) {
+        if (!join(path, root, backups[i].name) || !strcmp(path, backup_directory) || !recognized_backup(path, slot)) continue;
+        if (first) { first = false; continue; }
+        rw_log("", "", remove_backup(path) ? "backup-removed" : "backup-removal-failed", path);
+        removed++;
+    }
+    free(backups);
+}
 bool rw_state_backup(const char* slot){if(backed_up)return true;bool pending=force_backup;for(unsigned i=0;i<state_count;i++){StatePackage* p=&state_packages[i];if(p->previous_revision!=p->revision)pending=true;for(unsigned j=0;j<p->op_count;j++)if(p->ops[j].outcome==RW_PENDING||p->ops[j].outcome==RW_FAILED||p->ops[j].outcome==RW_CONFLICT)pending=true;}if(!pending){backed_up=true;return true;}if(!slot||!*slot){backed_up=true;rw_log("","","new-game","No pre-existing save slot to back up");return true;}if(strcmp(state_slot,slot))return fail("Backup slot differs from loaded save");char root[RW_PATH_SIZE],tail[128];if(!module_path(root,"Save/WorldUpdates")||!mkdirs(root))return fail("Cannot create update backup directory");if(find_backup(slot,root)){backed_up=true;rw_log("","","backup-reused",backup_directory);return true;}do{snprintf(tail,sizeof(tail),"before-%s-%lld-%u",slot,(long long)time(NULL),++serial);if(!path_join(backup_directory,root,tail))return false;}while(exists(backup_directory));if(!copy_slot(slot,backup_directory,false))return fail("Cannot back up the complete loaded save; world update refused");
     if(!backup_packages(backup_directory,false))return false;
     char provenance[RW_PATH_SIZE];if(!path_join(provenance,backup_directory,"README.txt"))return false;TigFile* info=tig_file_fopen(provenance,"wb");if(!info)return fail("Cannot write backup provenance");bool written=tig_file_fprintf(info,"Renaissance pre-update backup\nModule directory: %s\nLoaded slot: %s\nCreated: %lld\nRestore all slot files together and restore matching package revisions. Removing a package alone does not reverse saved effects.\n",state_directory,slot,(long long)time(NULL))>=0;if(tig_file_fclose(info)!=0)written=false;if(!written)return fail("Cannot write backup provenance");
-    backed_up=true;rw_log("","","backup",backup_directory);return true;
+    backed_up=true;rw_log("","","backup",backup_directory);clean_backups(slot,root);return true;
 }
 
 /* Publication is recoverable, not a multi-file atomic rename. The old complete
