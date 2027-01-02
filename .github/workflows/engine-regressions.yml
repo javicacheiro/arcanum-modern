@@ -147,6 +147,9 @@ jobs:
       - name: Check empty file glob cleanup
         if: ${{ !cancelled() }}
         run: python3 tests/test_find_file.py
+      - name: Check that files of every size are copied from the archives
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_whole_block_copies.py
       - name: Check miscellaneous art-ID encoding
         if: ${{ !cancelled() }}
         run: python3 tests/test_misc_art_id.py

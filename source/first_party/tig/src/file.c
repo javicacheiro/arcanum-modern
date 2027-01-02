@@ -2046,30 +2046,21 @@ bool tig_file_copy_internal(TigFile* dst, TigFile* src)
 {
     unsigned char buffer[1 << 15];
     unsigned int size;
+    unsigned int chunk;
 
-    size = tig_file_filelength(src);
-    if (src == 0) {
-        return false;
-    }
+    // FIX: The original always read one more part after the full ones. For a
+    // file of an exact multiple of the buffer size that part is empty, and
+    // reading nothing counts as a failure.
+    for (size = tig_file_filelength(src); size > 0; size -= chunk) {
+        chunk = size < sizeof(buffer) ? size : (unsigned int)sizeof(buffer);
 
-    while (size >= sizeof(buffer)) {
-        if (tig_file_fread(buffer, sizeof(buffer), 1, src) != 1) {
+        if (tig_file_fread(buffer, chunk, 1, src) != 1) {
             return false;
         }
 
-        if (tig_file_fwrite(buffer, sizeof(buffer), 1, dst) != 1) {
+        if (tig_file_fwrite(buffer, chunk, 1, dst) != 1) {
             return false;
         }
-
-        size -= sizeof(buffer);
-    }
-
-    if (tig_file_fread(buffer, size, 1, src) != 1) {
-        return false;
-    }
-
-    if (tig_file_fwrite(buffer, size, 1, dst) != 1) {
-        return false;
     }
 
     return true;
