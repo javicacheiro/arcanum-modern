@@ -117,6 +117,13 @@
 // zero denotes we've used too much memory and should evict something.
 typedef int art_size_t;
 
+// Pixels of one picture, all frames and rotations. The largest pictures of the
+// game need a small part of this.
+#define ART_MAX_PIXELS 0x10000000
+
+// A roof has 9 pieces and 4 mirrored ones.
+#define ROOF_PIECES 13
+
 typedef struct TigArtFileFrameData {
     /* 0000 */ int width;
     /* 0004 */ int height;
@@ -2713,7 +2720,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
         palette = 0;
         rotation = 0;
         if (tig_art_cache_entries[cache_entry_index].video_buffers[palette][rotation] == NULL) {
-            system_memory_size = sizeof(TigVideoBuffer*) * 13;
+            system_memory_size = sizeof(TigVideoBuffer*) * ROOF_PIECES;
             tig_art_cache_entries[cache_entry_index].video_buffers[palette][rotation] = (TigVideoBuffer**)MALLOC(system_memory_size);
 
             vb_create_info.color_key = tig_color_make(0, 255, 0);
@@ -2725,7 +2732,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
                 vb_create_info.flags = TIG_VIDEO_BUFFER_CREATE_COLOR_KEY | TIG_VIDEO_BUFFER_CREATE_VIDEO_MEMORY;
             }
 
-            for (frame = 0; frame < tig_art_cache_entries[cache_entry_index].hdr.num_frames; frame++) {
+            for (frame = 0; frame < tig_art_cache_entries[cache_entry_index].hdr.num_frames && frame < ROOF_PIECES; frame++) {
                 vb_create_info.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][frame].width;
                 vb_create_info.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][frame].height;
                 video_memory_size += vb_create_info.width * vb_create_info.height * tig_art_bits_per_pixel;
@@ -2741,7 +2748,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
                 }
             }
 
-            for (; frame < 13; frame++) {
+            for (; frame < ROOF_PIECES; frame++) {
                 src_frame = art_frame_bound(frame - 9, tig_art_cache_entries[cache_entry_index].hdr.num_frames);
                 vb_create_info.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][src_frame].width;
                 vb_create_info.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[0][src_frame].height;
@@ -2769,7 +2776,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
             art_blit_info.src_rect = &rect;
             art_blit_info.dst_rect = &rect;
 
-            for (frame = 0; frame < tig_art_cache_entries[cache_entry_index].hdr.num_frames; frame++) {
+            for (frame = 0; frame < tig_art_cache_entries[cache_entry_index].hdr.num_frames && frame < ROOF_PIECES; frame++) {
                 rect.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][frame].width;
                 rect.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][frame].height;
 
@@ -2787,7 +2794,7 @@ int art_get_video_buffer(int cache_entry_index, tig_art_id_t art_id, TigVideoBuf
                 }
             }
 
-            for (; frame < 13; frame++) {
+            for (; frame < ROOF_PIECES; frame++) {
                 src_frame = art_frame_bound(frame - 9, tig_art_cache_entries[cache_entry_index].hdr.num_frames);
                 rect.width = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][src_frame].width;
                 rect.height = tig_art_cache_entries[cache_entry_index].hdr.frames_tbl[rotation][src_frame].height;
@@ -5765,7 +5772,7 @@ void sub_51B650(int cache_entry_index)
     art = &(tig_art_cache_entries[cache_entry_index]);
 
     if (tig_art_type(art->art_id) == TIG_ART_TYPE_ROOF) {
-        num_frames = 13;
+        num_frames = ROOF_PIECES;
     } else {
         num_frames = art->hdr.num_frames;
     }
@@ -5793,6 +5800,7 @@ int sub_51B710(tig_art_id_t art_id, const char* filename, TigArtHeader* hdr, Tig
     TigPalette* saved_palette_tbl[MAX_PALETTES];
     uint32_t temp_palette_entries[256];
     art_size_t size_tbl[MAX_ROTATIONS];
+    int64_t pixels_size = 0;
     int index;
     int frame;
     int current_palette_index;
@@ -5841,6 +5849,15 @@ int sub_51B710(tig_art_id_t art_id, const char* filename, TigArtHeader* hdr, Tig
         palette_tbl[palette] = NULL;
     }
 
+    // The first palette is used wherever another one is missing. Every frame
+    // needs its description in the file.
+    if (saved_palette_tbl[0] == NULL
+        || hdr->num_frames <= 0
+        || hdr->num_frames > tig_file_filelength(stream) / (int)sizeof(TigArtFileFrameData)) {
+        tig_file_fclose(stream);
+        return TIG_ERR_GENERIC;
+    }
+
     for (palette = 0; palette < MAX_PALETTES; palette++) {
         if (saved_palette_tbl[palette] != NULL) {
             if (tig_file_fread(temp_palette_entries, sizeof(uint32_t), 256, stream) != 256) {
@@ -5885,16 +5902,30 @@ int sub_51B710(tig_art_id_t art_id, const char* filename, TigArtHeader* hdr, Tig
 
     for (index = 0; index < num_rotations; index++) {
         uint8_t* bytes;
+        uint8_t* end;
         art_size_t total_size;
 
         // Calculate total size of pixels data.
         total_size = 0;
         for (frame = 0; frame < hdr->num_frames; ++frame) {
-            total_size += hdr->frames_tbl[index][frame].width * hdr->frames_tbl[index][frame].height;
+            int64_t width = hdr->frames_tbl[index][frame].width;
+            int64_t height = hdr->frames_tbl[index][frame].height;
+
+            if (width < 0 || height < 0 || width * height > ART_MAX_PIXELS - pixels_size) {
+                sub_51BE50(stream, hdr, palette_tbl);
+                return TIG_ERR_GENERIC;
+            }
+
+            pixels_size += width * height;
+            total_size += (art_size_t)(width * height);
         }
 
         // Allocate appropriate memory.
         hdr->pixels_tbl[index] = (uint8_t*)MALLOC(total_size);
+        if (hdr->pixels_tbl[index] == NULL && total_size != 0) {
+            sub_51BE50(stream, hdr, palette_tbl);
+            return TIG_ERR_GENERIC;
+        }
 
         // Store size for later use.
         size_tbl[index] = total_size;
@@ -5902,6 +5933,7 @@ int sub_51B710(tig_art_id_t art_id, const char* filename, TigArtHeader* hdr, Tig
 
         // Read raw pixel data for each frame.
         bytes = hdr->pixels_tbl[index];
+        end = bytes + total_size;
         for (frame = 0; frame < hdr->num_frames; ++frame) {
             if (hdr->frames_tbl[index][frame].data_size == hdr->frames_tbl[index][frame].width * hdr->frames_tbl[index][frame].height) {
                 // Pixels are not compressed, read everything in one go.
@@ -5924,6 +5956,11 @@ int sub_51B710(tig_art_id_t art_id, const char* filename, TigArtHeader* hdr, Tig
                     }
 
                     len = value & 0x7F;
+                    if (len > end - bytes) {
+                        sub_51BE50(stream, hdr, palette_tbl);
+                        return TIG_ERR_GENERIC;
+                    }
+
                     if ((value & 0x80) != 0) {
                         if (tig_file_fread(bytes, 1, len, stream) != (size_t)len) {
                             sub_51BE50(stream, hdr, palette_tbl);

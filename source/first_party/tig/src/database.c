@@ -1,5 +1,6 @@
 #include "tig/database.h"
 
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -65,6 +66,7 @@ TigDatabase* tig_database_open(const char* path)
     int offset;
     unsigned int index;
     int name_size;
+    size_t name_table_remaining;
     char* name;
     long pos;
     long size;
@@ -140,7 +142,8 @@ TigDatabase* tig_database_open(const char* path)
         return false;
     }
 
-    offset = (int)size - entry_table_size - entry_table_offset;
+    // Unsigned, the numbers of a damaged file can be anything.
+    offset = (int)((unsigned int)size - (unsigned int)entry_table_size - (unsigned int)entry_table_offset);
 
     database = (TigDatabase*)MALLOC(sizeof(TigDatabase));
 
@@ -151,11 +154,21 @@ TigDatabase* tig_database_open(const char* path)
         return NULL;
     }
 
+    // Each entry is stored as the size of its name, the name and five numbers.
+    // The names are inside the rest of the file, which gives a safe size for
+    // the name table. `name_table_size` is only what the file claims.
+    name_table_remaining = (size_t)(size - pos);
+    if (database->entries_count > name_table_remaining / (6 * sizeof(int))) {
+        FREE(database);
+        fclose(stream);
+        return NULL;
+    }
+
     database->guid = guid;
     database->path = STRDUP(path);
     database->entries = (TigDatabaseEntry*)MALLOC(sizeof(TigDatabaseEntry) * database->entries_count);
     database->open_file_handles_head = NULL;
-    database->name_table = (char*)MALLOC(name_table_size);
+    database->name_table = (char*)MALLOC(name_table_remaining);
 
     name = database->name_table;
     for (index = 0; index < database->entries_count; index++) {
@@ -163,7 +176,14 @@ TigDatabase* tig_database_open(const char* path)
             break;
         }
 
-        if (fread(name, name_size, 1, stream) != 1) {
+        if (name_size <= 0
+            || name_size > TIG_MAX_PATH
+            || (size_t)name_size > name_table_remaining) {
+            break;
+        }
+
+        if (fread(name, name_size, 1, stream) != 1
+            || name[name_size - 1] != '\0') {
             break;
         }
 
@@ -185,7 +205,13 @@ TigDatabase* tig_database_open(const char* path)
         entry->flags |= TIG_DATABASE_ENTRY_0x100;
         entry->offset += offset;
 
+        // Positions and sizes are signed in the file functions.
+        if (entry->size > INT_MAX || entry->compressed_size > INT_MAX) {
+            break;
+        }
+
         name += name_size;
+        name_table_remaining -= name_size;
     }
 
     fclose(stream);
@@ -193,6 +219,7 @@ TigDatabase* tig_database_open(const char* path)
     if (index < database->entries_count) {
         FREE(database->name_table);
         FREE(database->entries);
+        FREE(database->path);
         FREE(database);
         return false;
     }
@@ -853,6 +880,7 @@ bool tig_database_fopen_internal(TigDatabase* database, TigDatabaseEntry* entry,
     }
 
     if (fseek(stream->underlying_stream, entry->offset, SEEK_SET) != 0) {
+        fclose(stream->underlying_stream);
         return false;
     }
 
@@ -945,6 +973,12 @@ bool tig_database_fread_internal(void* buffer, size_t size, TigDatabaseFileHandl
 
             rc = inflate(&(stream->decompression_context->zstrm), Z_NO_FLUSH);
             if (rc != Z_OK && rc != Z_STREAM_END) {
+                stream->flags |= TIG_DATABASE_FILE_ERROR;
+                return false;
+            }
+
+            // The compressed data ends before the size of the entry.
+            if (rc == Z_STREAM_END && stream->decompression_context->zstrm.avail_out != 0) {
                 stream->flags |= TIG_DATABASE_FILE_ERROR;
                 return false;
             }

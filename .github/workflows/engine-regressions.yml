@@ -156,6 +156,9 @@ jobs:
       - name: Check stretched art clipping
         if: ${{ !cancelled() }}
         run: python3 tests/test_art_stretch_bounds.py
+      - name: Check valid and damaged pictures and DAT archives
+        if: ${{ !cancelled() }}
+        run: python3 tests/test_picture_archives.py
       - name: Check script vicinity across zoom levels
         if: ${{ !cancelled() }}
         run: python3 tests/test_script_vicinity.py
