@@ -647,3 +647,36 @@ int area_of_object(int64_t obj)
 
     return area;
 }
+
+/**
+ * Determines the area of an object for the conditions of a dialog.
+ *
+ * FIX: `area_of_object` recognizes an area on the world map only by its town
+ * map. Some areas have none, or have their position just outside of it, so
+ * lines about them never appeared. Such an area is recognized by its radius.
+ */
+int area_of_object_in_dialog(int64_t obj)
+{
+    int map;
+    int area;
+
+    area = area_of_object(obj);
+    if (area != AREA_UNKNOWN || obj == OBJ_HANDLE_NULL) {
+        return area;
+    }
+
+    map = map_current_map();
+    if (map != map_by_type(MAP_TYPE_START_MAP)
+        || !map_get_area(map, &area)
+        || area != AREA_UNKNOWN) {
+        return AREA_UNKNOWN;
+    }
+
+    area = area_get_nearest_area_in_range(obj_field_int64_get(obj, OBJ_F_LOCATION), false);
+    if (area != AREA_UNKNOWN
+        && townmap_get(sector_id_from_loc(area_get_location(area))) != TOWNMAP_NONE) {
+        return AREA_UNKNOWN;
+    }
+
+    return area;
+}
