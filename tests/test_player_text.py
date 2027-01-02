@@ -80,14 +80,13 @@ static const char* stored_name;
 static int object_type = OBJ_TYPE_PC;
 static int obj_field_int32_get(int64_t obj, int field) { (void)obj; assert(field == OBJ_F_TYPE); return object_type; }
 static void object_examine_impl(int64_t obj, int64_t pc, char* buffer, size_t capacity)
-{ (void)obj; (void)pc; if (capacity) SDL_strlcpy(buffer, stored_name, capacity); else strcpy(buffer, stored_name); }
-''' + function(objects, 'void object_examine(int64_t obj, int64_t pc_obj, char* buffer)') \
-    + function(objects, 'void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)') \
+{ (void)obj; (void)pc; SDL_strlcpy(buffer, stored_name, capacity); }
+''' + function(objects, 'void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)') \
     + function(objects, 'void object_examine_display(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)') \
     + function(dialog, 'static const char* dialog_player_name(DialogState* state, char* buffer, size_t capacity)') \
     + dialog[dialog.index('typedef struct DialogProseView {'):dialog.index('/* A readable name can take')] \
     + function(dialog, 'static void dialog_expand_player_name(char* dst, const char* src, const char* player_name)') \
-    + function(dialog, 'void sub_416B00(char* dst, char* src, DialogState* a3)') + r'''
+    + function(dialog, 'void sub_416B00(char* dst, const char* src, DialogState* a3)') + r'''
 enum { WMAP_NOTE_TYPE_NOTE, WMAP_NOTE_TYPE_LOC = 6 };
 typedef struct { int type; unsigned flags; char str[250]; } WmapNote;
 typedef struct { char* buffer; int size; } TextEdit;
@@ -248,7 +247,6 @@ int main(void)
     char shown[64], raw[64];
     stored_name = "\xCD\xF1igo";
     object_examine_display(1, 2, shown, sizeof(shown)); assert(!strcmp(shown, "Íñigo"));
-    object_examine(1, 2, raw); assert(!strcmp(raw, stored_name));
     object_examine_bounded(1, 2, raw, sizeof(raw)); assert(!strcmp(raw, stored_name));
     object_type = OBJ_TYPE_NPC;
     object_examine_display(1, 2, shown, sizeof(shown)); assert(!strcmp(shown, stored_name));

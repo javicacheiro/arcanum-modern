@@ -387,7 +387,7 @@ void reputation_name(int reputation, char* buffer, size_t maxlen)
  *
  * 0x4C1C30
  */
-int reputation_get_logbook_data(int64_t pc_obj, ReputationLogbookEntry* logbook_entries)
+int reputation_get_logbook_data(int64_t pc_obj, ReputationLogbookEntry* logbook_entries, int capacity)
 {
     int cnt;
     int index;
@@ -398,7 +398,7 @@ int reputation_get_logbook_data(int64_t pc_obj, ReputationLogbookEntry* logbook_
     }
 
     // Collect available reputations.
-    cnt = obj_arrayfield_length_get(pc_obj, OBJ_F_PC_REPUTATION_IDX);
+    cnt = SDL_min(obj_arrayfield_length_get(pc_obj, OBJ_F_PC_REPUTATION_IDX), capacity);
     for (index = 0; index < cnt; index++) {
         logbook_entries[index].reputation = obj_arrayfield_uint32_get(pc_obj, OBJ_F_PC_REPUTATION_IDX, index);
         logbook_entries[index].datetime.value = obj_arrayfield_int64_get(pc_obj, OBJ_F_PC_REPUTATION_TS_IDX, index);
@@ -587,7 +587,7 @@ int reputation_pick(int64_t pc_obj, int64_t npc_obj)
  *
  * 0x4C2100
  */
-void reputation_copy_greeting(int64_t pc_obj, int64_t npc_obj, int reputation, char* buffer)
+void reputation_copy_greeting(int64_t pc_obj, int64_t npc_obj, int reputation, char* buffer, size_t capacity)
 {
     int interaction_type;
     MesFileEntry mes_file_entry;
@@ -621,7 +621,7 @@ void reputation_copy_greeting(int64_t pc_obj, int64_t npc_obj, int reputation, c
         return;
     }
 
-    strcpy(buffer, mes_file_entry.str);
+    SDL_strlcpy(buffer, mes_file_entry.str, capacity);
 }
 
 /**

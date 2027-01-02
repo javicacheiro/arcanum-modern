@@ -24,6 +24,9 @@
 #include "ui/intgame.h"
 #include "ui/types.h"
 
+#define MAX_LOGBOOK_ENTRIES 3000
+#define MAX_PAGE_SPREADS 100
+
 enum LogbookUiButton {
     LOGBOOK_UI_BUTTON_TURN_PAGE_LEFT,
     LOGBOOK_UI_BUTTON_TURN_PAGE_RIGHT,
@@ -187,7 +190,7 @@ static tig_font_handle_t logbook_ui_font_quest_completed;
  *
  * 0x63FAE4
  */
-static int logbook_ui_entry_ids[3000];
+static int logbook_ui_entry_ids[MAX_LOGBOOK_ENTRIES];
 
 /**
  * Black strikethrough font. Used for rumors that have been quelled (proven
@@ -227,7 +230,7 @@ static tig_font_handle_t logbook_ui_font_curse;
  *
  * 0x6429D8
  */
-static DateTime logbook_ui_entry_datetimes[3000];
+static DateTime logbook_ui_entry_datetimes[MAX_LOGBOOK_ENTRIES];
 
 /**
  * Current page number, 1-indexed and always odd (pages are shown two at a
@@ -245,7 +248,7 @@ static int logbook_ui_current_page;
  *
  * 0x64879C
  */
-static int logbook_ui_page_spread_starts[100];
+static int logbook_ui_page_spread_starts[MAX_PAGE_SPREADS];
 
 /**
  * Red strikethrough font. Used for quests that were botched or completed by
@@ -337,7 +340,7 @@ static mes_file_handle_t logbook_ui_mes_file;
  *
  * 0x648988
  */
-static tig_font_handle_t logbook_ui_entry_fonts[3000];
+static tig_font_handle_t logbook_ui_entry_fonts[MAX_LOGBOOK_ENTRIES];
 
 /**
  * Flag indicating whether the logbook UI is initialized.
@@ -1181,7 +1184,7 @@ void logbook_ui_load_data(void)
         if (logbook_ui_quotes_mode) {
             // In the "Bloopers & Quotes" mode, ignore the rumors, and instead
             // load original dev quotes. Entries array is not used.
-            logbook_ui_entry_count = mes_num_entries(quotes_mes_file);
+            logbook_ui_entry_count = SDL_min(mes_num_entries(quotes_mes_file), MAX_LOGBOOK_ENTRIES);
             for (index = 0; index < logbook_ui_entry_count; index++) {
                 logbook_ui_entry_fonts[index] = logbook_ui_font_default;
             }
@@ -1240,7 +1243,7 @@ void logbook_ui_load_data(void)
         ReputationLogbookEntry reps[2000]; // NOTE: Forces `alloca(32000)`.
 
         // Retrieve reputations data.
-        logbook_ui_entry_count = reputation_get_logbook_data(logbook_ui_obj, reps);
+        logbook_ui_entry_count = reputation_get_logbook_data(logbook_ui_obj, reps, SDL_arraysize(reps));
 
         for (index = 0; index < logbook_ui_entry_count; index++) {
             logbook_ui_entry_ids[index] = reps[index].reputation;
@@ -1253,8 +1256,8 @@ void logbook_ui_load_data(void)
     }
 
     if (logbook_ui_tab == LOGBOOK_UI_TAB_BLESSINGS_AND_CURSES) {
-        CurseLogbookEntry curses[100];
-        BlessLogbookEntry blessings[100];
+        CurseLogbookEntry curses[MAX_LOGBOOK_ENTRIES / 2];
+        BlessLogbookEntry blessings[MAX_LOGBOOK_ENTRIES / 2];
         int num_blessings;
         int num_curses;
         int bless_idx;
@@ -1262,8 +1265,8 @@ void logbook_ui_load_data(void)
         int idx;
 
         // Retrieve blessings and curses data.
-        num_blessings = bless_get_logbook_data(logbook_ui_obj, blessings);
-        num_curses = curse_get_logbook_data(logbook_ui_obj, curses);
+        num_blessings = bless_get_logbook_data(logbook_ui_obj, blessings, SDL_arraysize(blessings));
+        num_curses = curse_get_logbook_data(logbook_ui_obj, curses, SDL_arraysize(curses));
         logbook_ui_entry_count = num_blessings + num_curses;
 
         // Merge the two sets in chronological order (earliest first).

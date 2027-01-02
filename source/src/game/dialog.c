@@ -206,7 +206,7 @@ static bool sub_415BA0(DialogState* a1, char* a2, int a3);
 static int sub_4167C0(const char* str);
 static bool sub_416840(DialogState* a1, bool a2);
 static bool dialog_search(int dlg, DialogFileEntry* entry);
-static void sub_416B00(char* dst, char* src, DialogState* a3);
+static void sub_416B00(char* dst, const char* src, DialogState* a3);
 static bool dialog_publish_prose(DialogState* state, int field, const char* text, const char* legacy, const char* prefix);
 static bool sub_416C10(int a1, int a2, DialogState* a3);
 static void sub_417590(int a1, int* a2, int* a3);
@@ -2456,12 +2456,24 @@ static void dialog_expand_player_name(char* dst, const char* src, const char* pl
     dialog_prose_append(&view, src, strlen(src));
 }
 
-// 0x416B00
-void sub_416B00(char* dst, char* src, DialogState* a3)
+/* The parameters of a generated option follow its text, after the terminator. */
+static void dialog_option_params_set(char* option, const char* params)
 {
-    char* remainder;
-    char* start;
-    char* end;
+    size_t size = SDL_min(strlen(params), DIALOG_CLASSIC_TEXT_CAPACITY - 2);
+    size_t length = dialog_utf8_prefix_length(option, strlen(option), DIALOG_CLASSIC_TEXT_CAPACITY - 2 - size);
+
+    option[length] = '\0';
+    memcpy(&(option[length + 1]), params, size);
+    option[length + 1 + size] = '\0';
+}
+
+// 0x416B00
+void sub_416B00(char* dst, const char* src, DialogState* a3)
+{
+    DialogProseView view = { dst, 0, DIALOG_CLASSIC_TEXT_CAPACITY - 1, false };
+    const char* start;
+    const char* end;
+    char name[DIALOG_CLASSIC_TEXT_CAPACITY];
     char readable[PLAYER_NAME_TEXT_CAPACITY];
     const char* player_name = NULL;
 
@@ -2473,28 +2485,21 @@ void sub_416B00(char* dst, char* src, DialogState* a3)
         }
     }
 
-    remainder = src;
+    // A single `@` is ordinary text.
     *dst = '\0';
-
-    start = strchr(remainder, '@');
-    while (start != NULL) {
-        *start = '\0';
-        strcat(dst, remainder);
-        end = strchr(start + 1, '@');
-        *end = '\0';
-        if (SDL_strcasecmp(start + 1, "pcname") == 0) {
-            object_examine(a3->pc_obj, OBJ_HANDLE_NULL, dst + strlen(dst));
-        } else if (SDL_strcasecmp(start + 1, "npcname") == 0) {
-            object_examine(a3->pc_obj, a3->npc_obj, dst + strlen(dst));
+    while ((start = strchr(src, '@')) != NULL && (end = strchr(start + 1, '@')) != NULL) {
+        size_t size = (size_t)(end - start - 1);
+        dialog_prose_append(&view, src, (size_t)(start - src));
+        name[0] = '\0';
+        if (size == 6 && SDL_strncasecmp(start + 1, "pcname", size) == 0) {
+            object_examine_bounded(a3->pc_obj, OBJ_HANDLE_NULL, name, sizeof(name));
+        } else if (size == 7 && SDL_strncasecmp(start + 1, "npcname", size) == 0) {
+            object_examine_bounded(a3->pc_obj, a3->npc_obj, name, sizeof(name));
         }
-
-        *start = '@';
-        *end = '@';
-        remainder = end + 1;
-        start = strchr(remainder, '@');
+        dialog_prose_append(&view, name, strlen(name));
+        src = end + 1;
     }
-
-    strcat(dst, remainder);
+    dialog_prose_append(&view, src, strlen(src));
 }
 
 static void dialog_expand_prose(DialogState* state, DialogProseView* modern, DialogProseView* classic,
@@ -2609,8 +2614,7 @@ bool sub_416C10(int a1, int a2, DialogState* a3)
         }
         dialog_copy_pc_generic_msg(OPTION_W(a3, a2), a3, 1300, 1399);
 
-        pch = a3->options[a2];
-        strcpy(&(pch[strlen(pch) + 1]), entry.str + 2);
+        dialog_option_params_set(OPTION_W(a3, a2), entry.str + 2);
         a3->field_17F0[a2] = 18;
         a3->field_1804[a2] = entry.response_val;
         a3->field_1818[a2] = 0;
@@ -2650,8 +2654,7 @@ bool sub_416C10(int a1, int a2, DialogState* a3)
     } else if (SDL_strncasecmp(entry.str, "r:", 2) == 0) {
         dialog_copy_pc_class_specific_msg(OPTION_W(a3, a2), a3, 2000);
 
-        pch = a3->options[a2];
-        strcpy(&(pch[strlen(pch) + 1]), entry.str + 2);
+        dialog_option_params_set(OPTION_W(a3, a2), entry.str + 2);
         a3->field_17F0[a2] = 8;
         a3->field_1804[a2] = entry.response_val;
     } else if (SDL_strcasecmp(entry.str, "s:") == 0) {
@@ -2660,8 +2663,7 @@ bool sub_416C10(int a1, int a2, DialogState* a3)
     } else if (SDL_strncasecmp(entry.str, "t:", 2) == 0) {
         dialog_copy_pc_generic_msg(OPTION_W(a3, a2), a3, 500, 599);
 
-        pch = a3->options[a2];
-        strcpy(&(pch[strlen(pch) + 1]), entry.str + 2);
+        dialog_option_params_set(OPTION_W(a3, a2), entry.str + 2);
         a3->field_17F0[a2] = 5;
         a3->field_1804[a2] = entry.response_val;
     } else if (SDL_strncasecmp(entry.str, "u:", 2) == 0) {
@@ -2682,8 +2684,7 @@ bool sub_416C10(int a1, int a2, DialogState* a3)
         }
 
         dialog_copy_pc_generic_msg(OPTION_W(a3, a2), a3, 1400, 1499);
-        pch = a3->options[a2];
-        strcpy(&(pch[strlen(pch) + 1]), entry.str + 2);
+        dialog_option_params_set(OPTION_W(a3, a2), entry.str + 2);
         a3->field_17F0[a2] = 21;
         a3->field_1804[a2] = entry.response_val;
         a3->field_1818[a2] = 0;
@@ -2716,6 +2717,7 @@ bool sub_416C10(int a1, int a2, DialogState* a3)
         if (len > 0) {
             strncpy(numbered_option, str, len);
         }
+        numbered_option[999] = '\0';
     }
 
     return true;
@@ -3497,9 +3499,9 @@ bool dialog_copy_npc_override_msg(char* buffer, DialogState* state, int num)
     if (state->pc_obj != OBJ_HANDLE_NULL
         && obj_type_is_critter(obj_field_int32_get(state->pc_obj, OBJ_F_TYPE))
         && stat_level_get(dialog_speaker_get(state->pc_obj), STAT_GENDER) == GENDER_MALE) {
-        strcpy(buffer, entry.str);
+        SDL_strlcpy(buffer, entry.str, DIALOG_CLASSIC_TEXT_CAPACITY);
     } else {
-        strcpy(buffer, entry.data.female_str);
+        SDL_strlcpy(buffer, entry.data.female_str, DIALOG_CLASSIC_TEXT_CAPACITY);
     }
 
     state->speech_id = sub_4189C0(entry.conditions, scr.num);
@@ -3541,7 +3543,7 @@ void dialog_ask_money(int amt, int param1, int param2, int a4, int a5, DialogSta
 
     // NPC: "It will cost you %d coins. Are you interested?"
     dialog_copy_npc_class_specific_msg(buffer, state, 1000);
-    snprintf(REPLY_W(state), sizeof(state->reply), buffer, amt);
+    mes_format(REPLY_W(state), sizeof(state->reply), buffer, "d", amt);
 
     // PC: "Yes."
     dialog_copy_pc_generic_msg(OPTION_W(state, 0), state, 1, 99);
@@ -3588,6 +3590,9 @@ void dialog_offer_training(int* skills, int cnt, int back_response_val, DialogSt
 {
     int index;
 
+    // The last option is always "Forget it".
+    cnt = SDL_min(cnt, (int)SDL_arraysize(state->options) - 1);
+
     // "What type of training are you seeking?"
     dialog_copy_npc_class_specific_msg(REPLY_W(state), state, 3000);
 
@@ -3598,9 +3603,9 @@ void dialog_offer_training(int* skills, int cnt, int back_response_val, DialogSt
     // Iterate through offered skills and use their names as options.
     for (index = 0; index < cnt; index++) {
         if (IS_TECH_SKILL(skills[index])) {
-            strcpy(OPTION_W(state, index), tech_skill_name(GET_TECH_SKILL(skills[index])));
+            SDL_strlcpy(OPTION_W(state, index), tech_skill_name(GET_TECH_SKILL(skills[index])), sizeof(state->options[index]));
         } else {
-            strcpy(OPTION_W(state, index), basic_skill_name(GET_BASIC_SKILL(skills[index])));
+            SDL_strlcpy(OPTION_W(state, index), basic_skill_name(GET_BASIC_SKILL(skills[index])), sizeof(state->options[index]));
         }
 
         state->field_17F0[index] = 6;
@@ -3788,7 +3793,7 @@ void sub_419260(DialogState* a1, const char* str)
         int value;
 
         while (*str != '\0') {
-            while (!SDL_isdigit(*str)) {
+            while (*str != '\0' && !SDL_isdigit(*str)) {
                 str++;
             }
 
@@ -3807,7 +3812,9 @@ void sub_419260(DialogState* a1, const char* str)
             }
 
             // TODO: Refactor.
-            if (*str != 'f') {
+            if (index < 0 || index >= (int)SDL_arraysize(flags)) {
+                // Not one of the greetings.
+            } else if (*str != 'f') {
                 value = atoi(str);
                 flags[index] = value != 0 ? 0x4 : 0x2;
                 values[index] = value;
@@ -3917,7 +3924,7 @@ void sub_419260(DialogState* a1, const char* str)
             if (random_between(1, 100) <= 20) {
                 reputation = reputation_pick(a1->pc_obj, a1->npc_obj);
                 if (reputation != 0) {
-                    reputation_copy_greeting(a1->pc_obj, a1->npc_obj, reputation, REPLY_W(a1));
+                    reputation_copy_greeting(a1->pc_obj, a1->npc_obj, reputation, REPLY_W(a1), sizeof(a1->reply));
                     a1->speech_id = -1;
                     if (a1->reply[0] != '\0') {
                         return;
@@ -4076,7 +4083,7 @@ void dialog_build_use_skill_option(int index, int skill, int response_val, Dialo
         name = basic_skill_name(GET_BASIC_SKILL(skill));
     }
 
-    snprintf(OPTION_W(state, index), sizeof(state->options[index]), buffer, name);
+    mes_format(OPTION_W(state, index), sizeof(state->options[index]), buffer, "s", name);
     state->field_17F0[index] = 14;
     state->field_1804[index] = skill;
     state->field_1818[index] = response_val;
@@ -4090,7 +4097,7 @@ void dialog_build_use_spell_option(int index, int spell, int response_val, Dialo
     // PC: "[%s Spell]"
     dialog_copy_pc_generic_msg(buffer, state, 1000, 1099);
 
-    snprintf(OPTION_W(state, index), sizeof(state->options[index]), buffer, spell_name(spell));
+    mes_format(OPTION_W(state, index), sizeof(state->options[index]), buffer, "s", spell_name(spell));
     state->field_17F0[index] = 15;
     state->field_1804[index] = spell;
     state->field_1818[index] = response_val;
@@ -4214,7 +4221,7 @@ void dialog_offer_directions(const char* str, int response_val, int offset, bool
     int areas[100];
     int idx;
 
-    strcpy(buffer, str);
+    SDL_strlcpy(buffer, str, sizeof(buffer));
 
     pch = strchr(buffer, '$');
     cost = atoi(pch + 1);
@@ -4244,7 +4251,7 @@ void dialog_offer_directions(const char* str, int response_val, int offset, bool
             break;
         }
 
-        strcpy(OPTION_W(state, idx), area_get_name(areas[offset + idx]));
+        SDL_strlcpy(OPTION_W(state, idx), area_get_name(areas[offset + idx]), sizeof(state->options[idx]));
         state->field_17F0[idx] = mark ? 22 : 19;
         state->field_1804[idx] = areas[offset + idx];
         state->field_1818[idx] = response_val;
@@ -4363,7 +4370,7 @@ void dialog_mark_area(int area, int a2, int a3, DialogState* state)
     if (leagues < 2) {
         strcpy(REPLY_W(state), buffer);
     } else {
-        snprintf(REPLY_W(state), sizeof(state->reply), buffer, leagues);
+        mes_format(REPLY_W(state), sizeof(state->reply), buffer, "d", (int)leagues);
     }
 
     // PC: "Thank you."
@@ -4461,11 +4468,14 @@ void dialog_offer_today_newspaper(int response_val, DialogState* state)
 {
     int newspaper;
     size_t pos;
+    char offer[DIALOG_CLASSIC_TEXT_CAPACITY];
 
     newspaper = newspaper_get(NEWSPAPER_CURRENT);
     ui_written_newspaper_headline(newspaper, REPLY_W(state));
 
-    pos = strlen(state->reply);
+    // Leave room for the separator below.
+    pos = dialog_utf8_prefix_length(state->reply, strlen(state->reply), sizeof(state->reply) - 4);
+    REPLY_W(state)[pos] = '\0';
     if (pos > 0) {
         if (state->reply[pos - 1] != '.'
             && state->reply[pos - 1] != '?'
@@ -4478,7 +4488,8 @@ void dialog_offer_today_newspaper(int response_val, DialogState* state)
     }
 
     // NPC: "Do you want to buy this newspaper?"
-    dialog_copy_npc_generic_msg(&(REPLY_W(state)[pos]), state, 4300, 4399);
+    dialog_copy_npc_generic_msg(offer, state, 4300, 4399);
+    SDL_strlcpy(&(REPLY_W(state)[pos]), offer, sizeof(state->reply) - pos);
 
     // PC: "Yes."
     dialog_copy_pc_generic_msg(OPTION_W(state, 0), state, 1, 99);

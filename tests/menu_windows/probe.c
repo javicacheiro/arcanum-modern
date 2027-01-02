@@ -28,6 +28,8 @@ static void probe_paragraph(SDL_FRect rect, int missing, const char* text);
 static void probe_shortened(const char* text);
 static void probe_face(SDL_FRect rect, char kind);
 #include "modern_ui.c"
+/* Fills the placeholders of texts, as in the game. */
+#include "mes_format.inc"
 
 /* ---- A screen that only remembers ---------------------------------------- */
 

@@ -17,6 +17,10 @@ def function(name):
     return inven[match.start():inven.index("\n}", match.end()) + 2] + "\n"
 
 
+mes = (root / "source/src" / "game/mes.c").read_text(encoding="utf-8")
+mes_format = mes[mes.index("void mes_format("):]
+mes_format = mes_format[:mes_format.index("\n}") + 2] + "\n"
+
 code = r'''
 #include <assert.h>
 #include <stdbool.h>
@@ -24,6 +28,11 @@ code = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#define SDL_arraysize(a) (sizeof(a)/sizeof((a)[0]))
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
+''' + mes_format + r'''
 #define OBJ_HANDLE_NULL 0
 #define MALLOC malloc
 #define FREE free
@@ -89,7 +98,7 @@ static bool tig_net_is_active(void){return false;}
 static bool tig_net_is_host(void){return false;}
 static void tig_net_send_app_all(void* p,size_t n){assert(p&&n);}
 static void tig_debug_printf(const char* t,...){assert(t);}
-static void object_examine(int64_t a,int64_t b,char* t){assert(a&&b&&t);}
+static void object_examine_bounded(int64_t a,int64_t b,char* t,size_t n){assert(a&&b&&t&&n);}
 static void objid_id_to_str(char* t,ObjectID id){assert(t&&id.type);}
 static int item_cost(int64_t i,int64_t a,int64_t b,bool c){assert(i&&a&&b);return c;}
 static int item_worth(int64_t i){assert(i);return 1;}

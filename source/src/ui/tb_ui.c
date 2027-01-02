@@ -515,7 +515,7 @@ bool sub_57D150(const char* name, const char* a2)
 
     mes_file_entry.num = 1902; // "The character %s already exists. Do you wish to overwrite the file?""
     mes_get_msg(mes_file, &mes_file_entry);
-    snprintf(buffer, sizeof(buffer), mes_file_entry.str, name);
+    mes_format(buffer, sizeof(buffer), mes_file_entry.str, "s", name);
     modal_info.text = buffer;
 
     modal_info.process = NULL;

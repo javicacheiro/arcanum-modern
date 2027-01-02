@@ -78,6 +78,9 @@ def source_files(folder):
              "    probe_face(rect, 'R');\n")),
     }.items():
         (folder / name).write_text(hooked(name, *changes), encoding='utf-8', newline='\n')
+    texts = (ROOT / 'source/src/game/mes.c').read_text(encoding='utf-8')
+    start = texts.index('void mes_format(')
+    (folder / 'mes_format.inc').write_text(texts[start:texts.index('\n}', start) + 3], encoding='utf-8', newline='\n')
     (folder / 'zlib.h').touch()  # tig.h includes it for the archives of the game
 
 

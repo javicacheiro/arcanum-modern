@@ -2,7 +2,7 @@
 """Fail closed on unclassified raw reply/option member uses in engine sources.
 
 This is an inventory guard, not a proof against arbitrary pointer or struct
-aliases. The four approved raw option aliases must still target command suffixes.
+aliases. The four generated options must still store their command suffixes.
 """
 from collections import Counter
 from pathlib import Path
@@ -27,13 +27,18 @@ ALLOWED = {'source/src/game/dialog.c': {'return state->reply;': 1,
                               "pch = strchr(&(a5->options[a4][strlen(a5->options[a4]) + 1]), '$');": 1,
                               'dialog_offer_directions(&(a5->options[a4][strlen(a5->options[a4]) + 1]), a2, a3, false, a5);': 1,
                               'dialog_offer_directions(&(a5->options[a4][strlen(a5->options[a4]) + 1]), a2, a3, true, a5);': 1,
-                              'pch = a3->options[a2];': 4,
-                              'snprintf(REPLY_W(state), sizeof(state->reply), buffer, amt);': 1,
                               "if (a1->reply[0] != '\\0') {": 1,
-                              'snprintf(OPTION_W(state, index), sizeof(state->options[index]), buffer, name);': 1,
-                              'snprintf(OPTION_W(state, index), sizeof(state->options[index]), buffer, spell_name(spell));': 1,
-                              'snprintf(REPLY_W(state), sizeof(state->reply), buffer, leagues);': 1,
-                              'pos = strlen(state->reply);': 1,
+                              'pos = dialog_utf8_prefix_length(state->reply, strlen(state->reply), sizeof(state->reply) - 4);': 1,
+                              'mes_format(OPTION_W(state, index), sizeof(state->options[index]), buffer, "s", spell_name(spell));': 1,
+                              'mes_format(REPLY_W(state), sizeof(state->reply), buffer, "d", amt);': 1,
+                              'mes_format(OPTION_W(state, index), sizeof(state->options[index]), buffer, "s", name);': 1,
+                              'mes_format(REPLY_W(state), sizeof(state->reply), buffer, "d", (int)leagues);': 1,
+                              'SDL_strlcpy(OPTION_W(state, idx), area_get_name(areas[offset + idx]), sizeof(state->options[idx]));': 1,
+                              'SDL_strlcpy(&(REPLY_W(state)[pos]), offer, sizeof(state->reply) - pos);': 1,
+                              'cnt = SDL_min(cnt, (int)SDL_arraysize(state->options) - 1);': 1,
+                              'SDL_strlcpy(OPTION_W(state, index), basic_skill_name(GET_BASIC_SKILL(skills[index])), sizeof(state->options[index]));': 1,
+                              'reputation_copy_greeting(a1->pc_obj, a1->npc_obj, reputation, REPLY_W(a1), sizeof(a1->reply));': 1,
+                              'SDL_strlcpy(OPTION_W(state, index), tech_skill_name(GET_TECH_SKILL(skills[index])), sizeof(state->options[index]));': 1,
                               "if (state->reply[pos - 1] != '.'": 1,
                               "&& state->reply[pos - 1] != '?'": 1,
                               "&& state->reply[pos - 1] != '!') {": 1},
@@ -63,6 +68,9 @@ ALLOWED = {'source/src/game/dialog.c': {'return state->reply;': 1,
                                      'return game_text(field == 0 ? state->reply : state->options[field - 1]);': 1}}
 
 
+SUFFIX = 'dialog_option_params_set(OPTION_W(a3, a2), entry.str + 2);'
+
+
 def references(text):
     masked = C_QUOTED.sub(lambda match: re.sub(r'[^\n]', ' ', match[0]), text)
     lines = set()
@@ -79,9 +87,7 @@ def violations(path, text):
     if actual != allowed:
         return list((actual - allowed).elements()) + list((allowed - actual).elements())
     if path == 'source/src/game/dialog.c':
-        alias = r'pch = a3->options\[a2\];'
-        suffix = r'strcpy\(&\(pch\[strlen\(pch\) \+ 1\]\), entry\.str \+ 2\);'
-        if len(re.findall(alias + r'\s*' + suffix, text)) != 4:
+        if text.count(SUFFIX) != 4:
             return ['expected four explicit writes after the option terminator']
     return []
 
@@ -93,8 +99,7 @@ def behavior():
     assert not violations(path, game)
     assert violations(path, game + "\nvoid bypass(DialogState* s) { s->reply[0] = 0; }\n")
     assert violations(path, game + "\nvoid bypass(DialogState* s) { s->\n  options[0][0] = 0; }\n")
-    suffix = "strcpy(&(pch[strlen(pch) + 1]), entry.str + 2);"
-    assert violations(path, game.replace(suffix, "strcpy(pch, entry.str + 2);", 1))
+    assert violations(path, game.replace(SUFFIX, "strcpy(OPTION_W(a3, a2), entry.str + 2);", 1))
 
     counter_block = ui[ui.index("enum { DIALOG_TEXT_FIELD_COUNT"):ui.index("// 0x67B960")]
     wrappers = game[game.index("static char* dialog_reply_write"):game.index("static int64_t dialog_speaker;")]

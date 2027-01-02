@@ -4074,7 +4074,7 @@ void wmap_ui_mark_townmap(int64_t obj)
         return;
     }
 
-    object_examine(obj, OBJ_HANDLE_NULL, note.str);
+    object_examine_bounded(obj, OBJ_HANDLE_NULL, note.str, sizeof(note.str));
     sub_563D50(&note);
     note.field_10 = 0;
     note.flags = 0x2;

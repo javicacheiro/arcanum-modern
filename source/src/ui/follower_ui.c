@@ -942,7 +942,7 @@ void follower_ui_execute_order(TargetDescriptor* td)
 
         mes_file_entry.num = num;
         if (mes_search(follower_ui_mes_file, &mes_file_entry)) {
-            object_examine(follower_ui_subordinate_obj, follower_ui_commander_obj, str);
+            object_examine_bounded(follower_ui_subordinate_obj, follower_ui_commander_obj, str, sizeof(str));
             snprintf(bcast.str, sizeof(bcast.str), "%s %s", str, mes_file_entry.str);
             broadcast_msg(follower_ui_commander_obj, &bcast);
         }
@@ -1391,7 +1391,7 @@ static void follower_ui_dispatch_command(int index)
         // messages.
         mes_file_entry.num = index;
         if (mes_search(follower_ui_mes_file, &mes_file_entry)) {
-            object_examine(follower_ui_subordinate_obj, follower_ui_commander_obj, str);
+            object_examine_bounded(follower_ui_subordinate_obj, follower_ui_commander_obj, str, sizeof(str));
             snprintf(bcast.str, sizeof(bcast.str), "%s %s", str, mes_file_entry.str);
             broadcast_msg(follower_ui_commander_obj, &bcast);
         }

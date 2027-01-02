@@ -96,7 +96,7 @@ void bless_copy_description(int bless, char* buffer, size_t maxlen)
  *
  * 0x4C4200
  */
-int bless_get_logbook_data(int64_t obj, BlessLogbookEntry* logbook_entries)
+int bless_get_logbook_data(int64_t obj, BlessLogbookEntry* logbook_entries, int capacity)
 {
     int cnt;
     int index;
@@ -107,7 +107,7 @@ int bless_get_logbook_data(int64_t obj, BlessLogbookEntry* logbook_entries)
     }
 
     // Iterate through all blessing entries and populate the array.
-    cnt = obj_arrayfield_length_get(obj, OBJ_F_PC_BLESSING_IDX);
+    cnt = SDL_min(obj_arrayfield_length_get(obj, OBJ_F_PC_BLESSING_IDX), capacity);
     for (index = 0; index < cnt; index++) {
         logbook_entries[index].id = obj_arrayfield_uint32_get(obj, OBJ_F_PC_BLESSING_IDX, index);
         logbook_entries[index].datetime.value = obj_arrayfield_int64_get(obj, OBJ_F_PC_BLESSING_TS_IDX, index);

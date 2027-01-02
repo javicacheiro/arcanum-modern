@@ -46,7 +46,7 @@ static int townmap_get(int64_t sec){return (int)sec;}
 static bool townmap_info(int city,int* tmi){*tmi=city;return true;}
 static void townmap_loc_to_coords(int* tmi,int64_t loc,int* x,int* y){(void)tmi;(void)loc;*x=10;*y=20;}
 static bool find_note_by_coords_mode(WmapCoords* coords,int* out,int mode){(void)out;(void)mode;for(int i=0;i<wmap_ui_num_town_notes;i++)if(wmap_ui_town_notes[i].coords.x==coords->x&&wmap_ui_town_notes[i].coords.y==coords->y)return true;return false;}
-static void object_examine(int64_t obj,int64_t other,char* out){(void)obj;(void)other;strcpy(out,active_city==101?"Auto A":"Auto B");}
+static void object_examine_bounded(int64_t obj,int64_t other,char* out,size_t size){(void)obj;(void)other;snprintf(out,size,"%s",active_city==101?"Auto A":"Auto B");}
 static void sub_563D50(WmapNote* note){(void)note;}
 static int freed;
 static void sub_5642F0(WmapNote* note){if(note->flags&4){freed++;note->flags&=~4;}}

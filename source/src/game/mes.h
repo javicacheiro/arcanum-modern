@@ -2,6 +2,7 @@
 #define ARCANUM_GAME_MES_H_
 
 #include <stdbool.h>
+#include <stddef.h>
 
 #define MAX_STRING 2000
 #define MES_LEGACY_BOOK_CAPACITY 4096
@@ -31,6 +32,9 @@ bool mes_search(mes_file_handle_t mes_file_handle, MesFileEntry* mes_file_entry)
 bool mes_unload(mes_file_handle_t mes_file_handle);
 int mes_num_entries(mes_file_handle_t mes_file_handle);
 void mes_merge(mes_file_handle_t dst, mes_file_handle_t src);
+/* Fills the placeholders of a translated text. `types` names the values that
+ * follow: 'd' for an int, 's' for a string. */
+void mes_format(char* dst, size_t capacity, const char* format, const char* types, ...);
 void mes_stats(void);
 
 #endif /* ARCANUM_GAME_MES_H_ */

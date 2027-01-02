@@ -2367,7 +2367,7 @@ void combat_apply_weapon_wear(CombatContext* combat)
             }
 
             mes_get_msg(combat_mes_file, &mes_file_entry);
-            strcpy(str, mes_file_entry.str);
+            SDL_strlcpy(str, mes_file_entry.str, sizeof(str));
         } else {
             if (tf_level_get() == TF_LEVEL_VERBOSE) {
                 mes_file_entry.num = 1; // "HT"

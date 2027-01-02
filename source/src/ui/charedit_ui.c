@@ -2417,7 +2417,7 @@ void charedit_refresh_tech_win(void)
         SDL_strlcpy(products[index - 1],
             schematic_ui_learned_schematic_product_name(charedit_selected_tech, index),
             sizeof(products[index - 1]));
-        schematic_ui_learned_schematic_component_names(charedit_selected_tech, index, components[0], components[1]);
+        schematic_ui_learned_schematic_component_names(charedit_selected_tech, index, components[0], components[1], sizeof(components[0]));
         snprintf(str[index - 1], sizeof(str[index - 1]),
             "[%s]+[%s]",
             components[0],

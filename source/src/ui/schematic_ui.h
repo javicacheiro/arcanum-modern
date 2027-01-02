@@ -14,6 +14,6 @@ bool schematic_ui_process(int schematic, int64_t primary_obj, int64_t secondary_
 bool schematic_ui_feedback(bool success, int64_t primary_obj, int64_t secondary_obj);
 char* schematic_ui_product_name(int schematic);
 char* schematic_ui_learned_schematic_product_name(int tech, int degree);
-void schematic_ui_learned_schematic_component_names(int tech, int degree, char* item1, char* item2);
+void schematic_ui_learned_schematic_component_names(int tech, int degree, char* item1, char* item2, size_t capacity);
 
 #endif /* ARCANUM_UI_SCHEMATIC_UI_H_ */

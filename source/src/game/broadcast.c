@@ -235,7 +235,7 @@ void broadcast_msg_client(int64_t pc_obj, Broadcast* bcast)
                     if (location_dist(loc, candidate_loc) <= 10) {
                         char candidate_follower_name[MAX_STRING];
 
-                        object_examine(candidate_obj, pc_obj, candidate_follower_name);
+                        object_examine_bounded(candidate_obj, pc_obj, candidate_follower_name, sizeof(candidate_follower_name));
                         pos = strlen(candidate_follower_name);
                         if (bcast_str[0] == '#') {
                             found = true;

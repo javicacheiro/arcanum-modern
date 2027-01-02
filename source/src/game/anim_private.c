@@ -1498,7 +1498,7 @@ void anim_goal_data_debug(AnimGoalData* goal_data)
         if (idx < 5) {
             if (goal_data->params[idx].obj != OBJ_HANDLE_NULL) {
                 if (obj_handle_is_valid(goal_data->params[idx].obj)) {
-                    object_examine(goal_data->params[idx].obj, goal_data->params[idx].obj, str);
+                    object_examine_bounded(goal_data->params[idx].obj, goal_data->params[idx].obj, str, sizeof(str));
                 } else {
                     strcpy(str, "INVALID_OBJ_HANDLE");
                 }
@@ -1543,7 +1543,7 @@ void anim_run_info_debug(AnimRunInfo* run_info)
 
     if (run_info->anim_obj != OBJ_HANDLE_NULL && obj_handle_is_valid(run_info->anim_obj)) {
         int64_t loc = obj_field_int64_get(run_info->anim_obj, OBJ_F_LOCATION);
-        object_examine(run_info->anim_obj, run_info->anim_obj, temp);
+        object_examine_bounded(run_info->anim_obj, run_info->anim_obj, temp, sizeof(temp));
         tig_debug_printf("animObj: %s @(x:%d,y:%d)\n",
             temp,
             (int)location_get_x(loc),

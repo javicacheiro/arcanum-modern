@@ -71,7 +71,7 @@ static void fill(SDL_FRect r,SDL_Color c){(void)r;if(c.r==UI_RED_WASH.r)red_fill
 static void outline(SDL_FRect r,SDL_Color c){(void)r;if(c.r==UI_RED_BORDER.r)red_borders++;}
 static int portrait_get(int64_t o){(void)o;return 0;}
 static void draw_portrait(int p,SDL_FRect r){(void)p;(void)r;portraits++;}
-static void object_examine(int64_t a,int64_t b,char* out){(void)a;(void)b;strcpy(out,"Speaker");}
+static void object_examine_bounded(int64_t a,int64_t b,char* out,size_t size){(void)a;(void)b;snprintf(out,size,"Speaker");}
 static void button_label(int f,const char* s,SDL_FRect r,bool sel,SDL_Color c){
     (void)f;(void)r;(void)sel;
     if(c.r==0)name_halos++;

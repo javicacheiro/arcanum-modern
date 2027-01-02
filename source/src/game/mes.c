@@ -1,5 +1,6 @@
 #include "game/mes.h"
 
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -409,6 +410,100 @@ bool mes_unload(mes_file_handle_t mes_file_handle)
 int mes_num_entries(mes_file_handle_t mes_file_handle)
 {
     return mes_files[mes_file_handle].num_entries;
+}
+
+/* Texts come from language packs and modules, so a placeholder can be wrong or
+ * have no value. A value keeps its own type, whatever the text asks for, and a
+ * placeholder without a value stays as written. */
+void mes_format(char* dst, size_t capacity, const char* format, const char* types, ...)
+{
+    struct {
+        int number;
+        const char* text;
+    } values[4];
+    int count = 0;
+    int next = 0;
+    size_t length = 0;
+    va_list args;
+
+    if (capacity == 0) {
+        return;
+    }
+
+    va_start(args, types);
+    for (; types[count] != '\0' && count < (int)SDL_arraysize(values); count++) {
+        if (types[count] == 's') {
+            values[count].text = va_arg(args, const char*);
+        } else {
+            values[count].number = va_arg(args, int);
+        }
+    }
+    va_end(args);
+
+    while (*format != '\0' && length < capacity - 1) {
+        // %[position$][flags][width][.precision][length]conversion
+        char spec[16];
+        const char* options = format + 1;
+        const char* end;
+        size_t size;
+        int index = next;
+        int written;
+
+        if (*format != '%') {
+            dst[length++] = *format++;
+            continue;
+        }
+
+        if (*options == '%') {
+            dst[length++] = '%';
+            format += 2;
+            continue;
+        }
+
+        size = strspn(options, "0123456789");
+        if (size != 0 && options[size] == '$') {
+            index = size < 4 ? atoi(options) - 1 : -1;
+            options += size + 1;
+        }
+
+        end = options + strspn(options, "-+ #0");
+        end += strspn(end, "0123456789");
+        if (*end == '.') {
+            end++;
+            end += strspn(end, "0123456789");
+        }
+        size = (size_t)(end - options);
+        end += strspn(end, "hlLjzt");
+
+        if (*end == '\0'
+            || strchr("diouxXcsSpneEfFgGaA", *end) == NULL
+            || index < 0
+            || index >= count) {
+            dst[length++] = *format++;
+            continue;
+        }
+
+        if (strchr(types[index] == 's' ? "s" : "diouxX", *end) != NULL && size < sizeof(spec) - 2) {
+            spec[0] = '%';
+            memcpy(&(spec[1]), options, size);
+            spec[size + 1] = *end;
+            spec[size + 2] = '\0';
+        } else {
+            strcpy(spec, types[index] == 's' ? "%s" : "%d");
+        }
+
+        written = types[index] == 's'
+            ? snprintf(&(dst[length]), capacity - length, spec, values[index].text)
+            : snprintf(&(dst[length]), capacity - length, spec, values[index].number);
+        if (written > 0) {
+            length += SDL_min((size_t)written, capacity - 1 - length);
+        }
+
+        next = index + 1;
+        format = end + 1;
+    }
+
+    dst[length] = '\0';
 }
 
 /**

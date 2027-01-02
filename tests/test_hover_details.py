@@ -42,8 +42,8 @@ static int intgame_iso_window_type, mode, target_type=OBJ_TYPE_NPC, examinations
 static bool enabled=true, valid=true, scripted;
 static int script_calls;
 static const char* object_name;
-static void object_examine(int64_t obj,int64_t pc,char* out){(void)obj;(void)pc;strcpy(out,object_name);}
-#define object_examine_display(obj,viewer,out,size) object_examine(obj,viewer,out)
+static void object_examine_bounded(int64_t obj,int64_t pc,char* out,size_t size){(void)obj;(void)pc;snprintf(out,size,"%s",object_name);}
+#define object_examine_display(obj,viewer,out,size) object_examine_bounded(obj,viewer,out,size)
 static bool modern_ui_enabled(void){return enabled;}
 static int64_t player_get_local_pc_obj(void){return 1;}
 static bool combat_turn_based_is_active(void){return false;}
@@ -72,7 +72,7 @@ static void intgame_message_window_display_defense(int64_t obj){format(1,obj,"De
 static bool sub_57CD60(int64_t pc,int64_t obj,char* out){
     script_calls++;
     if(scripted){format(pc,obj,"Document établi au nom de Test");return false;}
-    object_examine(obj,pc,out);return true;
+    object_examine_bounded(obj,pc,out,MAX_STRING);return true;
 }
 static void sub_557370(int64_t pc,int64_t obj){(void)pc;(void)obj;}
 ''' + '\n'.join(function(n) for n in ['modern_examine_begin','modern_examine_end','intgame_examine_object','sub_57CCF0','modern_inventory_details','modern_hover_details']) + r'''

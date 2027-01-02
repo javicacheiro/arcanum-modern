@@ -3998,8 +3998,7 @@ int object_rot(int64_t a, int64_t b)
 // 0x441B60
 static void object_examine_copy(char* buffer, size_t capacity, const char* name)
 {
-    if (capacity == 0) strcpy(buffer, name); // Legacy API has no capacity.
-    else SDL_strlcpy(buffer, name, capacity);
+    SDL_strlcpy(buffer, name, capacity);
 }
 
 static void object_examine_impl(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)
@@ -4060,11 +4059,6 @@ static void object_examine_impl(int64_t obj, int64_t pc_obj, char* buffer, size_
     if (name != NULL) {
         object_examine_copy(buffer, capacity, name);
     }
-}
-
-void object_examine(int64_t obj, int64_t pc_obj, char* buffer)
-{
-    object_examine_impl(obj, pc_obj, buffer, 0);
 }
 
 void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity)

@@ -153,7 +153,7 @@ static void draw_inventory_party_hint(const ModernInventory* inv)
     if (held && member != inv->pc) {
         int reason = modern_inventory_give_reason(held, member, 1);
         if (reason) item_reason_text(held, member, reason, false, text, sizeof(text));
-        else snprintf(text, sizeof(text), tr("Donner à %s", "Give to %s"), actor_name(member));
+        else mes_format(text, sizeof(text), tr("Donner à %s", "Give to %s"), "s", actor_name(member));
     } else if (inventory_party.names) return;
     SDL_FRect last = inventory_party.tiles[inventory_party.count - 1], tile = last;
     for (int i = 0; i < inventory_party.count; i++) {

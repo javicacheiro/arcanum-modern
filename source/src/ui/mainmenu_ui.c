@@ -2875,7 +2875,7 @@ void mainmenu_ui_load_game_refresh(TigRect* rect)
 
                         mes_file_entry.num = 5051; // "Level %d"
                         mes_get_msg(mainmenu_ui_mainmenu_mes_file, &mes_file_entry);
-                        snprintf(str, sizeof(str), mes_file_entry.str, mainmenu_ui_gsi.pc_level);
+                        mes_format(str, sizeof(str), mes_file_entry.str, "d", mainmenu_ui_gsi.pc_level);
                         sub_542DF0(str, &stru_5C4720, font);
 
                         sub_542DF0(mainmenu_ui_player_text(mainmenu_ui_gsi.description, readable, sizeof(readable)), &stru_5C4730, font);
@@ -3629,7 +3629,7 @@ void mainmenu_ui_save_game_refresh(TigRect* rect)
 
                     mes_file_entry.num = 5051; // "Level %d"
                     mes_get_msg(mainmenu_ui_mainmenu_mes_file, &mes_file_entry);
-                    snprintf(str, sizeof(str), mes_file_entry.str, mainmenu_ui_gsi.pc_level);
+                    mes_format(str, sizeof(str), mes_file_entry.str, "d", mainmenu_ui_gsi.pc_level);
                     sub_542DF0(str, &stru_5C4720, font);
 
                     sub_542DF0(mainmenu_ui_player_text(mainmenu_ui_gsi.description, readable, sizeof(readable)), &stru_5C4730, font);

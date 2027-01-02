@@ -1592,7 +1592,7 @@ char* schematic_ui_learned_schematic_product_name(int tech, int degree)
  *
  * 0x56EA30
  */
-void schematic_ui_learned_schematic_component_names(int tech, int degree, char* item1, char* item2)
+void schematic_ui_learned_schematic_component_names(int tech, int degree, char* item1, char* item2, size_t capacity)
 {
     SchematicInfo schematic_info;
     int64_t obj;
@@ -1600,10 +1600,10 @@ void schematic_ui_learned_schematic_component_names(int tech, int degree, char* 
     schematic_ui_info_get(tech_schematic_get(tech, degree), &schematic_info);
 
     obj = sub_4685A0(schematic_info.item1[0]);
-    object_examine(obj, obj, item1);
+    object_examine_bounded(obj, obj, item1, capacity);
 
     obj = sub_4685A0(schematic_info.item2[0]);
-    object_examine(obj, obj, item2);
+    object_examine_bounded(obj, obj, item2, capacity);
 }
 
 const char* modern_schematic_text(int number)

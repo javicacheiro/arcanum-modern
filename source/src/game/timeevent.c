@@ -1982,9 +1982,10 @@ void timeevent_debug_node(TimeEventNode* node, int node_index)
         } else if ((dword_5B2794[index][TIMEEVENT_PARAM_TYPE_OBJECT] & stru_5B2188[node->te.type].flags) != 0) {
             if (obj_handle_is_valid(node->te.params[index].object_value)) {
                 if (node->te.params[index].object_value != OBJ_HANDLE_NULL) {
-                    object_examine(node->te.params[index].object_value,
+                    object_examine_bounded(node->te.params[index].object_value,
                         node->te.params[index].object_value,
-                        object_name);
+                        object_name,
+                        sizeof(object_name));
                 } else {
                     strcpy(object_name, "<OBJ_HANDLE_NULL>");
                 }

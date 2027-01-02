@@ -5695,7 +5695,7 @@ void intgame_message_draw(tig_window_handle_t window_handle, UiMessage* ui_messa
 
         mes_file_entry1.num = 11; // "Congratulations! You are now level %d."
         mes_get_msg(intgame_mes_file, &mes_file_entry1);
-        snprintf(str, sizeof(str), mes_file_entry1.str, ui_message->field_8);
+        mes_format(str, sizeof(str), mes_file_entry1.str, "d", ui_message->field_8);
         intgame_message_window_write_text(window_handle,
             str,
             &stru_5C70D8,
@@ -5705,7 +5705,7 @@ void intgame_message_draw(tig_window_handle_t window_handle, UiMessage* ui_messa
         if (ui_message->field_C != -1) {
             mes_file_entry1.num = 12; // "You now have %d character point(s) to spend."
             mes_get_msg(intgame_mes_file, &mes_file_entry1);
-            snprintf(str, sizeof(str), mes_file_entry1.str, ui_message->field_C);
+            mes_format(str, sizeof(str), mes_file_entry1.str, "d", ui_message->field_C);
             intgame_message_window_write_text(window_handle,
                 str,
                 &stru_5C70E8,
@@ -5733,7 +5733,7 @@ void intgame_message_draw(tig_window_handle_t window_handle, UiMessage* ui_messa
 
         mes_file_entry1.num = 13; // "You have absorbed %d unit(s) of poison."
         mes_get_msg(intgame_mes_file, &mes_file_entry1);
-        snprintf(str, sizeof(str), mes_file_entry1.str, ui_message->field_8);
+        mes_format(str, sizeof(str), mes_file_entry1.str, "d", ui_message->field_8);
         intgame_message_window_write_text(window_handle,
             str,
             &stru_5C70D8,
@@ -7502,7 +7502,7 @@ void append_stat(char* buffer, size_t maxlen, int num, int min, int max, int adj
 
     if (max != 0) {
         snprintf(tmp, sizeof(tmp), "%d-%d", min, max);
-        strcat(buffer, tmp);
+        SDL_strlcat(buffer, tmp, maxlen);
     } else if (min != 0) {
         if (is_modifier) {
             snprintf(tmp, sizeof(tmp), "%+d", min);
@@ -9166,7 +9166,7 @@ void modern_inventory_details(int64_t pc,int64_t object,int kind,ModernDetails* 
     if(kind==1)intgame_message_window_display_attack(object);
     else if(kind==2)intgame_message_window_display_defense(object);
     else {
-        char name[MAX_STRING];object_examine(object,pc,name);
+        char name[MAX_STRING];object_examine_bounded(object,pc,name,sizeof(name));
         intgame_examine_item(pc,object,name);
     }
     modern_details_capture=NULL;

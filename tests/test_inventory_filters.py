@@ -45,7 +45,7 @@ static int item_cost(int64_t o,int64_t pc,int64_t vendor,bool ignore){
 ''' + (root/'modern_inventory_sales.inc').read_text() + r'''
 static int64_t player_get_local_pc_obj(void){return 1;}
 static const char* names[]={"","Épée forgée","Armure","Potion","Parchemin","Clé"};
-static void object_examine(int64_t o,int64_t pc,char* b){(void)pc;strcpy(b,names[o]);}
+static void object_examine_bounded(int64_t o,int64_t pc,char* b,size_t size){(void)pc;snprintf(b,size,"%s",names[o]);}
 static const char* game_text(const char* s){return s;}
 static void SDL_strlcat(char* d,const char* s,size_t n){strncat(d,s,n-strlen(d)-1);}
 ''' + capacity + SDL_UTF8_STUBS + append_utf8_source(root) + fn(ui,'fold_search') + fn(s,'inventory_match') \

@@ -17,12 +17,25 @@ def block(text, start, end="\n}"):
     return text[pos:text.index(end, pos) + len(end)] + "\n"
 
 
+mes = (src / "game/mes.c").read_text(encoding="utf-8")
+mes_format = mes[mes.index("void mes_format("):]
+mes_format = mes_format[:mes_format.index("\n}") + 2] + "\n"
+
 code = r'''
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#ifndef SDL_arraysize
+#define SDL_arraysize(a) (sizeof(a)/sizeof((a)[0]))
+#endif
+#ifndef SDL_min
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
+#endif
+''' + mes_format + r'''
 typedef uint64_t Uint64;
 ''' + block(header, "typedef enum BasicSkill", "#define GET_TECH_SKILL(sk) ((sk) - BASIC_SKILL_COUNT)") + block(
     header, "typedef struct SkillProgress", "} SkillProgress;") + r'''

@@ -2036,7 +2036,7 @@ const char* gamelib_get_locale(void)
         mes_file_entry.num = 1;
         if (mes_search(mes_file, &mes_file_entry)) {
             mes_get_msg(mes_file, &mes_file_entry);
-            strcpy(locale, mes_file_entry.str);
+            SDL_strlcpy(locale, mes_file_entry.str, sizeof(locale));
             mes_unload(mes_file);
             return locale;
         }

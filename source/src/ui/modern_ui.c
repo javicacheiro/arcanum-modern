@@ -2904,7 +2904,7 @@ static void draw_options_menu(void)
     if (pending) {
         Uint64 now = SDL_GetTicks();
         char question[180];
-        snprintf(question, sizeof(question), tr("Conserver cet affichage ? Rétablissement dans %d s.", "Keep these display settings? Reverting in %d s."),
+        mes_format(question, sizeof(question), tr("Conserver cet affichage ? Rétablissement dans %d s.", "Keep these display settings? Reverting in %d s."), "d",
             g->deadline > now ? (int)((g->deadline - now + 999) / 1000) : 0);
         option_button((SDL_FRect) { m.x, m.foot, MENU_BACK, MENU_BUTTON }, 416, tr("Rétablir", "Revert"), false, true);
         button_label(1, question, (SDL_FRect) { m.x + MENU_BACK + 16, m.foot, m.w - 2 * MENU_BACK - 32, MENU_BUTTON }, true, GOLD);
@@ -3785,7 +3785,7 @@ static void quickslot_hint(int slot,char* hint,size_t capacity,bool show_key)
     if(hk->type==HOTKEY_ITEM || hk->type==HOTKEY_ITEM_SPELL) {
         int64_t item=hk->item_obj.obj;
         if(item && obj_handle_is_valid(item)) {
-            object_examine(item,combat_input_actor(),name);
+            object_examine_bounded(item,combat_input_actor(),name,sizeof(name));
         } else if(!item && hk->count==0) {
             int description=modern_hotkey_stock_description(slot);
             const char* label=description>=0?description_get(description):NULL;

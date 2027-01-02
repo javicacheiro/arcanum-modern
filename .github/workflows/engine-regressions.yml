@@ -222,6 +222,7 @@ jobs:
           python3 tests/test_utf8_gamebook.py
           python3 tests/test_written_books.py
           python3 tests/test_mes_bounds.py
+          python3 tests/test_safe_texts.py
           python3 tests/test_aid_descriptions.py
       - name: Check Modern dialogue pages
         if: ${{ !cancelled() }}

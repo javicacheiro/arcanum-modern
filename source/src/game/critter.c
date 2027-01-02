@@ -2452,7 +2452,7 @@ void critter_debug_obj(int64_t obj)
 
     tig_debug_println("\n\n--------------------------------------");
     tig_debug_println("Critter Debug Obj:\n\n");
-    object_examine(obj, obj, name);
+    object_examine_bounded(obj, obj, name, sizeof(name));
     tig_debug_printf("Name: %s\n", name);
     tig_debug_println("Stats:  Level (Base)");
 

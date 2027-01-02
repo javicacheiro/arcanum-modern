@@ -25,6 +25,10 @@ def function(text, name):
 # Each refused drop goes through the message that also covers companions.
 assert inven.count("inven_ui_refused(") >= 7 and "item_error_msg(" not in inven.replace("/* item_error_msg", "")
 
+mes = (source / "game/mes.c").read_text(encoding="utf-8")
+mes_format = mes[mes.index("void mes_format("):]
+mes_format = mes_format[:mes_format.index("\n}") + 2] + "\n"
+
 code = r'''
 #include <assert.h>
 #include <limits.h>
@@ -33,6 +37,15 @@ code = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#ifndef SDL_arraysize
+#define SDL_arraysize(a) (sizeof(a)/sizeof((a)[0]))
+#endif
+#ifndef SDL_min
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
+#endif
+''' + mes_format + r'''
 ''' + cannot.group(0) + give.group(0) + r'''
 #define OBJ_HANDLE_NULL 0
 #define TIG_OK 0

@@ -93,7 +93,7 @@ static const char* background_rule_error_label(const char* error)
     const char* label=reason;
     for(size_t i=0;i<sizeof(messages)/sizeof(messages[0]);i++)
         if(!strcmp(reason,messages[i].reason)){label=tr(messages[i].fr,messages[i].reason);break;}
-    snprintf(result,sizeof(result),tr("Ligne %d : %s","Line %d: %s"),atoi(error),label);
+    mes_format(result,sizeof(result),tr("Ligne %d : %s","Line %d: %s"),"ds",atoi(error),label);
     return result;
 }
 static void draw_background_rules(int64_t obj,float x,float y,float w)

@@ -8,6 +8,9 @@ import subprocess
 import tempfile
 
 ui = Path(__file__).resolve().parents[1] / 'source/src/ui'
+mes = (ui.parent / 'game/mes.c').read_text(encoding='utf-8')
+mes_format = mes[mes.index('void mes_format('):]
+mes_format = mes_format[:mes_format.index('\n}') + 2] + '\n'
 
 
 def function(file, name):
@@ -19,8 +22,10 @@ def function(file, name):
 code = r'''
 #include <assert.h>
 #include <math.h>
+#include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 typedef struct {float x,y,w,h;} SDL_FRect;
 typedef struct {int type; struct {int scancode; bool repeat;} key;} SDL_Event;
@@ -30,6 +35,7 @@ enum {SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP,SDL_SCANCODE_ESCAPE,SDL_SCANCODE_LEFT,
 typedef enum {MENU_IVORY,MUTED,GOLD} SDL_Color;
 #define SDL_arraysize(a) (sizeof(a)/sizeof((a)[0]))
 #define SDL_snprintf snprintf
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
 #define SDL_strlcpy(d,s,n) snprintf(d,n,"%s",s)
 #define tr(fr,en) (fr)
 #define menu_text(n) "Options"
@@ -64,7 +70,7 @@ static void confirmation_button(SDL_FRect r,int action,const char* label,int key
     assert(r.y>=last && r.y+r.h<=bottom+.01f && buttons<3);
     last=r.y+r.h;actions[buttons++]=action;
 }
-''' + function('modern_expert_prompt.inc', 'expert_prompt_draw') + function('modern_tutorial.inc', 'tutorial_draw_invite') + r'''
+''' + mes_format + function('modern_expert_prompt.inc', 'expert_prompt_draw') + function('modern_tutorial.inc', 'tutorial_draw_invite') + r'''
 static void key(int code){
     SDL_Event e={SDL_EVENT_KEY_DOWN,{code,false}};
     assert(startup_key_event(&e,buttons==2));

@@ -74,7 +74,7 @@ void curse_copy_field(int curse, int field, char* buffer, size_t maxlen)
     // Curses data comes in a banks of 10.
     mes_file_entry.num = curse * 10 + field;
     if (mes_search(curse_mes_file, &mes_file_entry)) {
-        strcpy(buffer, mes_file_entry.str);
+        SDL_strlcpy(buffer, mes_file_entry.str, maxlen);
     }
 }
 
@@ -95,7 +95,7 @@ void curse_copy_description(int curse, char* buffer, size_t maxlen)
  *
  * 0x4C3D50
  */
-int curse_get_logbook_data(int64_t obj, CurseLogbookEntry* logbook_entries)
+int curse_get_logbook_data(int64_t obj, CurseLogbookEntry* logbook_entries, int capacity)
 {
     int cnt;
     int index;
@@ -106,7 +106,7 @@ int curse_get_logbook_data(int64_t obj, CurseLogbookEntry* logbook_entries)
     }
 
     // Iterate through all curse entries and populate the array.
-    cnt = obj_arrayfield_length_get(obj, OBJ_F_PC_CURSE_IDX);
+    cnt = SDL_min(obj_arrayfield_length_get(obj, OBJ_F_PC_CURSE_IDX), capacity);
     for (index = 0; index < cnt; index++) {
         logbook_entries[index].id = obj_arrayfield_uint32_get(obj, OBJ_F_PC_CURSE_IDX, index);
         logbook_entries[index].datetime.value = obj_arrayfield_int64_get(obj, OBJ_F_PC_CURSE_TS_IDX, index);

@@ -7128,7 +7128,7 @@ void sub_45A760(int64_t obj, const char* msg)
     static char buffer[2000];
 
     if (obj != OBJ_HANDLE_NULL) {
-        object_examine(obj, obj, buffer);
+        object_examine_bounded(obj, obj, buffer, sizeof(buffer));
         tig_debug_printf("\t%s: %s(%I64d), Loc: [%I64d x %I64d]\n",
             msg,
             buffer,

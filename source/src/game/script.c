@@ -2297,7 +2297,8 @@ int script_execute_action(ScriptAction* action, int line, ScriptState* state)
         // FIXME: Probably wrong, takes obj from param 2 (at index 1), but this
         // opcode accepts just 1 param. Check.
         int64_t npc_obj = script_get_obj(action->op_type[1], action->op_value[1], state);
-        char str[MAX_STRING];
+        // The headline and the call are each shorter than 1000 bytes.
+        char str[MAX_STRING + 2];
         ui_written_newspaper_headline(newspaper_get(NEWSPAPER_CURRENT), str);
         size_t len = strlen(str);
         if (len > 0) {

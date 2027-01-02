@@ -53,7 +53,7 @@ static const char* item_size_name(unsigned int size)
 
 static void item_requirement_text(const char* name,const char* minimum,int64_t critter,const char* current,char* text,size_t capacity)
 {
-    snprintf(text,capacity,tr("Requiert : %s %s (%s : %s).","Requires %s %s (%s has %s)."),name,minimum,actor_name(critter),current);
+    mes_format(text,capacity,tr("Requiert : %s %s (%s : %s).","Requires %s %s (%s has %s)."), "ssss",name,minimum,actor_name(critter),current);
 }
 
 /* The game's own sentence, completed or replaced when it leaves out what
@@ -62,7 +62,7 @@ static void item_reason_text(int64_t item,int64_t critter,int reason,bool refusa
 {
     if(reason<0) {
         if(reason==ITEM_GIVE_COMBAT)SDL_strlcpy(text,tr("Impossible en combat.","Not during combat."),capacity);
-        else snprintf(text,capacity,tr("%s ne peut pas prendre cet objet.","%s cannot take this item."),actor_name(critter));
+        else mes_format(text,capacity,tr("%s ne peut pas prendre cet objet.","%s cannot take this item."), "s",actor_name(critter));
         return;
     }
     const char* sentence=item_error_str(reason);
@@ -81,7 +81,7 @@ static void item_reason_text(int64_t item,int64_t critter,int reason,bool refusa
         if(!*size)return;
         if(refusal && *text)SDL_strlcat(text," ",capacity);else text[0]=0;
         size_t used=strlen(text);
-        snprintf(text+used,capacity-used,tr("Taille : %s. Taille portée par %s : %s.","Size: %s. Size worn by %s: %s."),
+        mes_format(text+used,capacity-used,tr("Taille : %s. Taille portée par %s : %s.","Size: %s. Size worn by %s: %s."), "sss",
             size,actor_name(critter),item_size_name(item_armor_size(stat_level_get(critter,STAT_RACE))));
     } else if(reason==ITEM_CANNOT_DUMB && item_is_identified(item)) {
         char minimum[16],current[16];
@@ -89,7 +89,7 @@ static void item_reason_text(int64_t item,int64_t critter,int reason,bool refusa
         snprintf(current,sizeof(current),"%d",stat_level_get(critter,STAT_INTELLIGENCE));
         item_requirement_text(game_text(stat_name(STAT_INTELLIGENCE)),minimum,critter,current,text,capacity);
     } else if(reason==ITEM_CANNOT_NOT_WIELDABLE && item_unsuited(item,critter)==reason)
-        snprintf(text,capacity,tr("%s ne peut pas utiliser cet objet.","%s cannot use this item."),actor_name(critter));
+        mes_format(text,capacity,tr("%s ne peut pas utiliser cet objet.","%s cannot use this item."), "s",actor_name(critter));
 }
 
 /* One paragraph per reason. Empty when the item suits the character. */
@@ -117,8 +117,8 @@ static void item_fit_text(int64_t item,const ItemFit* fit,char* text,size_t capa
         snprintf(text+used,capacity-used,"%s%s%s -%d\n",
             fit->other?actor_name(fit->critter):"",fit->other?" · ":"",tr("Force insuffisante","Low strength"),5*(fit->strength-strength));
         used=strlen(text);
-        snprintf(text+used,capacity-used,tr("%s : %d. L’arme en demande %d. Chaque point manquant retire 5 à la chance de toucher. Les dégâts et la vitesse ne changent pas.",
-            "%s: %d. The weapon needs %d. Each missing point takes 5 off the chance to hit. Damage and speed do not change."),
+        mes_format(text+used,capacity-used,tr("%s : %d. L’arme en demande %d. Chaque point manquant retire 5 à la chance de toucher. Les dégâts et la vitesse ne changent pas.",
+            "%s: %d. The weapon needs %d. Each missing point takes 5 off the chance to hit. Damage and speed do not change."), "sdd",
             game_text(stat_name(STAT_STRENGTH)),strength,fit->strength);
     }
 }

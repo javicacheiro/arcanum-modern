@@ -155,11 +155,11 @@ static const char* schematic_ui_learned_schematic_product_name(int tech, int deg
     (void)tech; (void)degree;
     return product;
 }
-static void schematic_ui_learned_schematic_component_names(int tech, int degree, char* a, char* b)
+static void schematic_ui_learned_schematic_component_names(int tech, int degree, char* a, char* b, size_t size)
 {
     (void)tech; (void)degree;
-    strcpy(a, item_names[0]);
-    strcpy(b, item_names[1]);
+    snprintf(a, size, "%s", item_names[0]);
+    snprintf(b, size, "%s", item_names[1]);
 }
 static const char* tech_discipline_name_get(int tech) { (void)tech; return discipline; }
 static const char* tech_degree_name_get(int value) { (void)value; return degree; }
@@ -171,7 +171,7 @@ static void sub_55B880(int window, int font, S5C8150* items, const char** list, 
     if (list && items == &stru_5C8150[3]) snprintf(drawn, sizeof(drawn), "%s", list[0]);
 }
 """ + ''.join(function(name, objects) for name in (
-    'object_examine_copy', 'object_examine_impl', 'object_examine', 'object_examine_bounded',
+    'object_examine_copy', 'object_examine_impl', 'object_examine_bounded',
     'object_examine_display')) \
     + function('charedit_trim_text') \
     + function('charedit_refresh_basic_info') + r"""

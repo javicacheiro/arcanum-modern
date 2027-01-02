@@ -708,7 +708,7 @@ bool sub_49CC70(const char* a1, const char* a2)
     } else {
         mes_file_entry.num = 900;
         mes_get_msg(mes_file, &mes_file_entry);
-        snprintf(str, sizeof(str), mes_file_entry.str, a1);
+        mes_format(str, sizeof(str), mes_file_entry.str, "s", a1);
         modal_dialog_info.text = str;
         tig_window_modal_dialog(&modal_dialog_info, NULL);
     }
@@ -723,7 +723,7 @@ bool sub_49CC70(const char* a1, const char* a2)
 
         mes_file_entry.num = 901;
         mes_get_msg(mes_file, &mes_file_entry);
-        snprintf(str, sizeof(str), mes_file_entry.str, a1);
+        mes_format(str, sizeof(str), mes_file_entry.str, "s", a1);
         modal_dialog_info.text = str;
         tig_window_modal_dialog(&modal_dialog_info, NULL);
         mes_unload(mes_file);
@@ -2983,7 +2983,7 @@ bool sub_4A6470(int64_t pc_obj)
 
     if (sub_460BC0()) {
         if (tig_file_exists(path, NULL)) {
-            object_examine(pc_obj, pc_obj, str);
+            object_examine_bounded(pc_obj, pc_obj, str, sizeof(str));
             if (!sub_460BE0(str, oidstr)) {
                 return false;
             }

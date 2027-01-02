@@ -19,6 +19,10 @@ assert event.index("inventory_party_event(event)") < event.index("binding_event(
 tick = panels[panels.index("static void panels_tick(void)"):]
 assert tick.index("panel_event_count=0;\n    inventory_party_tick();") > tick.index("modern_inventory_mouse(")
 
+mes = (ui.parent / "game/mes.c").read_text(encoding="utf-8")
+mes_format = mes[mes.index("void mes_format("):]
+mes_format = mes_format[:mes_format.index("\n}") + 2] + "\n"
+
 code = r'''
 #include <assert.h>
 #include <math.h>
@@ -26,6 +30,15 @@ code = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#ifndef SDL_arraysize
+#define SDL_arraysize(a) (sizeof(a)/sizeof((a)[0]))
+#endif
+#ifndef SDL_min
+#define SDL_min(a,b) ((a)<(b)?(a):(b))
+#endif
+''' + mes_format + r'''
 typedef unsigned char Uint8;
 typedef struct {float x,y,w,h;} SDL_FRect;
 typedef struct {Uint8 r,g,b,a;} SDL_Color;

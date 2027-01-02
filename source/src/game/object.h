@@ -175,7 +175,6 @@ void object_pickup(int64_t item_obj, int64_t parent_obj);
 bool object_script_execute(int64_t triggerer_obj, int64_t attachee_obj, int64_t extra_obj, int a4, int a5);
 int64_t object_dist(int64_t a, int64_t b);
 int object_rot(int64_t a, int64_t b);
-void object_examine(int64_t obj, int64_t pc_obj, char* buffer);
 void object_examine_bounded(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity);
 void object_examine_display(int64_t obj, int64_t pc_obj, char* buffer, size_t capacity);
 void object_set_gender_and_race(int64_t obj, int body_type, int gender, int race);

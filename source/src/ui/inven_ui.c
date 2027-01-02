@@ -3659,14 +3659,16 @@ void sub_578330(int64_t a1, int64_t a2)
 
             if (dword_681440 > gold) {
                 dialog_copy_npc_buy_for_less_msg(qword_682C78, inven_ui_pc_obj, byte_682804);
-                snprintf(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
+                mes_format(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
                     byte_682804,
+                    "dd",
                     dword_681440,
                     gold);
             } else {
                 dialog_copy_npc_buy_msg(qword_682C78, inven_ui_pc_obj, byte_682804);
-                snprintf(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
+                mes_format(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
                     byte_682804,
+                    "d",
                     dword_681440);
             }
         } else {
@@ -3688,8 +3690,9 @@ void sub_578330(int64_t a1, int64_t a2)
             }
 
             dialog_copy_npc_sell_msg(qword_682C78, inven_ui_pc_obj, byte_682804);
-            snprintf(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
+            mes_format(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
                 byte_682804,
+                "d",
                 dword_681440);
 
             if (basic_skill_training_get(inven_ui_pc_obj, BASIC_SKILL_HAGGLE) >= TRAINING_APPRENTICE) {
@@ -3703,7 +3706,7 @@ void sub_578330(int64_t a1, int64_t a2)
                 }
 
                 snprintf(byte_682804, sizeof(byte_682804), "(%d%%)", discount);
-                strcat(byte_68241C, byte_682804);
+                SDL_strlcat(byte_68241C, byte_682804, sizeof(byte_68241C));
             }
         } else {
             dialog_copy_npc_wont_sell_msg(qword_682C78, inven_ui_pc_obj, byte_68241C);
@@ -3722,7 +3725,7 @@ void sub_5786C0(int64_t obj)
     } else {
         dword_681440 = spell_money(SPELL_DIVINE_MAGICK);
         dialog_copy_npc_identify_msg(qword_682C78, inven_ui_pc_obj, byte_682804);
-        snprintf(byte_68241C, sizeof(byte_68241C), byte_682804, dword_681440);
+        mes_format(byte_68241C, sizeof(byte_68241C), byte_682804, "d", dword_681440);
     }
     redraw_inven(false);
 }
@@ -3756,7 +3759,7 @@ void sub_578760(int64_t obj)
         }
 
         dialog_copy_npc_repair_msg(qword_682C78, inven_ui_pc_obj, byte_682804);
-        snprintf(byte_68241C, sizeof(byte_68241C), byte_682804, dword_681440);
+        mes_format(byte_68241C, sizeof(byte_68241C), byte_682804, "d", dword_681440);
         redraw_inven(false);
     } else {
         dialog_copy_npc_wont_repair_undamaged_msg(qword_682C78, inven_ui_pc_obj, byte_68241C);
@@ -3913,23 +3916,26 @@ void sub_578B80(int a1)
     pkt->field_68 = sub_529520();
 
     if (tig_net_is_active()) {
-        object_examine(obj_pool_perm_lookup(pkt->field_10),
+        object_examine_bounded(obj_pool_perm_lookup(pkt->field_10),
             obj_pool_perm_lookup(pkt->field_10),
-            byte_682BEC);
+            byte_682BEC,
+            sizeof(byte_682BEC));
         objid_id_to_str(byte_6812FC, pkt->field_10);
 
         if (pkt->field_40.type != OID_TYPE_NULL) {
-            object_examine(obj_pool_perm_lookup(pkt->field_40),
+            object_examine_bounded(obj_pool_perm_lookup(pkt->field_40),
                 obj_pool_perm_lookup(pkt->field_40),
-                byte_6813C0);
+                byte_6813C0,
+                sizeof(byte_6813C0));
         } else {
             strcpy(byte_6813C0, "nobody");
         }
 
         if (pkt->field_28.type != OID_TYPE_NULL) {
-            object_examine(obj_pool_perm_lookup(pkt->field_28),
+            object_examine_bounded(obj_pool_perm_lookup(pkt->field_28),
                 obj_pool_perm_lookup(pkt->field_28),
-                byte_681468);
+                byte_681468,
+                sizeof(byte_681468));
         } else {
             strcpy(byte_681468, "nobody");
         }
@@ -4001,7 +4007,7 @@ bool sub_578EA0(Packet81* pkt)
         gold_amt = qty * item_cost(v2, v4, v6, false);
         if (gold_amt > item_gold_get(v6)) {
             dialog_copy_npc_gamble_msg(v4, v6, 4, byte_682804);
-            snprintf(byte_68241C, sizeof(byte_68241C), byte_682804, gold_amt);
+            mes_format(byte_68241C, sizeof(byte_68241C), byte_682804, "d", gold_amt);
             return true;
         }
     }
@@ -4208,7 +4214,7 @@ bool sub_578EA0(Packet81* pkt)
         sub_4C11D0(v4, v6, -worth);
     } else if ((flags & 0x10) != 0) {
         dialog_copy_npc_gamble_msg(v4, v6, 1, byte_682804);
-        snprintf(byte_68241C, sizeof(byte_68241C), byte_682804, gold_amt);
+        mes_format(byte_68241C, sizeof(byte_68241C), byte_682804, "d", gold_amt);
     }
 
     return true;
@@ -4275,7 +4281,7 @@ bool sub_579840(int64_t obj, bool a2)
     if (v1 > item_gold_get(inven_ui_pc_obj)) {
         if (!a2) {
             dialog_copy_npc_gamble_msg(qword_682C78, inven_ui_pc_obj, 4, byte_682804);
-            snprintf(byte_68241C, sizeof(byte_68241C), byte_682804, v1);
+            mes_format(byte_68241C, sizeof(byte_68241C), byte_682804, "d", v1);
         }
         return false;
     }
@@ -4306,15 +4312,16 @@ bool sub_579840(int64_t obj, bool a2)
     if (!a2) {
         if (v2) {
             dialog_copy_npc_gamble_msg(qword_682C78, inven_ui_pc_obj, 7, byte_68241C);
-            strcat(byte_68241C, " ");
+            SDL_strlcat(byte_68241C, " ", sizeof(byte_68241C));
             pos = strlen(byte_68241C);
         } else {
             pos = 0;
         }
 
         dialog_copy_npc_gamble_msg(qword_682C78, inven_ui_pc_obj, 8, byte_682804);
-        snprintf(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
+        mes_format(&(byte_68241C[pos]), sizeof(byte_68241C) - pos,
             byte_682804,
+            "d",
             v1);
     }
 

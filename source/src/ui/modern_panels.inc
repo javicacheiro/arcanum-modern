@@ -54,7 +54,7 @@ static bool inventory_match(int64_t obj)
         (type==OBJ_TYPE_FOOD || type==OBJ_TYPE_SCROLL)?3:4;
     if(inventory_filter && inventory_filter!=category)return false;
     if(*inventory_query){
-        char raw[2048],name[GAME_TEXT_PRESENTATION_CAPACITY],needle[256];object_examine(obj,player_get_local_pc_obj(),raw);
+        char raw[2048],name[GAME_TEXT_PRESENTATION_CAPACITY],needle[256];object_examine_bounded(obj,player_get_local_pc_obj(),raw,sizeof(raw));
         fold_search(game_text(raw),name,sizeof(name));fold_search(inventory_query,needle,sizeof(needle));
         if(!strstr(name,needle))return false;
     }
@@ -1569,13 +1569,13 @@ static void draw_map(void)
     if(memo_placing)button_label(0,tr("Cliquez sur la carte pour placer la note.","Click the map to place your note."),(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     else if(*message_text && SDL_GetTicks()-message_time<12000)button_label(0,message_text,(SDL_FRect){x+35,y+673,w-70,30},false,GOLD);
     char position[128],hover[128];int west,south;
-    if(modern_map_position_coords(&west,&south))snprintf(position,sizeof(position),tr("Position : %d O, %d S","Position: %d W, %d S"),west,south);
+    if(modern_map_position_coords(&west,&south))mes_format(position,sizeof(position),tr("Position : %d O, %d S","Position: %d W, %d S"),"dd",west,south);
     else snprintf(position,sizeof(position),"%s",tr("Position : —","Position: —"));
     snprintf(hover,sizeof(hover),"%s",tr("Survol : —","Cursor: —"));
     if(memo_edit<0 && inside(dest,mouse_x,mouse_y)
         && modern_map_point_coords((int)floorf(map.offset_x+(mouse_x-dest.x)/scale),
             (int)floorf(map.offset_y+(mouse_y-dest.y)/scale),&west,&south))
-        snprintf(hover,sizeof(hover),tr("Survol : %d O, %d S","Cursor: %d W, %d S"),west,south);
+        mes_format(hover,sizeof(hover),tr("Survol : %d O, %d S","Cursor: %d W, %d S"),"dd",west,south);
     rule(x+30,y+704,w-60,(SDL_Color){121,86,44,180});
     button_label(0,position,(SDL_FRect){x+35,y+706,(w-80)/2,30},false,GOLD);
     button_label(0,hover,(SDL_FRect){x+45+(w-80)/2,y+706,(w-80)/2,30},false,GOLD);
@@ -1585,9 +1585,9 @@ static void draw_map(void)
         map_compass(x+w/2-14,y+721,10,true);
     if(memo_edit<0 && inside(navigation,mouse_x,mouse_y)) {
         char help[1024];
-        if(map.mode==1)snprintf(help,sizeof(help),tr(
+        if(map.mode==1)mes_format(help,sizeof(help),tr(
             "Passez en « %s » pour choisir votre destination et lancer le déplacement automatique.",
-            "Switch to “%s” to choose your destination and start automatic travel."),game_text(modern_map_text(501)));
+            "Switch to “%s” to choose your destination and start automatic travel."),"s",game_text(modern_map_text(501)));
         else SDL_strlcpy(help,map.moving
             ?tr("Cliquez ici pour arrêter le déplacement automatique.","Click here to stop automatic travel.")
             :tr("Cliquez sur la carte pour choisir une destination. Vous pouvez ajouter plusieurs points au trajet. Cliquez ensuite ici pour démarrer le déplacement automatique.",
@@ -1795,7 +1795,7 @@ static void draw_dialogue(void)
         fill(portrait,(SDL_Color){12,9,6,255});outline(portrait,MUTED);
         draw_portrait(portrait_get(state->npc_obj),(SDL_FRect){portrait.x+3,portrait.y+3,34,42});
     }
-    char speaker[1024];object_examine(state->npc_obj,state->pc_obj,speaker);
+    char speaker[1024];object_examine_bounded(state->npc_obj,state->pc_obj,speaker,sizeof(speaker));
     dialogue_speaker(game_text(speaker),transparent?(SDL_FRect){rx,ry-60,400,36}:(SDL_FRect){rx+54,ry-60,346,36},transparent);
     if(!transparent)rule(rx+54,ry-20,346,MUTED);
     dialogue_text(reply,dialogue_reply_view,dialogue_reply_scroll,(SDL_Color){245,237,216,255},transparent);

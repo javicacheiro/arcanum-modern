@@ -72,9 +72,9 @@ static const char* hd_size(char* text, size_t capacity, Uint64 bytes)
 {
     unsigned tenths = (unsigned)((bytes + 50000000) / 100000000);
     if (tenths < 10)
-        SDL_snprintf(text, capacity, tr("%u Mo", "%u MB"), (unsigned)((bytes + 999999) / 1000000));
+        mes_format(text, capacity, tr("%u Mo", "%u MB"), "d", (unsigned)((bytes + 999999) / 1000000));
     else
-        SDL_snprintf(text, capacity, tr("%u,%u Go", "%u.%u GB"), tenths / 10, tenths % 10);
+        mes_format(text, capacity, tr("%u,%u Go", "%u.%u GB"), "dd", tenths / 10, tenths % 10);
     return text;
 }
 
@@ -299,7 +299,7 @@ static int hd_next_preset(const HdDialog* d, int step)
 static const char* hd_missing(char* text, size_t capacity, Uint64 missing)
 {
     char size[32];
-    SDL_snprintf(text, capacity, tr("Il manque %s.", "%s more space is needed."), hd_size(size, sizeof(size), missing));
+    mes_format(text, capacity, tr("Il manque %s.", "%s more space is needed."), "s", hd_size(size, sizeof(size), missing));
     return text;
 }
 
@@ -318,7 +318,7 @@ static const char* hd_contents(const HdDialog* d, char* text, size_t capacity)
         if (*list) SDL_strlcat(list, ", ", sizeof(list));
         SDL_strlcat(list, names[i], sizeof(list));
     }
-    SDL_snprintf(text, capacity, tr("En haute définition : %s.", "In HD: %s."), list);
+    mes_format(text, capacity, tr("En haute définition : %s.", "In HD: %s."), "s", list);
     return text;
 }
 
@@ -348,7 +348,7 @@ static float hd_draw_maps_offer(HdDialog* d, float x, float y, float w)
         y = hd_text(x, y, w, 0, step, tr("5 à 10 min selon votre PC  ·  Environ 8 Go sur le disque, plus un espace temporaire", "5 to 10 min depending on your PC  ·  About 8 GB on disk, plus temporary space"), GOLD);
     else {
         if (missing) y = hd_text(x, y, w, 0, step, hd_missing(text, sizeof(text), missing), UI_RED) + 6;
-        SDL_snprintf(text, sizeof(text), tr("Total : %s  ·  Libre : %s", "Total %s  ·  Free %s"),
+        mes_format(text, sizeof(text), tr("Total : %s  ·  Libre : %s", "Total %s  ·  Free %s"), "ss",
             hd_size(size, sizeof(size), need), hd_size(other, sizeof(other), d->files.free_bytes));
         y = hd_text(x, y, w, 0, step, text, missing ? UI_RED : GOLD);
     }
@@ -377,13 +377,13 @@ static float hd_draw_offer(HdDialog* d, float x, float y, float w)
     }
     if (received) {
         bool movies = d->movies_offered && !hd_part(d, MODERN_HD_PRESETS).received;
-        SDL_snprintf(text, sizeof(text), movies ? tr("Refuser ou changer de taille supprime %s déjà reçus.", "Refusing or changing the size deletes %s already received.") : tr("Refuser supprime %s déjà reçus.", "Refusing deletes %s already received."),
+        mes_format(text, sizeof(text), movies ? tr("Refuser ou changer de taille supprime %s déjà reçus.", "Refusing or changing the size deletes %s already received.") : tr("Refuser supprime %s déjà reçus.", "Refusing deletes %s already received."), "s",
             hd_size(size, sizeof(size), received));
         y = hd_text(x, y - 6, w, 0, step, text, MUTED) + 12;
     }
     if (d->advanced) {
         const char* suggested = modern_hd_preset_name(d->suggested);
-        SDL_snprintf(text, sizeof(text), d->preset == d->suggested ? tr("Téléchargement. %s convient à cet écran", "Download. %s suits this screen") : tr("Téléchargement. Conseillé pour cet écran : %s", "Download. Best for this screen: %s"), suggested);
+        mes_format(text, sizeof(text), d->preset == d->suggested ? tr("Téléchargement. %s convient à cet écran", "Download. %s suits this screen") : tr("Téléchargement. Conseillé pour cet écran : %s", "Download. Best for this screen: %s"), "s", suggested);
         SDL_FRect row = hd_row(d, x, y, w, HD_MOVIES, true, tr("Vidéos", "Movies"), text, 236);
         float right = row.x + row.w;
         SDL_FRect less = { right - 236, y, 36, row.h }, more = { right - 128, y, 36, row.h };
@@ -399,17 +399,17 @@ static float hd_draw_offer(HdDialog* d, float x, float y, float w)
         y = hd_text(x, y, w, 0, step, hd_space_unknown(), UI_RED);
     else {
         if (missing) {
-            SDL_snprintf(text, sizeof(text), pictures_fit ? tr("Il manque %s pour les vidéos. Les images seront installées dès maintenant.", "The movies need %s more space. The pictures will be installed now.") : tr("Il manque %s.", "%s more space is needed."),
+            mes_format(text, sizeof(text), pictures_fit ? tr("Il manque %s pour les vidéos. Les images seront installées dès maintenant.", "The movies need %s more space. The pictures will be installed now.") : tr("Il manque %s.", "%s more space is needed."), "s",
                 hd_size(size, sizeof(size), missing));
             y = hd_text(x, y, w, 0, step, text, pictures_fit ? GOLD : UI_RED) + 6;
         }
-        SDL_snprintf(text, sizeof(text), tr("Total : %s  ·  Libre : %s", "Total %s  ·  Free %s"),
+        mes_format(text, sizeof(text), tr("Total : %s  ·  Libre : %s", "Total %s  ·  Free %s"), "ss",
             hd_size(size, sizeof(size), need), hd_size(other, sizeof(other), d->files.free_bytes));
         y = hd_text(x, y, w, 0, step, text, missing && !pictures_fit ? UI_RED : GOLD);
     }
     y = hd_offer_buttons(d, y, tr("Télécharger", "Download"), need && d->files.known && (!missing || pictures_fit));
     if (d->advanced && gamepad.active && gamepad.device) {
-        SDL_snprintf(text, sizeof(text), tr("Croix : choisir, changer la taille  ·  %s : valider  ·  %s : jouer", "D-pad: choose, change size  ·  %s: select  ·  %s: play"),
+        mes_format(text, sizeof(text), tr("Croix : choisir, changer la taille  ·  %s : valider  ·  %s : jouer", "D-pad: choose, change size  ·  %s: select  ·  %s: play"), "ss",
             pad_button_text(modern_pad_confirm(&gamepad)), pad_button_text(modern_pad_back(&gamepad)));
         y = hd_text(x, y + 2, w, 0, text_line_height(), text, MUTED) + 8;
     }
@@ -435,7 +435,7 @@ static float hd_draw_progress(HdDialog* d, float x, float y, float w)
         if (failed && *d->map_error)
             SDL_strlcpy(text, d->map_error, sizeof(text));
         else if (failed)
-            SDL_snprintf(text, sizeof(text), tr("Code d’erreur : %d (0x%08X)", "Error code: %d (0x%08X)"), d->map_code, (unsigned)d->map_code);
+            mes_format(text, sizeof(text), tr("Code d’erreur : %d (0x%08X)", "Error code: %d (0x%08X)"), "dd", d->map_code, (unsigned)d->map_code);
         else if (d->maps == MODERN_HD_JOB_DONE)
             SDL_strlcpy(text, tr("Prêtes", "Ready"), sizeof(text));
         else if (p->total)
@@ -452,7 +452,7 @@ static float hd_draw_progress(HdDialog* d, float x, float y, float w)
         if (movies->pictures || !d->take_movies || !movies->total)
             SDL_strlcpy(name, tr("Téléchargement", "Downloading"), sizeof(name));
         else
-            SDL_snprintf(name, sizeof(name), tr("Vidéos %s", "Movies %s"), modern_hd_preset_name(preset));
+            mes_format(name, sizeof(name), tr("Vidéos %s", "Movies %s"), "s", modern_hd_preset_name(preset));
         float fraction = done ? 1 : movies->total ? SDL_clamp((float)((double)movies->done / (double)movies->total), 0, 1)
                                                   : 0;
         if (failed)
@@ -462,13 +462,13 @@ static float hd_draw_progress(HdDialog* d, float x, float y, float w)
         else if (!movies->total)
             SDL_strlcpy(text, tr("Vérification et préparation…", "Checking and preparing…"), sizeof(text));
         else {
-            SDL_snprintf(text, sizeof(text), tr("%s sur %s", "%s of %s"), hd_size(size, sizeof(size), movies->done),
+            mes_format(text, sizeof(text), tr("%s sur %s", "%s of %s"), "ss", hd_size(size, sizeof(size), movies->done),
                 hd_size(other, sizeof(other), movies->total));
             if (movies->minutes) {
                 size_t used = SDL_strlen(text);
                 SDL_snprintf(text + used, sizeof(text) - used, "  ·  ");
                 used = SDL_strlen(text);
-                SDL_snprintf(text + used, sizeof(text) - used, tr("encore %d min environ", "about %d min left"), movies->minutes);
+                mes_format(text + used, sizeof(text) - used, tr("encore %d min environ", "about %d min left"), "d", movies->minutes);
             }
         }
         y = hd_job(x, y, w, name, text, fraction, !failed && !movies->total && !done, failed);
@@ -504,7 +504,7 @@ static float hd_draw_manage(HdDialog* d, float x, float y, float w)
     if (d->maps_ready)
         SDL_strlcpy(label, d->files.known ? hd_size(size, sizeof(size), d->files.map_bytes) : "", sizeof(label));
     else
-        SDL_snprintf(label, sizeof(label), tr("Préparer : %s", "Prepare %s"), hd_size(size, sizeof(size), hd_map_need(d)));
+        mes_format(label, sizeof(label), tr("Préparer : %s", "Prepare %s"), "s", hd_size(size, sizeof(size), hd_map_need(d)));
     float value = fminf(w / 2, text_measure(2, label));
     SDL_FRect row = hd_row(d, x, y, w, HD_MAPS, maps, tr("Cartes locales", "Local maps"),
         d->maps_ready ? tr("Prêtes", "Ready") : missing ? hd_missing(text, sizeof(text), missing)
@@ -529,7 +529,7 @@ static float hd_draw_manage(HdDialog* d, float x, float y, float w)
         if (running) {
             state = tr("Téléchargement en arrière-plan", "Downloading in the background");
             fits = "";
-            SDL_snprintf(label, sizeof(label), tr("Annuler : %d %%", "Cancel %d%%"),
+            mes_format(label, sizeof(label), tr("Annuler : %d %%", "Cancel %d%%"), "d",
                 (pictures ? download->pictures : download->preset == i) && download->total ? (int)((double)download->done * 100 / (double)download->total) : 0);
         } else if (ready) {
             available = available && preset->removable; /* The player's own files are left alone. */
@@ -544,17 +544,17 @@ static float hd_draw_manage(HdDialog* d, float x, float y, float w)
                 available = false;
             } else if (download->state == MODERN_HD_JOB_FAILED && preset->wanted)
                 state = hd_failure(download->code);
-            SDL_snprintf(label, sizeof(label), tr("Télécharger : %s", "Download %s"), hd_size(size, sizeof(size), preset->needed));
+            mes_format(label, sizeof(label), tr("Télécharger : %s", "Download %s"), "s", hd_size(size, sizeof(size), preset->needed));
         }
         if (!running && hd_row_deletes(d, i)) {
             available = !busy;
-            SDL_snprintf(label, sizeof(label), d->confirm == i ? tr("Supprimer %s ?", "Delete %s?") : tr("Supprimer : %s", "Delete %s"),
+            mes_format(label, sizeof(label), d->confirm == i ? tr("Supprimer %s ?", "Delete %s?") : tr("Supprimer : %s", "Delete %s"), "s",
                 hd_size(size, sizeof(size), preset->removable ? preset->removable : preset->received));
         }
         if (pictures)
             SDL_strlcpy(name, tr("Images", "Pictures"), sizeof(name));
         else
-            SDL_snprintf(name, sizeof(name), tr("Vidéos %s", "Movies %s"), modern_hd_preset_name(i));
+            mes_format(name, sizeof(name), tr("Vidéos %s", "Movies %s"), "s", modern_hd_preset_name(i));
         SDL_snprintf(text, sizeof(text), "%s%s%s", state, *fits ? "  ·  " : "", fits);
         value = fminf(w / 2, text_measure(2, label));
         row = hd_row(d, x, y, w, (HdAction)(HD_PRESET + i), available, name, text, value);
@@ -572,7 +572,7 @@ static float hd_draw_manage(HdDialog* d, float x, float y, float w)
     else if (!listed && d->media_on && d->files.known)
         SDL_strlcpy(text, d->files.source == MODERN_HD_SOURCE_NONE ? tr("Rien n’est encore proposé au téléchargement.", "Nothing is available for download yet.") : hd_unreached(d->files.source) ? hd_unreached(d->files.source) : tr("Pas de connexion", "No connection"), sizeof(text));
     else if (d->files.known)
-        SDL_snprintf(text, sizeof(text), tr("Libre : %s", "Free %s"), hd_size(size, sizeof(size), d->files.free_bytes));
+        mes_format(text, sizeof(text), tr("Libre : %s", "Free %s"), "s", hd_size(size, sizeof(size), d->files.free_bytes));
     else
         SDL_strlcpy(text, d->no_helper ? "" : hd_space_unknown(), sizeof(text));
     if (*text) y = hd_text(x, y + 2, w, 0, text_line_height(), text, GOLD);
@@ -1306,7 +1306,7 @@ static bool prepare_local_map_for(const char* executable, const ModernMap* targe
         if (failed && !process)
             SDL_snprintf(status, sizeof(status), "%s", launch_error);
         else if (failed)
-            SDL_snprintf(status, sizeof(status), tr("Code d’erreur : %d (0x%08X)", "Error code: %d (0x%08X)"), exit_code, (unsigned)exit_code);
+            mes_format(status, sizeof(status), tr("Code d’erreur : %d (0x%08X)", "Error code: %d (0x%08X)"), "dd", exit_code, exit_code);
         else if (progress.total)
             SDL_snprintf(status, sizeof(status), "%d%%  —  %llu / %llu", (int)(fraction * 100), progress.done, progress.total);
         else

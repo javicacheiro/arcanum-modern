@@ -93,8 +93,6 @@ static const char* modern_ui_player_text(const char* raw,size_t limit,char* buff
 {(void)limit;(void)buffer;(void)cap;return old_name?"Юрій":raw;}
 static void object_examine_display(int64_t obj,int64_t viewer,char* out,size_t cap)
 {object_examine_bounded(obj,viewer,out,cap);if(old_name)SDL_strlcpy(out,"Юрій",cap);}
-static void object_examine(int64_t obj,int64_t viewer,char* out)
-{assert(obj==1);(void)viewer;strcpy(out,name_value);}
 static void modern_ui_normalize_game_text(const char* src,char* dst,size_t cap)
 {SDL_strlcpy(dst,src,cap);}
 typedef uint32_t Uint32;

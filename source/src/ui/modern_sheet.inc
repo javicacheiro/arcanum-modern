@@ -545,11 +545,11 @@ static void sheet_skill_detail(int64_t obj,int index,const char* label,const cha
 {
     SkillProgress p=sheet_progress(obj,index);
     char summary[512],next[512]="";
-    snprintf(summary,sizeof(summary),tr("Points investis %d/5 · Rang %d/20 · Modificateur %+d",
-        "Points spent %d/5 · Rank %d/20 · Modifier %+d"),p.points,p.rank,p.modifier);
+    mes_format(summary,sizeof(summary),tr("Points investis %d/5 · Rang %d/20 · Modificateur %+d",
+        "Points spent %d/5 · Rank %d/20 · Modifier %+d"), "ddd",p.points,p.rank,p.modifier);
     if(p.required) {
-        snprintf(next,sizeof(next),tr("Point suivant · %s %d minimum · Gain %+d",
-            "Next point · Requires %s %d · Gain %+d"),game_text(stat_name(p.stat)),p.required,p.gain);
+        mes_format(next,sizeof(next),tr("Point suivant · %s %d minimum · Gain %+d",
+            "Next point · Requires %s %d · Gain %+d"), "sdd",game_text(stat_name(p.stat)),p.required,p.gain);
     }
     const char* warning="";
     if(sheet_warning_active(obj,index,p)) {
@@ -677,7 +677,7 @@ static void sheet_degrees(int64_t obj,SDL_FRect board)
         SDL_FRect title_rect=sheet_rect(board,546,y+1,180,height-2);
         if(components) {
             char item1[2048]={0},item2[2048]={0},items[8192];
-            schematic_ui_learned_schematic_component_names(sheet_selected,i+1,item1,item2);
+            schematic_ui_learned_schematic_component_names(sheet_selected,i+1,item1,item2,sizeof(item1));
             snprintf(items,sizeof(items),"%s + %s",game_text(item1),game_text(item2));
             title_rect.h/=2;
             button_label(0,items,(SDL_FRect){title_rect.x,title_rect.y+title_rect.h,title_rect.w,title_rect.h},false,MENU_IVORY);
@@ -762,7 +762,7 @@ static void draw_character_sheet(void)
         else if(shown.category==1)sheet_skill_detail(obj,shown.index,label,description,detail,sizeof(detail));
         else if(shown.category==2 && shown.degree>=0) {
             char item1[2048]={0},item2[2048]={0};
-            schematic_ui_learned_schematic_component_names(shown.index,shown.degree+1,item1,item2);
+            schematic_ui_learned_schematic_component_names(shown.index,shown.degree+1,item1,item2,sizeof(item1));
             snprintf(detail,sizeof(detail),"%s\n%s + %s\n%s",label,game_text(item1),game_text(item2),description);
         } else snprintf(detail,sizeof(detail),"%s\n%s",label,description);
         description_panel(detail,footer);

@@ -36,6 +36,7 @@ static int64_t actor=1;
 static int window;
 #define tr(a,b) (b)
 static void SDL_strlcpy(char* a,const char* b,size_t n){assert(strlen(b)<n);memcpy(a,b,strlen(b)+1);}
+#define mes_format(out,size,format,types,text) (assert(!strcmp(types,"s")),snprintf(out,size,format,text))
 static bool disk_ok=true;
 static char background_title[96],background_story[1024];
 static char background_money[11],background_item_search[96];

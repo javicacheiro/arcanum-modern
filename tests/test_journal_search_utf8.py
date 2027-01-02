@@ -145,7 +145,7 @@ static const char* inventory_name;
 static bool obj_handle_is_valid(int64_t obj) {return obj==1;}
 static int modern_inventory_sale_status(int64_t obj) {(void)obj;return 0;}
 static int obj_field_int32_get(int64_t obj,int field) {(void)obj;(void)field;return OBJ_TYPE_WEAPON;}
-static void object_examine(int64_t obj,int pc,char* text) {(void)obj;(void)pc;SDL_strlcpy(text,inventory_name,2048);}
+static void object_examine_bounded(int64_t obj,int pc,char* text,size_t size) {(void)obj;(void)pc;SDL_strlcpy(text,inventory_name,size);}
 static const char* game_text(const char* raw)
 {
     static char utf8[GAME_TEXT_PRESENTATION_CAPACITY];from_game(raw,utf8,sizeof(utf8));return utf8;

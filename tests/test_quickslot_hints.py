@@ -36,7 +36,7 @@ static const char* key_name(int i){assert(i==3);return rebound;}
 static Hotkey* modern_hotkey_get(int n){return &slots[n];}
 static bool obj_handle_is_valid(int64_t o){return o==1||o==2;}
 static int64_t combat_input_actor(void){return 42;}
-static void object_examine(int64_t o,int64_t pc,char* name){assert(pc==42);strcpy(name,o==1?"Potion identifiée":"Potion inconnue");}
+static void object_examine_bounded(int64_t o,int64_t pc,char* name,size_t size){assert(pc==42);snprintf(name,size,"%s",o==1?"Potion identifiée":"Potion inconnue");}
 static const char* spell_name(int n){assert(n>=0&&n<80);return "Soin léger";}
 static const char* sub_57A700(int n){assert(n>=0&&n<4);return "Discrétion";}
 static const char* game_text(const char* s){return s;}

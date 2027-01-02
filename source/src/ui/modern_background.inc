@@ -110,7 +110,7 @@ static void background_editor_open(int64_t obj)
     background_profile_read(obj,background_title,sizeof(background_title),background_story,sizeof(background_story));
     if(background_choice_state.object!=obj || background_choice_state.selected<0) {
         if(background_get(obj)) {
-            snprintf(background_title,sizeof(background_title),tr("Copie : %s","Copy: %s"),
+            mes_format(background_title,sizeof(background_title),tr("Copie : %s","Copy: %s"),"s",
                 game_text(background_description_get_name(background_text_get(obj))));
             SDL_strlcpy(background_story,game_text(background_description_get_body(background_text_get(obj))),sizeof(background_story));
         } else {

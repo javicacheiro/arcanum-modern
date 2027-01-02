@@ -834,7 +834,7 @@ static void draw_tactical_spells(void)
         draw_art(spell_icon(spell),(SDL_FRect){r.x+8,r.y+10,44,44},true);
         text_compact(game_text(spell_name(spell)),r.x+62,r.y+10,r.w-72,false,menu_control_color(r,false,available));
         char price[1024];
-        if(entry.item){char name[1024];object_examine(entry.item,actor,name);SDL_strlcpy(price,game_text(name),sizeof(price));}
+        if(entry.item){char name[1024];object_examine_bounded(entry.item,actor,name,sizeof(name));SDL_strlcpy(price,game_text(name),sizeof(price));}
         else if(combat_turn_based_is_active())snprintf(price,sizeof(price),"4 %s  ·  %s %d",tactical_text(TC_AP),game_text(modern_intgame_text(44)),cost);
         else snprintf(price,sizeof(price),"%s %d",game_text(modern_intgame_text(44)),cost);
         if(!available)snprintf(price,sizeof(price),"%s",!ready?tactical_text(TC_BUSY):!ap?tr("PA insuffisants","Insufficient AP"):tr("Fatigue insuffisante","Insufficient fatigue"));

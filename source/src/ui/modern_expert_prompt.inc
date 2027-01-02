@@ -39,10 +39,10 @@ static void expert_prompt_draw(void)
 {
     char route[512], tab[128];
     SDL_strlcpy(tab, menu_text(4000), sizeof(tab));
-    SDL_snprintf(route, sizeof(route),
+    mes_format(route, sizeof(route),
         tr("La difficulté générale reste inchangée. Réglez séparément l’IA des ennemis et des alliés dans %s, onglet %s.",
            "Game difficulty stays the same. You can adjust enemy and ally AI separately in %s, under %s."),
-        menu_text(12), tab);
+        "ss", menu_text(12), tab);
     StartupLine lines[] = {
         {tr("Nouvelle IA de combat","New combat AI"), MENU_IVORY, 0},
         {tr("Ennemis et alliés automatiques tiennent compte de la lumière, des obstacles et des dangers. Ils planifient leur tour ou réévaluent la situation entre les actions en temps réel.",
